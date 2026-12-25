@@ -7,8 +7,12 @@ export { EDITION, ISSUES_URL, MAIL, NAME, REPO_URL, UPSTREAM, UPSTREAM_URL };
 /** Where the game lives. On a server SITE_URL says so; on Vercel it is the project's domain. */
 export const SITE = process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:5180');
 /** The first page and the manifest are about the Heraklion edition. */
-export const ABOUT = 'Οδηγείτε ταξί στο αληθινό Ηράκλειο, χωρίς GPS. Ο πελάτης λέει πού πάει, τον δρόμο τον βρίσκετε εσείς. Τα άλλα ταξί τα οδηγούν παίκτες.';
-export const ABOUT_ATHENS = 'Οδηγείτε ταξί στην αληθινή Αθήνα, χωρίς GPS. Ο πελάτης λέει πού πάει, τον δρόμο τον βρίσκετε εσείς. Τα άλλα ταξί τα οδηγούν παίκτες.';
+export const ABOUT = process.env.NEXT_PUBLIC_SOLO === '1'
+  ? 'Οδηγείτε ταξί στο αληθινό Ηράκλειο, χωρίς GPS. Ο πελάτης λέει πού πάει, τον δρόμο τον βρίσκετε εσείς. Σε αυτή τη δωρεάν έκδοση οδηγείτε μόνος, με την κίνηση της πόλης.'
+  : 'Οδηγείτε ταξί στο αληθινό Ηράκλειο, χωρίς GPS. Ο πελάτης λέει πού πάει, τον δρόμο τον βρίσκετε εσείς. Τα άλλα ταξί τα οδηγούν παίκτες.';
+export const ABOUT_ATHENS = process.env.NEXT_PUBLIC_SOLO === '1'
+  ? 'Οδηγείτε ταξί στην αληθινή Αθήνα, χωρίς GPS. Ο πελάτης λέει πού πάει, τον δρόμο τον βρίσκετε εσείς. Σε αυτή τη δωρεάν έκδοση οδηγείτε μόνος, με την κίνηση της πόλης.'
+  : 'Οδηγείτε ταξί στην αληθινή Αθήνα, χωρίς GPS. Ο πελάτης λέει πού πάει, τον δρόμο τον βρίσκετε εσείς. Τα άλλα ταξί τα οδηγούν παίκτες.';
 
 /** A new picture gets the next number in its address. Heraklion behind the wheel of a silver cab. */
 const PICTURE = { url: '/icons/share.jpg?3', width: 1200, height: 630, alt: 'Μέσα από ένα ασημί ταξί στους δρόμους του Ηρακλείου' };

@@ -66,7 +66,7 @@ import { Own } from './cab/own.js';
 
 const DEBUG = import.meta.env.DEV || !!process.env.NEXT_PUBLIC_DEBUG; // window.dbg, for the tests
 const params = new URLSearchParams(location.search);
-const ALONE = DEBUG && params.has('alone'); // for tests: no city server, no other players
+const ALONE = process.env.NEXT_PUBLIC_SOLO === '1' || (DEBUG && params.has('alone')); // no city server, no other players: the public mode on Vercel (NEXT_PUBLIC_SOLO=1), or for tests at home (?alone)
 const DATE = (DEBUG && Date.parse(params.get('date') + '+02:00')) || undefined; // for tests, with ?alone: ?date=2026-12-31T23:59:40
 const Q = LEVELS[LEVEL];
 
