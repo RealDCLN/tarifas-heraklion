@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', CITY_ID: 'thessaloniki' }); // as its city server is started
+const { FIRST } = await import('../src/cities/signs.js');
 const { db } = await import('./db'), t = await import('../db/schema'), { settle, settled } = await import('./settings'), { history } = await import('./crowd'), { afar } = await import('./afar');
 const { live } = await import('./live'), { minute, shifts } = await import('../server/past'), { cityOf } = await import('./city'), { lastBreak, spots, wentOut } = await import('./radio');
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, THERE = 'thessaloniki';
@@ -33,7 +34,7 @@ test('the minutes of the second city stay out of the tables of the first', async
 test('whoever drives in one is not on the map of the other', async () => {
   const d = await db();
   await d.insert(t.players).values([1, 2, 3].map((n) => ({ id: id(n) })));
-  await d.insert(t.sessions).values([{ playerId: id(1), x: 10, z: 10 }, { playerId: id(2), x: 20, z: 20, city: THERE }, { playerId: id(3), x: 30, z: 30, city: THERE }]);
+  await d.insert(t.sessions).values([{ playerId: id(1), x: 10, z: 10, city: FIRST }, { playerId: id(2), x: 20, z: 20, city: THERE }, { playerId: id(3), x: 30, z: 30, city: THERE }]);
   assert.deepEqual([(await live()).n, (await live(THERE)).n], [1, 2]);
   assert.ok(await shifts());
 });
@@ -44,4 +45,4 @@ test('each has breaks of its own on the car radio', async () => {
   assert.deepEqual([await lastBreak(), (await spots())[0].last, await lastBreak(THERE), (await spots(THERE))[0].last], [0, 0, at + 10_000, at]);
 });
 
-test('a page that says nothing about where it is, or nonsense, is in the first city', () => assert.deepEqual([undefined, 'nowhere', 3, '__proto__', THERE].map(cityOf), ['athens', 'athens', 'athens', 'athens', THERE]));
+test('a page that says nothing about where it is, or nonsense, is in the first city', () => assert.deepEqual([undefined, 'nowhere', 3, '__proto__', THERE].map(cityOf), [FIRST, FIRST, FIRST, FIRST, THERE]));

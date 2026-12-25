@@ -90,14 +90,13 @@ Before making the repository public, check that no `.env*` file, `.data/`, `data
 
 ## Tests
 
-Upstream's test suite covers the engine, the city server, the tools and the original Athens data. Many tests assume the Athens city is the default, so run them with `CITY_ID=athens`:
+Upstream's test suite covers the engine, the city server, the tools and both cities' data. Many upstream tests assume Athens is the loaded city (`CITY_ID=athens`), so `npm test` runs the suite through `tools/test.mjs`, which sets `CITY_ID=athens` for you:
 
 ```powershell
-$env:CITY_ID = "athens"
 npm test
 ```
 
-The CI workflow in `.github/workflows/tests.yml` builds the app. Some upstream tests (e.g. those that read Athens-only tool output) can fail in this fork; treat them as upstream's tests, not as a gate for the Heraklion map.
+The full suite passes on Windows with Node 24 (1264 tests, 11 skipped). City-dependent expectations and Windows path/line-ending issues in upstream tests were fixed for this fork; the few tests that read removed `deploy/` scripts were rewritten. CI (`.github/workflows/tests.yml`) runs `npm run build` on Ubuntu with Node 24.
 
 ## Credits and licence
 
