@@ -53,7 +53,7 @@ Details that are easy to get wrong when adding another city:
 From the repository root, in PowerShell:
 
 ```powershell
-$env:Path = "C:\Users\Declan\tools\node-v24.24.0-win-x64;$env:Path"   # on this machine Node 24 lives there; install Node 24 elsewhere
+# make sure Node 24 is on PATH, e.g. $env:Path = "<folder with Node 24>;$env:Path"
 npm install
 npm run dev
 ```
@@ -69,7 +69,6 @@ The city server for other players is `npm run city` (Heraklion, port 5181); `CIT
 Everything is scripted; about 8 minutes on this machine (16 threads). From the repo root in PowerShell:
 
 ```powershell
-$env:Path = "C:\Users\Declan\tools\node-v24.24.0-win-x64;$env:Path"
 $env:CITY_ID = "heraklion"             # the default city of this fork; kept here to be explicit
 $py = ".\.venv\Scripts\python.exe"      # numpy scipy pillow rasterio
 

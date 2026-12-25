@@ -19,6 +19,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Check the public repository
+        run: node tools/check-public.mjs
       - run: npm ci --no-audit --no-fund
       - name: Build the app (database, pieces of both maps, next build)
         run: npm run build

@@ -1,0 +1,30 @@
+# Working on this fork
+
+This repository is **public** and powers **https://tarifas-self.vercel.app**. Keep it clean, private-free, synchronized and working for everyone who opens it.
+
+## Public repo safety
+
+- Never commit private or local files: `.env`, `.env.keys`, `.data/`, `data/`, `.venv/`, `.next/`, `.vercel/`, `.claude/`, `node_modules/`, `public/pieces/`, `public/<city>/pieces/`, `*.log`, `*.tsbuildinfo`, keys/certificates, or local absolute paths. They are ignored by git; do not force-add them.
+- Nothing secret goes into any `NEXT_PUBLIC_*` variable or into `public/`: all of `public/` is served to every visitor. The only Vercel environment variable for the public site is `NEXT_PUBLIC_SOLO=1`; the live solo build has no database, keys, admin password, payment keys or analytics.
+- Keep fake test credentials fake (as in `lib/mcp.test.ts`, `lib/mail.test.ts`). Never paste real API keys, tokens, cookies, admin passwords or customer data into issues, commits, docs, tests or screenshots.
+- Run `npm run hygiene` (also in CI) before pushing. It fails on tracked forbidden paths and obvious secret patterns.
+- Respect [CREDITS.md](CREDITS.md): upstream has no licence file; this is a fork and every fork-only page/README keeps saying so. Do not remove the upstream attribution.
+
+## Branches, sync and deployment
+
+- `main` is the default branch and what Vercel deploys. `heraklion` mirrors `main`; keep both at the same commit when publishing so the fork has no stale branches. Delete old upstream `claude/*` branches if they reappear; only `main` and `heraklion` should live on `origin` (`RealDCLN/tarifas`). `upstream` is `christosporios/tarifas`.
+- `.github/workflows/sync-upstream.yml` attempts to merge `upstream/main` every six hours. A clean merge that passes `npm run build` is pushed to `main` and `heraklion`; conflicts or a failed build open/update an `upstream-sync` issue. Never force-push over upstream work; resolve conflicts preserving Heraklion-first, solo mode, fork identity and cleanup (see [docs/upstream-pr.md](docs/upstream-pr.md)).
+- **Deploying is slow**, so do not push every tiny edit to `main`. Work locally or on a short-lived branch; when you want a backup on GitHub, push `heraklion` (preview builds are skipped, so this does not deploy). Batch changes, run checks, then fast-forward `main` to the ready commit, push `main` and `heraklion` together (one production build), and keep them equal when publishing. Vercel's `ignoreCommand` (`tools/ignore-build.mjs`) ignores preview/non-production builds and production commits that only touch docs, README/CREDITS or workflows; production builds happen from `main` only when runtime files change.
+- Keep local `origin`/`upstream` remotes as they are; use `git fetch upstream --prune` (fetching only `upstream/main` is enough for sync).
+- Vercel project: `tarifas` under team DCLN (`prj_io8BKZlH1wXB4sCmmY4Rg4h5xPC9`), production branch `main`, Node 24, env `NEXT_PUBLIC_SOLO=1`. Do not add secrets to that project for the public solo site.
+
+## Checks before committing or pushing
+
+1. `npm run hygiene` — public repo hygiene.
+2. `npx tsc --noEmit` — TypeScript clean.
+3. `npm test` for code/game/data changes (full suite ~3–4 min; use `node tools/test.mjs <files...>` for quick targeted runs). `npm test` forces `CITY_ID=athens` because upstream tests assume Athens as loaded city; Heraklion is the first city of the fork.
+4. `npm run build` for anything that affects runtime/build; smoke-test `NEXT_PUBLIC_SOLO=1` locally when touching solo/menu/game code.
+5. `git status --short` empty, `git diff --cached --name-only` shows only intended files; check no `data/raw`, `.data`, `.env*`, logs or generated pieces are staged.
+6. Update `README.md`, `docs/heraklion.md` / `docs/upstream-pr.md` / this file when facts (tests counts, features, setup) change.
+
+When in doubt: if it should not be visible to a stranger on the internet, do not put it in the repo, an issue, a screenshot, a commit message or a public env variable.

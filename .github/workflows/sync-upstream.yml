@@ -84,7 +84,8 @@ jobs:
           NEXT_TELEMETRY_DISABLED: '1'
         run: |
           set -o pipefail
-          npm ci --no-audit --no-fund 2>&1 | tee /tmp/build.log
+          node tools/check-public.mjs 2>&1 | tee -a /tmp/build.log
+          npm ci --no-audit --no-fund 2>&1 | tee -a /tmp/build.log
           npm run build 2>&1 | tee -a /tmp/build.log
       - name: Push to main and heraklion
         if: success() && steps.merge.outputs.state == 'merged'

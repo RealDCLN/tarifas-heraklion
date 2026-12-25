@@ -37,6 +37,7 @@
     "robots": "tsx tools/robots.ts",
     "watch": "tsx tools/watch.ts",
     "test": "node tools/test.mjs",
+    "hygiene": "node tools/check-public.mjs",
     "db": "node tools/db.mjs",
     "pieces": "node tools/pieces.mjs",
     "phone": "node tools/phone.mjs",

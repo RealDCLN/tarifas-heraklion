@@ -43,6 +43,7 @@ No API keys are needed to drive. Keys for passenger conversation, voices, email 
 
 **Staying current with upstream**
 - `.github/workflows/sync-upstream.yml` checks `christosporios/tarifas@main` every six hours. If the merge is clean and `npm run build` passes, it pushes the merge to `main` and `heraklion` (and Vercel deploys it). If there are merge conflicts or the build fails, it opens or updates an issue labelled `upstream-sync` with the file list and log; run the workflow by hand from the Actions tab any time.
+- Deploying is kept rare: Vercel's ignored build step (`tools/ignore-build.mjs`, `ignoreCommand` in `vercel.json`) skips preview/non-production builds and production builds that only touch docs, README/CREDITS or workflows. Quick work can be pushed to `heraklion` (or kept local); fast-forward `main` when a batch is ready to go live. `npm run hygiene` (also in CI) checks for private/generated files and obvious secrets; [AGENTS.md](AGENTS.md) is the checklist for future work.
 
 **Fork plumbing and cleanup**
 - Heraklion is now the first city: `/` is Heraklion, Athens moved to `/athens` (both maps are included and playable; Thessaloniki stays hidden until someone builds its map). The default city of `npm run city` and of the tools is Heraklion; tests that need the Athens data can run with `CITY_ID=athens`.
@@ -102,7 +103,7 @@ Upstream's test suite covers the engine, the city server, the tools and both cit
 npm test
 ```
 
-The full suite passes on Windows with Node 24 (1294 tests, 12 skipped) after the 26 Dec 2026 upstream merge. City-dependent expectations (the first city is Heraklion) and Windows path/line-ending issues in upstream tests were fixed for this fork; the few tests that read removed `deploy/` scripts were rewritten. CI (`.github/workflows/tests.yml`) runs `npm run build` on Ubuntu with Node 24.
+The full suite passes on Windows with Node 24 (1294 tests, 12 skipped) after the 26 Dec 2026 upstream merge. City-dependent expectations (the first city is Heraklion) and Windows path/line-ending issues in upstream tests were fixed for this fork; the few tests that read removed `deploy/` scripts were rewritten. `npm run hygiene` (also run by CI) refuses tracked private/generated files and obvious secrets; see [AGENTS.md](AGENTS.md) for the public-repo rules. CI (`.github/workflows/tests.yml`) runs `npm run build` on Ubuntu with Node 24.
 
 ## Credits and licence
 
