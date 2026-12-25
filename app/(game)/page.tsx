@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { cities, last } from '@/lib/cities';
-import { ABOUT, NAME, REPO_URL, SITE, UPSTREAM_URL, shared } from '@/lib/site';
+import { ABOUT, NAME, REPO_URL, SITE, SOLO, UPSTREAM_URL, shared } from '@/lib/site';
 import { FIRST, SIGNS } from '@/src/cities/signs.js';
 import { Game } from './game';
 import tall from './heraklion-tall.avif';
@@ -10,7 +10,7 @@ import wide from './heraklion-wide.avif';
 export const metadata: Metadata = {
   ...shared('Ταρίφας: οδηγείτε ταξί στο αληθινό Ηράκλειο', ABOUT, '/'),
   title: 'Ταρίφας: το παιχνίδι που σας κάνει ταξιτζή στο Ηράκλειο',
-  description: 'Ο πελάτης θέλει Κνωσό. GPS δεν έχει, κομπολόι έχει. Τα άλλα ταξί τα οδηγούν παίκτες. Ανοίγει στον browser, χωρίς κατέβασμα, και οδηγείτε δωρεάν.',
+  description: `Ο πελάτης θέλει Κνωσό. GPS δεν έχει, κομπολόι έχει. ${SOLO ? 'Σε αυτή τη δωρεάν έκδοση οδηγείτε μόνος, με την κίνηση της πόλης.' : 'Τα άλλα ταξί τα οδηγούν παίκτες.'} Ανοίγει στον browser, χωρίς κατέβασμα, και οδηγείτε δωρεάν.`,
 };
 
 /** For search engines. Heraklion is the city of this fork; the original Athens game is at /athens. */
@@ -20,7 +20,7 @@ const CARD = {
     { '@type': 'WebSite', name: `${NAME} Ηράκλειο`, alternateName: ['Tarifas Heraklion', 'Tarifas'], url: `${SITE}/`, inLanguage: 'el' }, // the name that Google writes over a result
     {
       '@type': ['VideoGame', 'WebApplication'], name: `${NAME} Ηράκλειο`, alternateName: 'Tarifas Heraklion', description: `Παιχνίδι οδήγησης στον browser. ${ABOUT}`, url: `${SITE}/`, image: `${SITE}/icons/share.jpg`, inLanguage: 'el', sameAs: [REPO_URL, UPSTREAM_URL],
-      genre: 'Προσομοίωση οδήγησης', gamePlatform: 'Web browser', applicationCategory: 'GameApplication', operatingSystem: 'Any', playMode: 'MultiPlayer',
+      genre: 'Προσομοίωση οδήγησης', gamePlatform: 'Web browser', applicationCategory: 'GameApplication', operatingSystem: 'Any', playMode: SOLO ? 'SinglePlayer' : 'MultiPlayer',
       offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' },
     },
   ],

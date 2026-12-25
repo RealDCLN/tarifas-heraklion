@@ -7,10 +7,12 @@ export { EDITION, ISSUES_URL, MAIL, NAME, REPO_URL, UPSTREAM, UPSTREAM_URL };
 /** Where the game lives. On a server SITE_URL says so; on Vercel it is the project's domain. */
 export const SITE = process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:5180');
 /** The first page and the manifest are about the Heraklion edition. */
-export const ABOUT = process.env.NEXT_PUBLIC_SOLO === '1'
+/** A free public solo edition (e.g. on Vercel): no city server, no other players and no database. NEXT_PUBLIC_SOLO=1 at build. */
+export const SOLO = process.env.NEXT_PUBLIC_SOLO === '1';
+export const ABOUT = SOLO
   ? 'Οδηγείτε ταξί στο αληθινό Ηράκλειο, χωρίς GPS. Ο πελάτης λέει πού πάει, τον δρόμο τον βρίσκετε εσείς. Σε αυτή τη δωρεάν έκδοση οδηγείτε μόνος, με την κίνηση της πόλης.'
   : 'Οδηγείτε ταξί στο αληθινό Ηράκλειο, χωρίς GPS. Ο πελάτης λέει πού πάει, τον δρόμο τον βρίσκετε εσείς. Τα άλλα ταξί τα οδηγούν παίκτες.';
-export const ABOUT_ATHENS = process.env.NEXT_PUBLIC_SOLO === '1'
+export const ABOUT_ATHENS = SOLO
   ? 'Οδηγείτε ταξί στην αληθινή Αθήνα, χωρίς GPS. Ο πελάτης λέει πού πάει, τον δρόμο τον βρίσκετε εσείς. Σε αυτή τη δωρεάν έκδοση οδηγείτε μόνος, με την κίνηση της πόλης.'
   : 'Οδηγείτε ταξί στην αληθινή Αθήνα, χωρίς GPS. Ο πελάτης λέει πού πάει, τον δρόμο τον βρίσκετε εσείς. Τα άλλα ταξί τα οδηγούν παίκτες.';
 
