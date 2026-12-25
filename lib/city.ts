@@ -1,14 +1,17 @@
 // What the web asks of the city servers (server/index.ts), for /admin: there is one for each city. A city believes a request that is signed and a few seconds old at most.
 import { existsSync } from 'node:fs';
 import { FIRST, SIGNS, doorOf, isCity } from '../src/cities/signs.js';
+import { CITIES } from '../src/cities/all.js';
 import { seal } from './guard';
 
 export type Id = keyof typeof SIGNS;
 export const IDS = Object.keys(SIGNS) as Id[];
 /** Where somebody says that they are. Anything else is the first city: so is a page from before there were others. */
 export const cityOf = (said: unknown): Id => (typeof said === 'string' && isCity(said) ? (said as Id) : FIRST);
+/** The folder of a city's map in public/: Athens is the original city and its files are in the root (files: ''). */
+const mapOf = (id: Id) => `${process.cwd()}/public/${CITIES[id].files}map/graph.json`;
 /** The cities that there is a map of. */
-export const built = (): Id[] => IDS.filter((id) => id === FIRST || existsSync(`${process.cwd()}/public/${id}/map/graph.json`));
+export const built = (): Id[] => IDS.filter((id) => id === FIRST || existsSync(mapOf(id)));
 
 /** h, v: which way it drives, and how fast, in metres a second. ride: somebody is in the back. trip: from where to where, if the page has said it: one that was opened before 25 Dec 2026 does not. away: cut off for more than three seconds. A new version of the city cuts everybody off for less than one. quiet: until when an admin, or the third strike, has taken them off the radio, or 0. */
 export type Driver = { id: string; licence: number; since: number; at: Place | null; h: number; v: number; ride: boolean; trip: Trip | null; idle: boolean; away: boolean; paid: boolean; radio: boolean; quiet: number };

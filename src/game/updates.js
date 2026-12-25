@@ -1,9 +1,10 @@
 // What is new in the game (lib/updates.ts), said once to whoever is driving, in one line: while the cab is empty, and to nobody before their first passenger has paid.
 // The server's answer to every report of the shift brings the last ones (record.js), so it is here half a minute after it went out.
-import { lull } from './follow.js';
-
 export const CALM = 5, SHOWN = 20; // seconds: with nothing else going on, and how long it stays
 const STORE = 'tarifas-updates', KEPT = 20;
+
+/** Whether there is a moment for a line that has nothing to do with the driving: the cab is empty and nobody says anything, and it never comes on top of an advert. */
+export const lull = ({ fares, first, hud, map, onair }) => fares.state === 'free' && fares.hush <= 0 && !fares.queue.length && !fares.talk.busy && !first.on && !hud.busy && !map.open && !onair.soon;
 
 export class Updates {
   /** show(what): the line over the street, or null. known: they have driven before. age(): for how many milliseconds the page has been open. */
@@ -21,7 +22,7 @@ export class Updates {
     this.list = list.map((u) => ({ ...u, late: u.reload && u.ago < age }));
     if (!this.seen) this.keep(this.list.filter((u) => u.ago > age));
   }
-  /** Every frame of a shift. taken: the line about our Instagram stands in its place. */
+  /** Every frame of a shift. taken: something else stands in that place on the screen for now, so the line waits. */
   update(dt, game, taken) {
     if (this.on) return void (((this.left -= dt) <= 0 || game.onair.soon) && this.hide());
     const next = this.list.find((u) => !this.seen.includes(u.id));

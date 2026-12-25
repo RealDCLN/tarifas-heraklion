@@ -1,5 +1,7 @@
 # Multiplayer: the plan
 
+> Note for this fork: this is the upstream author's technical note, written for the original site (`www.tarifas.cab`, Docker/Caddy on a droplet, Athens first). It is kept here for reference; the upstream deploy scripts it mentions were removed in this fork. The parts about the city server, the queue and the database still describe how the game works.
+
 20 free cab licences in one shared Athens, and up to 80 if an admin says so. Every player holds one. When they run out, people wait in a queue. Drivers see each other, drive in the same traffic and, if an admin turns it on, talk over a radio.
 
 This is the game from then on: there is no other mode and no switch for it. The only thing an admin switches on and off is the radio.

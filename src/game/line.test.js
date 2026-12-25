@@ -24,11 +24,11 @@ async function up(what) {
 }
 
 test('each city has an address of its own, and a page that is in none calls the first', async () => {
-  const { CITY } = await import('#here'), { id } = CITY;
+  const { CITY } = await import('#here'), { doorOf } = await import('../cities/signs.js'), { id } = CITY;
   const at = async (...of) => { calls.length = 0; const line = new Line(() => {}, () => {}, 'listen', ...of); line.known = true, line.join(), await settle(); return calls[0].at; };
-  assert.deepEqual([await at(), await at('thessaloniki')], ['wss://x/city', 'wss://x/city/thessaloniki']);
+  assert.deepEqual([await at(), await at('thessaloniki')], [`wss://x${doorOf(id).path}`, 'wss://x/city/thessaloniki']);
   delete CITY.id; // the panel: nobody has said yet where it is
-  assert.equal(await at(), 'wss://x/city');
+  assert.equal(await at(), `wss://x${doorOf().path}`); // and that is the first city
   CITY.id = id;
 });
 test('when the city has moved the page is there at once, and nobody notices', async () => {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { CENTRE, central, makeHeight, SOUTH } from '../../tools/geo.mjs';
 import { readHeights } from '../../tools/gentle.mjs';
@@ -23,7 +24,7 @@ test('normals made in steps are those that three.js makes in one go', () => {
 });
 
 test('there is no step in the ground where one map takes over from the other', () => {
-  const [here, there] = [['map', CENTRE], ['south', SOUTH]].map(([name, of]) => makeHeight(readHeights(new URL(`../../public/${name}/height.bin`, import.meta.url).pathname), of));
+  const [here, there] = [['map', CENTRE], ['south', SOUTH]].map(([name, of]) => makeHeight(readHeights(fileURLToPath(new URL(`../../public/${name}/height.bin`, import.meta.url))), of));
   const H = (x, z) => (central(x, z) ? here : there)(x, z), near = (a, b, at) => assert.ok(Math.abs(a - b) < 0.2, `${at}: ${a}, ${b}`);
   for (let z = CENTRE.z0; z <= SOUTH.z0 + 2500; z += 5) near(H(CENTRE.x0 - 0.1, z), H(CENTRE.x0 + 0.1, z), `west, ${z}`);
   for (let x = CENTRE.x0; x <= CENTRE.x0 + 9750; x += 5) near(H(x, SOUTH.z0 + 2499.9), H(x, SOUTH.z0 + 2500.1), `south, ${x}`);

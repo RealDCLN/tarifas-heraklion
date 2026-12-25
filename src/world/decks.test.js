@@ -1,6 +1,7 @@
 // The bridges and underpasses that are drawn (tools/decks.mjs) are where the game thinks they are (src/game/decks.js), and nothing stands in the way there.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { CENTRE, central, CHUNK, Hash, makeHeight, SOUTH, X0, Z0 } from '../../tools/geo.mjs';
 import { readHeights } from '../../tools/gentle.mjs';
@@ -12,7 +13,7 @@ import { both } from '../game/sheets.js';
 
 const file = (f) => new URL(`../../public/${f}`, import.meta.url), read = (f) => JSON.parse(readFileSync(file(f), 'utf8'));
 const sheet = (name) => ({ graph: read(`${name}/graph.json`), places: read(`${name}/places.json`), stops: read(`${name}/stops.json`) }), { graph, places } = both(sheet('map'), sheet('south'));
-const nav = new Nav().read(graph, places), [inCentre, inSouth] = [['map', CENTRE], ['south', SOUTH]].map(([name, of]) => makeHeight(readHeights(file(`${name}/height.bin`).pathname), of)), Q = 1 / 50;
+const nav = new Nav().read(graph, places), [inCentre, inSouth] = [['map', CENTRE], ['south', SOUTH]].map(([name, of]) => makeHeight(readHeights(fileURLToPath(file(`${name}/height.bin`))), of)), Q = 1 / 50;
 const H = (x, z) => (central(x, z) ? inCentre : inSouth)(x, z), pieceOf = (x, z) => `${Math.floor((x - X0) / CHUNK)}_${Math.floor((z - Z0) / CHUNK)}`;
 
 /** Every triangle and every wall of the bridges, in metres. */

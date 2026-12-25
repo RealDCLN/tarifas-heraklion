@@ -52,7 +52,8 @@ test('whom an admin keeps out reads until when and where to write, and finds no 
   door.out('admin');
   assert.deepEqual([door.head.textContent, door.go.hidden], ['Σας πήραν την άδεια.', false]);
   door.out('admin', at);
-  assert.match(door.head.textContent, /αποκλείσει/), assert.match(door.text.innerHTML, /ξαναμπείτε τις .* στ(η|ις) \d+:\d\d\..*hello@/), assert.deepEqual([door.go.hidden, door.back.hidden], [true, false]);
+  assert.match(door.head.textContent, /αποκλείσει/), assert.match(door.text.innerHTML, /ξαναμπείτε τις .* στ(η|ις) \d+:\d\d\..*GitHub/), assert.deepEqual([door.go.hidden, door.back.hidden], [true, false]);
   door.out('admin', Date.UTC(2100, 0));
-  assert.doesNotMatch(door.text.innerHTML, /ξαναμπείτε/), assert.match(door.text.innerHTML, /hello@/);
+  assert.doesNotMatch(door.text.innerHTML, /ξαναμπείτε/), assert.match(door.text.innerHTML, /GitHub/);
+  assert.doesNotMatch(door.text.innerHTML, /hello@tarifas\.cab/);
 });

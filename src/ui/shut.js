@@ -44,7 +44,7 @@ async function close() {
   page.querySelector('.chrome').onclick = () => (tell('open'), wait(), (location.href = to));
   page.querySelector('.copy').onclick = async ({ target }) => {
     tell('copy'), wait();
-    target.textContent = (await navigator.clipboard?.writeText(plain).then(() => true, () => false)) ? 'η διεύθυνση αντιγράφηκε' : 'γράψτε tarifas.cab στον browser σας';
+    target.textContent = (await navigator.clipboard?.writeText(plain).then(() => true, () => false)) ? 'η διεύθυνση αντιγράφηκε' : `γράψτε ${location.host} στον browser σας`;
   };
   // a pass is a cookie, and that stays in here as well
   const can = !TRIED && await fetch('talk/status').then((r) => (r.ok ? r.json() : null)).catch(() => null);

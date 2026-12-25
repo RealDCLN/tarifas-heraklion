@@ -1,4 +1,5 @@
-// The city server is only started anew if something it is made of has changed: deploy/up.sh has the list. What is missing there goes online on the pages alone, and the city and the pages no longer agree.
+// What the city server is made of, and that the web is in no city.
+// Upstream had two more tests here that compared the server's dependencies with deploy/up.sh and deploy/caddy/Caddyfile; this fork does not carry those deploy scripts (see README, "Publish it").
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
@@ -21,23 +22,10 @@ function needs(file: string, all = new Set<string>(), web = false) {
   for (const [, name] of text.matchAll(/\bread\('(\w+)', of\)/g)) for (const of of ['map', 'south']) all.add(`public/${of}/${name}.json`); // server/traffic.ts
   return all;
 }
-/** a/{b,c}.js as the shell reads it. */
-const spread = (s: string): string[] => { const m = /^(.*?)\{([^}]+)\}(.*)$/.exec(s); return m ? m[2].split(',').flatMap((x) => spread(m[1] + x + m[3])) : [s]; };
 
-test('all that the city server is made of decides whether it gets a new version', () => {
-  const script = readFileSync('deploy/up.sh', 'utf8').replace(/\\\n/g, ' '), [, list] = /git ls-tree -r HEAD ([^;]+) "\$\{@:2\}";/.exec(script)!, [, maps] = /made athens ([^)]+)\)/.exec(script)!;
-  const known = `${list.replace('"$1"', 'athens')} ${maps}`.trim().split(/\s+/).flatMap(spread), all = needs('server/index.ts');
-  for (const f of known) assert.ok(existsSync(f), `${f} is in deploy/up.sh, and nowhere else`);
-  assert.ok(all.size > 20 && all.has('src/game/nav.js') && all.has('public/map/graph.json'), [...all].join(' '));
-  assert.deepEqual([...all].filter((f) => !known.some((k) => f === k || f.startsWith(k + '/'))), []);
-});
-
-test('an open page still gets the files of its own version, whichever folder they are in', () => {
-  const [, folders] = /const FOLDERS = \[([^\]]+)\]/.exec(readFileSync('next.config.ts', 'utf8'))!; // the next version says 404 to whoever wants these as they were
-  const [, asked] = /@files path (.+)/.exec(readFileSync('deploy/caddy/Caddyfile', 'utf8'))!; // and for these Caddy then asks the one before
-  const [, towns] = /const TOWNS = \[([^\]]+)\]/.exec(readFileSync('next.config.ts', 'utf8'))!;
-  const paths = asked.split(' '), missing = [...`${folders},${towns}`.matchAll(/'([\w/]+)'/g)].map(([, folder]) => `/${folder}/*`).filter((path) => !paths.includes(path));
-  assert.deepEqual(missing, []);
+test('all that the city server is made of is here', () => {
+  const all = needs('server/index.ts'), names = new Set([...all].map((f) => f.replaceAll('\\', '/'))); // with /, as the imports are written
+  assert.ok(all.size > 20 && names.has('src/game/nav.js') && names.has('public/map/graph.json'), [...all].join(' '));
 });
 
 test('the web is in no city, and nothing that it is made of asks for one', () => {

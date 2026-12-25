@@ -4,18 +4,17 @@ next-env.d.ts
 *.tsbuildinfo
 .data
 data
+.venv
 .env*
 !.env.example
 .phone
 .vercel
 .DS_Store
-# who is online on this server: deploy/up.sh
-deploy/caddy/now
-deploy/caddy/more
-# files of the versions before: the same
-deploy/caddy/kept*
+.idea
+.vscode
 public/packed
-# cut from public/map: tools/pieces.mjs
+# cut from the map by tools/pieces.mjs
 public/pieces
 public/*/pieces
 __pycache__
+*.pyc

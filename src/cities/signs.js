@@ -1,10 +1,12 @@
 // The road signs from one city to the next: all that one city knows of another. Small, and every page has it.
-// sign: as the state writes it, in capital letters. is, in: the name in a sentence, «είναι στην …». short: its airport, for an address that one can say, tarifas.cab/skg (app/to).
+// sign: as the state writes it, in capital letters. is, in: the name in a sentence, «είναι στην …». short: its airport, for an address that one can say, /skg (app/to).
+// This is the Heraklion edition of the fork: Heraklion is the first city, at the address of the game itself; Athens, the city of the original, is at /athens.
 export const SIGNS = {
-  athens: { sign: 'ΑΘΗΝΑ', latin: 'ATHINA', is: 'Αθήνα', path: '/', short: 'ath' },
-  thessaloniki: { sign: 'ΘΕΣΣΑΛΟΝΙΚΗ', latin: 'THESSALONIKI', is: 'Θεσσαλονίκη', path: '/thessaloniki', short: 'skg' },
+  heraklion: { sign: 'ΗΡΑΚΛΕΙΟ', latin: 'HERAKLION', is: 'Ηράκλειο', path: '/', short: 'her', in: 'στο αληθινό Ηράκλειο' },
+  athens: { sign: 'ΑΘΗΝΑ', latin: 'ATHINA', is: 'Αθήνα', path: '/athens', short: 'ath', in: 'στην αληθινή Αθήνα' },
+  thessaloniki: { sign: 'ΘΕΣΣΑΛΟΝΙΚΗ', latin: 'THESSALONIKI', is: 'Θεσσαλονίκη', path: '/thessaloniki', short: 'skg', in: 'στην αληθινή Θεσσαλονίκη' },
 };
-export const FIRST = 'athens'; // the one at the address of the game itself
+export const FIRST = 'heraklion'; // the one at the address of the game itself
 export const isCity = (id) => Object.hasOwn(SIGNS, id);
 /** Where the city server of one listens: at which path, and at which port where everybody is at home on one machine. */
 export const doorOf = (id = FIRST) => ({ path: id === FIRST ? '/city' : `/city/${id}`, port: 5181 + 10 * Object.keys(SIGNS).indexOf(id) });
@@ -12,6 +14,10 @@ export const doorOf = (id = FIRST) => ({ path: id === FIRST ? '/city' : `/city/$
 /** The roads between two of them: kilometres, and the towns that one passes with how far they are from the first. */
 const ROADS = [
   { ends: ['athens', 'thessaloniki'], km: 502, past: [['Θήβα', 88], ['Λαμία', 214], ['Λάρισα', 355], ['Κατερίνη', 434]] },
+  // By sea from Piraeus, with the islands on the way.
+  { ends: ['athens', 'heraklion'], km: 330, past: [['Πειραιάς', 12], ['Μήλος', 160], ['Θηρά', 240]] },
+  // Overland to Piraeus and then the same boat.
+  { ends: ['thessaloniki', 'heraklion'], km: 830, past: [['Κατερίνη', 120], ['Λάρισα', 230], ['Λαμία', 370], ['Θήβα', 460], ['Πειραιάς', 510], ['Μήλος', 660], ['Θηρά', 740]] },
 ];
 /** The way from one to the other, or null if there is no road yet: { km, past: [[town, how far it is from where one started]] }. */
 export function way(from, to) {

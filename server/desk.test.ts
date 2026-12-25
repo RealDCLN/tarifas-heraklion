@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
+import { doorOf } from '../src/cities/signs.js';
 import { BASE, SOUND } from '../src/game/wire.js';
 
 test('only whom the web has signed it for speaks as the base, and everybody hears it but they themselves', { timeout: 60_000 }, async () => {
@@ -11,7 +12,9 @@ test('only whom the web has signed it for speaks as the base, and everybody hear
   const { PLAYER, seal } = await import('../lib/guard'), { DESK, stamp } = await import('../lib/city'), port = 12_000 + (process.pid % 8000);
   const city = spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], { env: { ...process.env, DATABASE_URL: '', CITY_PORT: `${port}`, CITY_HOST: '127.0.0.1', CITY_FROM: '', CITY_RADIO: '1' }, stdio: ['ignore', 'pipe', 'inherit'] });
   const page = async (id: string, what = 'listen') => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/city`, { origin: 'http://127.0.0.1', headers: { cookie: `${PLAYER}=${seal(id, 'player')}` } }), got: any[] = [];
+    // The city server listens on the door of the city that CITY_ID loads: /city when that is the first city, /city/<id> otherwise.
+    const door = doorOf(process.env.CITY_ID || 'heraklion').path;
+    const ws = new WebSocket(`ws://127.0.0.1:${port}${door}`, { origin: 'http://127.0.0.1', headers: { cookie: `${PLAYER}=${seal(id, 'player')}` } }), got: any[] = [];
     ws.on('message', (d, binary) => got.push(binary ? [...(d as Buffer)] : JSON.parse(String(d))));
     await once(ws, 'open');
     const say = (m: object) => ws.send(JSON.stringify(m));

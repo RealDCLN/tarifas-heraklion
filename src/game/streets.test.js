@@ -5,7 +5,8 @@ import { test } from 'node:test';
 
 const kept = {};
 globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => void (kept[k] = v), removeItem: (k) => void delete kept[k] };
-const { Nav } = await import('./nav.js'), { Streets, read, write } = await import('./streets.js');
+const { Nav } = await import('./nav.js'), { Streets, read, write } = await import('./streets.js'), { kept: store } = await import('./kept.js');
+const STORE = store('tarifas-streets'); // the key under which this city remembers them: 'tarifas-streets' in the first city
 const [g, p] = await Promise.all(['graph', 'places'].map(async (f) => JSON.parse(await readFile(new URL(`../../public/map/${f}.json`, import.meta.url), 'utf8'))));
 const nav = new Nav().read(g, p);
 
@@ -34,11 +35,11 @@ test('also those that a new map has in the next square', async () => {
   assert.equal(near.length, 5);
   for (const e of near) {
     const [x, z] = at(e), [a, b] = [[2, 0], [-2, 0], [0, 2], [0, -2]].find(([a, b]) => square(of(e), x + a, z + b) !== square(of(e), x, z));
-    kept['tarifas-streets'] = JSON.stringify({ on: write([x + a, z + b]) }); // where the old map had it
+    kept[STORE] = JSON.stringify({ on: write([x + a, z + b]) }); // where the old map had it
     const st = new Streets({ ...game(), pieces: cut });
     await st.recall(), assert.equal(st.names.size, 1);
   }
-  delete kept['tarifas-streets'];
+  delete kept[STORE];
 });
 test('they are still known on another day, with a map whose numbers have changed', async () => {
   const st = new Streets(game()), all = some(60);
@@ -49,7 +50,7 @@ test('they are still known on another day, with a map whose numbers have changed
   assert.equal(again.ready, false), await again.recall();
   assert.equal(again.on.size, st.on.size + st.fresh.size), st.settle(), assert.equal(again.n, st.n);
   for (const e of all) assert.equal(again.on.get(st.key(e)).i, e.i);
-  assert.ok(kept['tarifas-streets'].length < 60 * 5 + 40);
+  assert.ok(kept[STORE].length < 60 * 5 + 40);
   // the line breaks half way, and then a square is of a newer map
   const bad = new Streets({ ...game(), pieces: { read: async (k, see) => { if (k.startsWith('wide')) throw new Error('HTTP 503'); return pieces.read(k, see); } } }), keys = bad.on.size;
   await assert.rejects(bad.recall(), /503/);

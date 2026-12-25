@@ -8,7 +8,8 @@ import { asc } from 'drizzle-orm';
 import type { Note } from '../db/schema';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
-const { db } = await import('./db'), { afar: table, logs, players, rides, sessions } = await import('../db/schema'), { afar, RINGS } = await import('./afar'), { minute } = await import('../server/past'), spread = (metres: number[]) => minute({ free: metres.length, paid: 0, waiting: 0 }, metres, null);
+delete process.env.CITY_ID; // run under the default city of #here, whichever that is: this test is about the first city's own tables
+const { db } = await import('./db'), { afar: table, logs, players, rides, sessions } = await import('../db/schema'), { afar, RINGS } = await import('./afar'), { minute } = await import('../server/past'), { CITY } = await import('#here'), spread = (metres: number[]) => minute({ free: metres.length, paid: 0, waiting: 0 }, metres, null);
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, FIRST = '0032_afar', NOW = Math.floor(Date.now() / 60_000) * 60_000, ago = (minutes: number, secs = 0) => new Date(NOW - minutes * 60_000 + secs * 1000);
 /** So many metres east of Syntagma from one second of the page to another. */
 const trail = (from: number, to: number, x: number): Note => [to + 0.4, 'trail', Array.from({ length: (to - from) / 5 }, (_, i) => [from + i * 5, x, 0, 30])];
@@ -42,7 +43,7 @@ test('as columns: how long, how far for half of that time, and how much of it in
   await d.delete(table);
   assert.deepEqual((await afar(1)).all, { hours: 0, far: null, rings: [], rides: 0, km: null, long: null });
   await d.insert(table).values([{ at: ago(30), far: [5, 10, 25] }, { at: ago(31), far: [80] }, { at: ago(300), far: [31, 31] }, { at: ago(3000), far: [1] }]);
-  await d.insert(players).values({ id: id(1) }), await d.insert(sessions).values({ id: id(1), playerId: id(1) });
+  await d.insert(players).values({ id: id(1) }), await d.insert(sessions).values({ id: id(1), playerId: id(1), city: CITY.id });
   await d.insert(rides).values([['paid', 1.2, 30], ['paid', 3.6, 31], ['left', 9, 30], ['paid', 2, 300], ['paid', 7, 3000]].map(([outcome, km, at], i) => ({ id: id(i), sessionId: id(1), playerId: id(1), outcome: outcome as 'paid', km: km as number, startedAt: ago(at as number) })));
   const { list, all } = await afar(1), some = list.filter((c) => c.hours), sum = (what: 'hours' | 'rides') => Math.round(list.reduce((n, c) => n + c[what] * 60, 0));
   assert.deepEqual([list.length, sum('hours'), sum('rides') / 60, all.rides, Math.round(all.hours * 60)], [24, 6, 3, 3, 6]);

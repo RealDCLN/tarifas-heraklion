@@ -1,0 +1,110 @@
+# Heraklion
+
+Heraklion is the first city of this fork of [christosporios/tarifas](https://github.com/christosporios/tarifas), made from OpenStreetMap and free satellite data without modelling a building by hand.
+This note says how the game is made, what was done for Heraklion, and how to run or rebuild it. For credits and licences see [../CREDITS.md](../CREDITS.md).
+
+## How the game is put together
+
+The game is a browser taxi game (Three.js + Next.js). Everything in the 3D city is generated from data, in this order:
+
+| Step | Tool | What it makes |
+| --- | --- | --- |
+| 1. Street and house data | `tools/heraklion-osm.mjs` (Athens: `tools/fetch-osm.mjs`; a whole planet scan: `tools/planet/`) | `data/raw/heraklion/*.json` — roads, buildings, addresses, parks, trees, bus stops, coast, municipality outline |
+| 2. Ground and floors | `tools/planet/heights.py` | `data/raw/heraklion/ground.bin` (ground without rooftops, on the 25 m grid) and a letter per 250 m square saying how many floors houses there have (pasted into `tools/cities/heraklion.mjs` as `FLOORS`) |
+| 3. The map | `node tools/build-map.mjs` (Heraklion is the default city; `CITY_ID=athens` for Athens) | `public/heraklion/map/`: `graph.json` (drivable streets), `height.bin`, `places.json` (addresses, landmarks, famous places), `rail.json`, `stops.json`, `boats.json`, `far.bin`, and `c/<i>_<j>.bin` (1879 chunks of 250 m: surfaces, kerbs, houses, trees, cars, signs, lamps) |
+| 4. Extras laid over the map (not baked into it) | `small-map.mjs`, `fetch-hills.py` + `hills.mjs`, `greens.mjs`, `poles.mjs`, `avenues.mjs` | `coast.js` and the small map icon, the mountain backdrop (Psiloritis…), wild trees and bushes, wooden poles, lane arrows and cinemas |
+| 5. Pieces | `node tools/pieces.mjs` | `public/heraklion/pieces/` — the map cut into what a page loads near the cab (2.3 MB) |
+
+The page then streams pieces around the cab. Shared code (`src/`) never names Athens: it asks `CITY` (`src/cities/heraklion/city.js`) and `ROADS` (`src/cities/heraklion/roads.js`) from `#here`, looks (`look.js`), ground overlays (`ground.js`) and streets from `#ground`. What the map tools need to know that OpenStreetMap does not say lives in `tools/cities/<id>.mjs`.
+
+## What is in this fork for Heraklion
+
+New files:
+
+- `src/cities/heraklion/` — `city.js` (where it is, sheet size, colours, plates, heart), `roads.js` (start, spawns), `ground.js`, `look.js`, `life.js`, `march.js`, `metro.js`, `enter*.js`, `game.js`, `map.js`, `worker.js`, `coast.js`, `greens-map.js`, `avenues-map.js`, `hills/`.
+- `tools/cities/heraklion.mjs` — map-building rules: famous places, trees, bus lane letters, `FLOORS`, signs.
+- `tools/heraklion-osm.mjs` — downloads the raw OSM data for Heraklion into `data/raw/heraklion/`.
+- `app/(game)/page.tsx` — the first page, showing Heraklion; `app/(game)/athens/page.tsx` — the original Athens game; `app/(game)/heraklion/page.tsx` — redirects old `/heraklion` links to `/`.
+- `public/heraklion/` (map tracked, pieces generated), `public/icons/heraklion.svg`, `docs/heraklion.md`, `CREDITS.md`.
+
+Shared files changed:
+
+- `src/cities/signs.js` — **Heraklion is `FIRST`** at `/`; Athens is at `/athens`; Thessaloniki stays at `/thessaloniki` (hidden until its map exists). Road signs: 330 km by sea to Athens, 830 km via Athens to Thessaloniki.
+- `src/here/node.js` — default city of the tools and of the city server is Heraklion (`CITY_ID=athens` to go back).
+- `src/cities/all.js`, `src/cities/load.js`, `src/links.js` (fork URLs), `lib/site.ts` (Heraklion title, description, share picture; contact address from the environment only).
+- `lib/cities.ts` — a city with its map is open to everybody (so Heraklion and Athens work without opening anything in `/admin`).
+- `app/(game)/layout.tsx`, `app/manifest.ts`, `app/sitemap.ts` — Heraklion first page, icons and share card of this fork.
+- `tools/coast.mjs` + `tools/build-map.mjs` — the sea can be north of the coast (`seaSide: 'north'` in `city.js`), as it is in Heraklion; Athens and Thessaloniki are unchanged (the coast line is always walked west→east, which they already were).
+- `tools/small-map.mjs` — a `heraklion` entry for the sea edge of the small map.
+- `tools/fetch-hills.py` — a `heraklion` entry (30 km around the centre, N33E024 WorldCover tile); `tools/planet/heights.py` — UTF-8 JSON read (Windows).
+- Fork cleanup: the original author's Twitter/Instagram handles and in-game prompts, `hello@tarifas.cab`, the «Διαφημιστείτε» page, `public/x.html`, `.claude/` and the upstream server scripts `deploy/` were removed. `src/game/follow.js` and `src/links.js` replace the Instagram-follow machinery with fork links; receipts, films and error messages print the host of the copy that runs (no `tarifas.cab`). New icons, manifest icons, share card, first-page pictures and the two pictures of `/odigos` were generated for the fork (`data/raw/heraklion/make-images.cjs`). The original README is kept at `docs/upstream/README.md`.
+
+Details that are easy to get wrong when adding another city:
+
+- The centre of the world is the Morosini Fountain / Eleftherias Square area: `lat 35.339, lon 25.133`, sheet `x -6000..6000, z -1750..10250` (48×48 chunks of 250 m, 12×12 km; sea to the north, Knossos to the south, airport and Nea Alikarnassos to the east, Gazi/Ammoudara to the west).
+- Heraklion's sea is **north** of the coast. `sea()` in `tools/coast.mjs` assumed a southern sea; `CITY.seaSide = 'north'` fixes the closing of the sea ring. Without it the whole city was "wet" and levelled to sea height.
+- `tools/planet/heights.py` could not fit how much rooftops raise the Copernicus surface (`share` was NaN: few houses have `building:levels`), so it falls back to 0.8 and clamps the factor to 0.15..1.25. `ground.bin` is the surface minus the houses OpenStreetMap knows.
+- The shared code imports `LOOK.life` (including `life.xmas` with at least one tree or a boat, and `life.strolls`, else Christmas crashes with an empty list), `LOOK.march` (`{ banners: [], placards: [], bigs: [], flags: [] }`) and `LOOK.metro` (an empty sign) even in a city that has none of them. These are in `life.js`, `march.js`, `metro.js`.
+- `GROUND.works` needs every list (`BOARDS, LINES, NAMES, RINGS, SPRAYS, THINGS, WORDS`), `GROUND.yards` needs its four keys — the empty shapes are in `ground.js`.
+- `roads.js` places the shift start at `{ x: 255, z: -363, street: 'Νεάρχου' }` on the Venetian harbour front; `SPAWNS` are 19 well-known places beside main streets, checked against `graph.json`.
+
+## Run it
+
+From the repository root, in PowerShell:
+
+```powershell
+$env:Path = "C:\Users\Declan\tools\node-v24.24.0-win-x64;$env:Path"   # on this machine Node 24 lives there; install Node 24 elsewhere
+npm install
+npm run dev
+```
+
+then open <http://localhost:5180/> (Heraklion) or <http://localhost:5180/athens> (the original city). Add `?alone` to play without the city server (single player): <http://localhost:5180/?alone>.
+
+`npm run dev` first runs `predev` (`node tools/db.mjs` and `node tools/pieces.mjs all`): it creates the local database in `.data/db` (ignored by git) and cuts pieces for both maps. That needs the maps in `public/heraklion/map` and `public/map` (both tracked).
+
+The city server for other players is `npm run city` (Heraklion, port 5181); `CITY_ID=athens npm run city` starts the Athens one on 5191. On a public server, put the real address in `SITE_URL` and the repository URL in `NEXT_PUBLIC_REPO_URL` (menu footer, issue links and receipts use them), see `.env.example`.
+
+## Rebuild the map
+
+Everything is scripted; about 8 minutes on this machine (16 threads). From the repo root in PowerShell:
+
+```powershell
+$env:Path = "C:\Users\Declan\tools\node-v24.24.0-win-x64;$env:Path"
+$env:CITY_ID = "heraklion"             # the default city of this fork; kept here to be explicit
+$py = ".\.venv\Scripts\python.exe"      # numpy scipy pillow rasterio
+
+# 1. OSM (~2 min, Overpass, cached in data/raw/heraklion)
+node tools/heraklion-osm.mjs
+
+# 2. Ground + floor guesses (~30 s, downloads one Copernicus DSM tile; prints FLOORS to stdout)
+& $py tools/planet/heights.py data/raw/heraklion 35.339 25.133 -6000 -1750 48 48
+
+# 3. The map (~3 min, 1879 chunks)
+node tools/build-map.mjs
+
+# 4. Things laid over the map (seconds each; hills needs the two Python fetches)
+node tools/small-map.mjs
+& $py tools/fetch-hills.py            # ESA WorldCover + Terrarium heights -> cover.png, hills.f32, hills/*.avif
+node tools/hills.mjs
+node tools/greens.mjs
+node tools/poles.mjs
+node tools/avenues.mjs
+
+# 5. Pieces for the page
+node tools/pieces.mjs
+```
+
+If the floor letters printed by `heights.py` change (the data changed), paste them into `FLOORS` in `tools/cities/heraklion.mjs`.
+
+The first-page pictures, icons and share card can be regenerated with `node data/raw/heraklion/make-images.cjs` (takes screenshots from `data/raw/heraklion/shots/`).
+
+Tools that Athens has and Heraklion does not use yet: `fetch-bans.py` + `bans.mjs` (forbidden turns for the GPS), `fetch-yards.py` + `yards.mjs` (fences, schoolyards), `fetch-beyond.py` + `beyond.mjs` (houses just outside the sheet), `fetch-houses.py` (Microsoft footprints), `dividers.mjs` (`divided` is empty), `aside.mjs`, `halfup.mjs`, `levels.mjs`, `rim.mjs`, `more.mjs`, `known.mjs`. None of them is needed to drive; each is a separate optional layer.
+
+## Honest limits (what is simpler than Athens)
+
+- No hand-modelled landmarks (Knossos, the Venetian walls and harbour, the Archaeological Museum are real footprints from OSM but just ordinary generated houses/walls); no custom squares, quarters or statues; no marches, markets, police checks or street closures.
+- No bus lines on the road (stops exist; `lines.js`/routes are empty); no metro.
+- No passenger dialogue / radio / voice recordings of its own: the conversation system needs Anthropic and ElevenLabs keys and recorded Greek lines. Driving, hails, pickups (rides to Λιοντάρια, Κνωσό, Πλατεία Κορνάρου and others from `famous`/`landmarks`/addresses) and tips work without them in `?alone` mode; the menu says talking is closed.
+- Icons/pictures are new for the fork; the small map (`public/icons/heraklion.svg`) is generated.
+- 109.5 MB in `public/heraklion/map` (1879 chunk files), 2.3 MB of generated pieces.
+- The paid passes, adverts, admin and MCP features inherited from upstream are still in the code; the original author's sales page and links are gone, and without their keys/Stripe settings those features stay invisible.

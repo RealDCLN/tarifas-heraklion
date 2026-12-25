@@ -2,7 +2,7 @@
 import { CITY } from '#here';
 import { FIRST, SIGNS, cameFrom, depart, passed, way } from '../cities/signs.js';
 import { called, driver } from '../game/driver.js';
-import { INSTAGRAM, PAGE } from '../game/follow.js';
+import { REPO_URL, UPSTREAM, UPSTREAM_URL } from '../links.js';
 import { lasts } from '../game/lasts.js';
 import { CALM, fell, restarted } from '../level.js';
 import { CREST, bare, buttonList, cap, el, esc, euro, keyList } from './bits.js';
@@ -10,17 +10,12 @@ import { put } from './cabs.js';
 import { codePage } from './code.js';
 import { buy, early, euros, till } from './pay.js';
 import { Sheets } from './sheet.js';
-import { TOUCH } from './touch.js';
 import { DEAF, beforehand, chrome, posted, sentWord } from './where.js';
 import { CAN, turn, whole } from './whole.js';
 
-/** Whose game it is, at the foot of it. */
-const MAIL = 'hello@tarifas.cab', TWITTER = 'christosporios';
 /** It drives along the start button while the game loads. When it is there, the sign on its roof lights up. */
 const CAB = '<svg aria-hidden="true" viewBox="0 0 92 36"><rect class="lamp" x="41" width="15" height="6" rx="1.4"/><path fill-rule="evenodd" d="M3 28c-1.6-7 .6-10.5 5.5-11.6L24 13.8C30 8 36 5.5 45 5.5h8c8.5 0 13.5 3 18.5 8.6l12 2.2c4.5 1 6 4 6 8.2 0 1.8-.5 3.5-1.5 3.5H80a9 9 0 0 0-17 0H31a9 9 0 0 0-17 0H3ZM31 14.3h13V9c-6 .2-9.5 1.8-13 5.3Zm17 0h18.5C63 10.6 59 9 53 9h-5v5.3Z"/><circle cx="22.5" cy="29.7" r="6.3"/><circle cx="71.5" cy="29.7" r="6.3"/></svg><small aria-hidden="true"></small>';
 const WORN = 'Τα γραφικά ζορίστηκαν και ξαναφόρτωσαν πιο ελαφριά.';
-/** What the cab has in tow, once there is room behind it: our Instagram. With thumbs only its name: a link would take them away from a page that is still loading. */
-const TOW = `${TOUCH ? '<span' : `<a href="${PAGE}" target="_blank" rel="me noopener"`} class="tow" aria-label="Instagram: @${INSTAGRAM}"><svg viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="4"/><circle cx="8" cy="8" r="3.3"/><path d="M11.9 4.1h.01"/></svg>@${INSTAGRAM}</${TOUCH ? 'span' : 'a'}>`, ROOM = 0.5;
 
 const BLANK = '<button class="tick"><span><b>&nbsp;</b><i>&nbsp;<br>&nbsp;</i></span><em></em></button>'; // keeps the room until the server has said what there is
 const HOW = `<div class="page"><h2>Πώς παίζεται</h2><ol>
@@ -77,20 +72,20 @@ export class Menu {
     const m = (this.e = el('div', 'menu', `
       <div class="panel">
         <div class="about"><h1 aria-label="Ταρίφας"><span>ΤΑΡΙ</span><span>ΦΑΣ</span></h1>
-        <p class="lead"><span>Οδηγείτε ταξί στην αληθινή ${SIGNS[CITY.id].is}, χωρίς GPS.</span> <span>Τα άλλα ταξί τα οδηγούν παίκτες.</span></p>
+        <p class="lead"><span>Οδηγείτε ταξί ${SIGNS[CITY.id].in ?? 'στην αληθινή ' + SIGNS[CITY.id].is}, χωρίς GPS.</span> <span>Τα άλλα ταξί τα οδηγούν παίκτες.</span></p>
         ${last?.fresh ? `<a class="fresh" href="/nea" data-page="news"><b>Νέο</b><span>${esc(last.title)}</span>${last.more ? ` <em><span>+ ${last.more} <i>${last.more > 1 ? 'αλλαγές' : 'αλλαγή'} </i>ακόμα<i> το τελευταίο 24ωρο</i></span></em>` : ''}</a>` : ''}</div>
         <div class="set">
         <p class="pal" role="status"></p>
         <section class="pass" hidden></section>
         ${was ? old(was) : ''}
         ${DEAF ? `<a class="chrome with-talk" href="${esc(chrome())}">Άνοιγμα στον Chrome</a>` : ''}
-        <div class="begin${CALM && !this.trip ? ' calm' : ''}"><div class="road">${this.trip ? '<span class="via"></span>' : hud.follows ? TOW : ''}${CAB}</div><button class="start"></button>${was ? '<button class="other" disabled></button>' : ''}</div>
+        <div class="begin${CALM && !this.trip ? ' calm' : ''}"><div class="road">${this.trip ? '<span class="via"></span>' : ''}${CAB}</div><button class="start"></button>${was ? '<button class="other" disabled></button>' : ''}</div>
         <button class="dumb" hidden>Οδηγήστε χωρίς κουβέντα</button>
         <p class="need" role="status"></p>
         <p class="nokeys">Η κουβέντα είναι κλειστή προς το παρόν. Μπορείτε όμως να οδηγήσετε.</p>
         <section class="offer"><p>&nbsp;</p><div class="tickets two">${BLANK}${BLANK}</div></section>
         <nav class="more"><a href="/odigos" data-page="how">Πώς παίζεται</a>${last ? '<a href="/nea" data-page="news">Τα νέα</a>' : ''}<button data-page="code">Έχω κωδικό</button><button data-page="own" hidden>Τα κλειδιά σας</button><button class="who"></button></nav>
-        <p class="foot"><a href="https://x.com/${TWITTER}" target="_blank" rel="me noopener">Twitter</a> <a class="insta" href="${PAGE}" target="_blank" rel="me noopener">Instagram</a> <a href="/diafimistite" target="_blank">Διαφημιστείτε</a> <a href="/aporrito" target="_blank">Τι κρατάμε</a> <a href="/oroi" target="_blank">Όροι</a> <a href="mailto:${MAIL}">${MAIL}</a></p></div>
+        <p class="foot"><a href="${UPSTREAM_URL}" target="_blank" rel="noopener">Fork του ${UPSTREAM}</a> <a href="${REPO_URL}" target="_blank" rel="noopener">Πηγαίος κώδικας</a> <a href="/aporrito" target="_blank">Τι κρατάμε</a></p></div>
       </div>
       ${signs()}
       ${CAN ? '<button class="help whole"></button>' : ''}
@@ -119,8 +114,6 @@ export class Menu {
       e.preventDefault();
       this.page(b.dataset.page, b);
     };
-    this.at('.insta').onclick = () => hud.onFollow?.('foot');
-    if (this.at('a.tow')) this.at('a.tow').onclick = () => hud.onFollow?.('load');
     this.at('.who').onclick = () => {
       driver.woman = !driver.woman;
       this.who();
@@ -191,13 +184,11 @@ export class Menu {
     this.at('.begin').style.setProperty('--done', p.toFixed(3));
     this.at('.road small').textContent = this.trip ? `${Math.round(this.trip.km * (1 - p))} χλμ.` : `${Math.round(p * 100)}%`;
     if (this.trip) this.at('.via').textContent = passed(this.trip, p);
-    const tow = this.at('.tow:not(.on)');
-    if (tow && p >= ROOM && (this.going || !CALM)) tow.classList.add('on'), this.hud.onFollows?.();
     this.label();
   }
   ready() {
     this.fit = true;
-    for (const e of this.e.querySelectorAll('.tow, .via')) e.remove();
+    for (const e of this.e.querySelectorAll('.via')) e.remove();
     this.label();
     if (!this.sheets.e && document.activeElement === document.body) this.at('.start').focus({ preventScroll: true });
     this.leave();

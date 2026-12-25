@@ -6,7 +6,8 @@ import { CHECKED } from './(text)/tarifes/fares';
 
 export const dynamic = 'force-dynamic';
 
+/** The pages of the fork. `/` is Heraklion; `/athens` is the original city. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [news] = await out(1).catch(() => []); // the other pages are there also without a database
-  return [{ url: `${SITE}/` }, { url: `${SITE}/odigos` }, { url: `${SITE}/nea`, lastModified: news?.at ?? undefined }, { url: `${SITE}/tarifes`, lastModified: CHECKED }, { url: `${SITE}/diafimistite` }, { url: `${SITE}/aporrito` }, ...(sells() ? [{ url: `${SITE}/oroi` }] : [])];
+  return [{ url: `${SITE}/` }, { url: `${SITE}/athens` }, { url: `${SITE}/odigos` }, { url: `${SITE}/nea`, lastModified: news?.at ?? undefined }, { url: `${SITE}/tarifes`, lastModified: CHECKED }, { url: `${SITE}/aporrito` }, ...(sells() ? [{ url: `${SITE}/oroi` }] : [])];
 }

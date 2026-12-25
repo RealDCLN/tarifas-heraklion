@@ -20,8 +20,10 @@ function wrap(g, text, most) {
 
 export class Paint {
   constructor([w, h], paper) {
-    Object.assign(this, { w, h, k: w / 1080, words: new Map() });
-    this.plate = this.sheet(500, 110, (g) => this.sign(g, 'tarifas.cab', 250, 0, 42, [28, 34], 7));
+    // The address of this copy, on the plate and on the last card; only the name of the host, as a street sign would write it.
+    const where = globalThis.location?.host && !/^localhost|^127\./.test(globalThis.location.host) ? globalThis.location.host : 'ηράκλειο';
+    Object.assign(this, { w, h, k: w / 1080, words: new Map(), where });
+    this.plate = this.sheet(500, 110, (g) => this.sign(g, where, 250, 0, 42, [28, 34], 7));
     this.paper = this.receipt(paper);
     this.card = this.sheet(1080, 1920, (g) => this.last(g));
   }
@@ -112,7 +114,7 @@ export class Paint {
     g.fillRect(0, 0, 1080, 1920);
     g.fillStyle = INK, (g.textAlign = 'center'), (g.font = '400 126px Oi');
     g.fillText('Ταρίφας', 540, 845);
-    this.sign(g, 'tarifas.cab', 540, 945, 74, [64, 58], 12);
+    this.sign(g, this.where, 540, 945, 74, [64, 58], 12);
     g.fillStyle = INK, (g.font = `600 44px ${TEXT}`);
     g.fillText('Παίζεται στον browser.', 540, 1225), g.fillText('Μιλάτε με το μικρόφωνό σας.', 540, 1284);
   }

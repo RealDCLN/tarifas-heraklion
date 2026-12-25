@@ -8,7 +8,7 @@ import { key } from './keys';
 import { NAME, SITE } from './site';
 import { why } from './why';
 
-const FROM = 'hello@tarifas.cab'; // resend.com/domains has to know the part behind the @
+const FROM = process.env.MAIL_FROM || `noreply@${SITE.replace(/^https?:\/\/(www\.)?/, '').replace(/[:/].*$/, '')}`; // just the address; the name is put in front below. resend.com/domains has to know the domain; MAIL_FROM overrides it
 const AGAIN = [0, 5e3, 60e3, 600e3]; // milliseconds before each time we try. After that they still have the code in the menu
 
 export const mails = () => !!key('RESEND_API_KEY');

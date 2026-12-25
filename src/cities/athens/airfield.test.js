@@ -23,7 +23,7 @@ const { tracks, paved } = streets(), steps = [...tracks, ...paved].flatMap((e) =
 const kerb = (x, z) => steps.reduce((d, [p, q, hw]) => { const vx = q[0] - p[0], vz = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * vx + (z - p[1]) * vz) / (vx * vx + vz * vz || 1))); return Math.min(d, Math.hypot(x - p[0] - vx * t, z - p[1] - vz * t) - hw); }, 99);
 
 test('what the page loads is what the tool makes of the map as it is now', () => {
-  assert.equal(write().text, fs.readFileSync(new URL('./airfield-map.js', import.meta.url), 'utf8')); // else: node tools/airfield.mjs
+  assert.equal(write().text, fs.readFileSync(new URL('./airfield-map.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n')); // else: node tools/airfield.mjs
 });
 
 test('the ground is laid without holes, and only the made-up fields and the tracks change', () => {

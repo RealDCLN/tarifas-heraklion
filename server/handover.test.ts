@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
+import { doorOf } from '../src/cities/signs.js';
 import { City, T, type ToPlayer } from './city';
 import { type Driver, Streets, streets } from './traffic';
 
@@ -161,7 +162,8 @@ test('two city servers: the page is told to call again, and the new one has ever
   let deaf = false;
   const call = (port: number, path: string) => fetch(`http://127.0.0.1:${port}/city${path}`, { method: path ? 'POST' : 'GET', headers: { authorization: stamp() } });
   const page = async (port: number, id: string, what = 'join') => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/city`, { origin: 'http://127.0.0.1', headers: { cookie: `${PLAYER}=${seal(id, 'player')}` } }), got: any[] = [];
+    const door = doorOf(process.env.CITY_ID || 'heraklion').path; // /city for the first city, /city/<id> for another
+    const ws = new WebSocket(`ws://127.0.0.1:${port}${door}`, { origin: 'http://127.0.0.1', headers: { cookie: `${PLAYER}=${seal(id, 'player')}` } }), got: any[] = [];
     ws.on('message', (d, binary) => binary || got.push(JSON.parse(String(d))));
     const closed = once(ws, 'close').then(([code]) => code);
     await once(ws, 'open');

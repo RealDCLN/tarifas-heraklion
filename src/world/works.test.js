@@ -20,7 +20,7 @@ function piece(i, j) {
 }
 
 test('what the page loads is what the tool makes of the map as it is now', () => {
-  assert.equal(write().text, fs.readFileSync(new URL('../cities/athens/works-map.js', import.meta.url), 'utf8')); // else: node tools/works.mjs
+  assert.equal(write().text, fs.readFileSync(new URL('../cities/athens/works-map.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n')); // else: node tools/works.mjs
 });
 
 test('no hoarding stands in a street, on a pavement or in a house', () => {

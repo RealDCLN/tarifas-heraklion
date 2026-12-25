@@ -1,7 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "git": { "deploymentEnabled": false },
   "buildCommand": "npm run build",
   "regions": ["fra1"],
   "functions": { "app/talk/**/route.ts": { "supportsCancellation": true } }

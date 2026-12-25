@@ -1,5 +1,5 @@
 {
-  "name": "tarifas",
+  "name": "tarifas-heraklion",
   "private": true,
   "version": "0.2.0",
   "type": "module",
@@ -24,19 +24,20 @@
     }
   },
   "scripts": {
-    "predev": "node tools/db.mjs && node tools/pieces.mjs",
+    "predev": "node tools/db.mjs && node tools/pieces.mjs all",
     "dev": "next dev -H localhost -p 5180",
     "build": "node tools/db.mjs && node tools/pieces.mjs all && next build",
     "start": "next start -H localhost -p 5180",
     "city": "tsx server/index.ts",
     "robots": "tsx tools/robots.ts",
     "watch": "tsx tools/watch.ts",
-    "test": "tsx --no-wasm-code-gc --test server/*.test.ts lib/*.test.ts src/*/*.test.js src/cities/*/*.test.js",
+    "test": "node tools/test.mjs",
     "db": "node tools/db.mjs",
     "pieces": "node tools/pieces.mjs",
     "phone": "node tools/phone.mjs",
-    "fetch": "node tools/fetch-osm.mjs",
-    "map": "node tools/build-map.mjs && node tools/more.mjs && node tools/known.mjs"
+    "fetch": "node tools/heraklion-osm.mjs",
+    "map": "node tools/build-map.mjs",
+    "fetch:athens": "node tools/fetch-osm.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",
@@ -68,5 +69,15 @@
     "drizzle-kit": "^0.31.11",
     "pngjs": "^7.0.0",
     "typescript": "^5"
+  },
+  "description": "Heraklion edition — a fork of christosporios/tarifas, the browser taxi game.",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RealDCLN/tarifas.git"
+  },
+  "homepage": "https://github.com/RealDCLN/tarifas#readme",
+  "bugs": {
+    "url": "https://github.com/RealDCLN/tarifas/issues"
   }
 }

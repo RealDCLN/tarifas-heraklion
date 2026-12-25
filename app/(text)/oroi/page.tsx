@@ -11,7 +11,7 @@ import { shared } from '@/lib/site';
 import * as FINE from '@/src/game/fine.js';
 import { lasts } from '@/src/game/lasts.js';
 
-export const metadata: Metadata = shared('Όροι πληρωμής – Ταρίφας', 'Τι παίρνετε όταν πληρώνετε, πότε αρχίζει και πότε παίρνετε πίσω τα χρήματά σας.', '/oroi');
+export const metadata: Metadata = shared('Όροι πληρωμής – Ταρίφας Ηράκλειο', 'Τι παίρνετε όταν πληρώνετε, πότε αρχίζει και πότε παίρνετε πίσω τα χρήματά σας.', '/oroi');
 
 const price = (cents: number) => (cents / 100).toLocaleString('el', { minimumFractionDigits: cents % 100 ? 2 : 0 }), MORE = price(DEAR.cents);
 const PRICES = PLAIN.map((p) => price(p.cents)).join(' ή ');

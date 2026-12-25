@@ -109,7 +109,7 @@ const GRID = SOUTH ? S.WHOLE : G.CENTRE, { x0: GX, z0: GZ, nx: HNX, nz: HNZ } = 
 /** Which chunks are made. */
 const made = SOUTH ? S.ours : (i, j) => i >= 0 && j >= 0 && i < G.NCX && j < G.NCZ;
 const chunkOf = (x, z) => [Math.floor((x - G.X0) / G.CHUNK), Math.floor((z - G.Z0) / G.CHUNK)];
-const coast = SEA && sea(RAWS.at(-1), P);
+const coast = SEA && sea(RAWS.at(-1), P, CITY.seaSide === 'north');
 
 // ---------------------------------------------------------------- terrain
 const Z = 13;

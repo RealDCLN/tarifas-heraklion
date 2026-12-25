@@ -3,8 +3,11 @@ import athens from './athens/city.js';
 import athensRoads from './athens/roads.js';
 import thessaloniki from './thessaloniki/city.js';
 import thessalonikiRoads from './thessaloniki/roads.js';
+import heraklion from './heraklion/city.js';
+import heraklionRoads from './heraklion/roads.js';
 
 export const CITIES = {
   athens: { ...athens, roads: athensRoads },
   thessaloniki: { ...thessaloniki, roads: thessalonikiRoads },
+  heraklion: { ...heraklion, roads: heraklionRoads },
 };

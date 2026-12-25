@@ -58,13 +58,13 @@ test('nobody asks for the Zappeion, and nobody hears the same places all the tim
   globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => (kept[k] = v) };
   globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
   globalThis.location ??= new URL('http://localhost/?q=light');
-  const { Fares } = await import('./fares.js'), car = cab(73, 40), said = new Set(), f = Object.create(Fares.prototype);
+  const { Fares } = await import('./fares.js'), { kept: store } = await import('./kept.js'), car = cab(73, 40), said = new Set(), f = Object.create(Fares.prototype);
   Object.assign(f, { g: { nav, car, sound: { recorded: (t) => said.has(t) } }, ways, p: { voice: 'anna' }, done: 9, good: 9, lately: [], tourist: true });
   const went = Array.from({ length: 300 }, () => f.destination());
   assert.ok(!went.some((d) => SIGHTS.includes(d.en)) && places.famous.some((p) => SIGHTS.includes(p[1])));
   went.forEach((d, i) => assert.ok(!went.slice(Math.max(0, i - 12), i).some((q) => q.en === d.en), `${d.en} again so soon`));
   assert.ok(new Set(went.map((d) => d.en)).size > 40);
-  assert.equal(JSON.parse(kept['tarifas-lately']).length, 24);
+  assert.equal(JSON.parse(kept[store('tarifas-lately')]).length, 24);
   // few within reach: the ones asked for longest ago, and never the same twice in a row
   Object.assign(f, { good: 0, lately: [] });
   const near = Array.from({ length: 40 }, () => f.destination().en);
