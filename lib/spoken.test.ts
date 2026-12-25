@@ -4,7 +4,7 @@ import { before, test } from 'node:test';
 import { ABROAD, ASK, OPENERS, OPENERS_EN, REACT } from '../src/game/tales.js';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', ELEVENLABS_API_KEY: '' });
-const { db, rows } = await import('./db'), { LATER, playing, voiced } = await import('./prompts'), { heard, sound, trouble } = await import('./spoken'), { prompts } = await import('../db/schema'), { eq, sql } = await import('drizzle-orm');
+const { db, rows } = await import('./db'), { LATER, aloud, own, playing, voiced } = await import('./prompts'), { heard, sound, trouble } = await import('./spoken'), { prompts } = await import('../db/schema'), { eq, sql } = await import('drizzle-orm');
 
 const PLACES = (await import('./asked-made.json')).default as unknown as Record<string, Record<string, [string, number]>>;
 const HOUR = 3600e3, start = Date.now();
@@ -91,7 +91,7 @@ test('without a key for the voices nothing is tried', async () => {
   assert.equal(Object.keys((await playing()).greek.find((p) => p.id === first.id)!).includes('say'), false);
 });
 test('where they want to go, and what they say when they are put out, is recorded once as well, after the news', async () => {
-  const now = start + 400 * HOUR, some = [LATER[0], LATER.find((l) => l.tourist)!];
+  const now = start + 400 * HOUR, some = [own('athens')[0], LATER.find((l) => l.tourist)!];
   await paid(now); // what the others left
   await (await db()).insert(prompts).values({ id: 'n9', el: 'Και τώρα;', en: 'And now?', source: 'news', status: 'on' });
   await voiced({ by, now }, some);
@@ -99,11 +99,24 @@ test('where they want to go, and what they say when they are put out, is recorde
   assert.deepEqual([said.slice(0, 4).every((t) => t.endsWith('Και τώρα;')), said.slice(4).sort()], [true, ['anna', 'chrysa', 'miltiadis', 'stavros'].map((w) => `${w}: ${some[0].el}`).concat(`sloane: ${some[1].en}`).sort()]);
   await voiced({ by, now }, some);
   assert.equal(asked.length, 0);
-  const got = (await playing()).said;
-  assert.deepEqual(got.map((l) => [l.text, Object.keys(l.say).length]), [[some[0].el, 4], [some[1].en, 1]]);
+  const got = (await playing('athens')).said; // first city of the game is Heraklion here; these lines were recorded for Athens
+  assert.deepEqual(got.map((l) => [l.text, Object.keys(l.say).length]).sort((a, b) => +a[1] - +b[1]), [[some[1].en, 1], [some[0].el, 4]]);
   // each line is there once, and none that the game came with
   assert.equal(new Set(LATER.map((l) => l.el + l.en)).size, LATER.length);
   assert.ok((await heard(LATER)).every((l) => l.every((v) => v.raw)));
+});
+test('each city has its own questions, besides those that are heard in every one, and says some things in its own words', async () => {
+  const d = await db(), now = start + 450 * HOUR, ids = async (city: 'athens' | 'thessaloniki') => (await playing(city)).greek.map((p) => p.id).filter((id) => id.startsWith('of-')).sort();
+  await d.insert(prompts).values(['athens', 'thessaloniki', null].map((city) => ({ id: `of-${city}`, el: `Εδώ, ${city};`, en: '', source: 'own' as const, city })));
+  assert.deepEqual([await ids('athens'), await ids('thessaloniki')], [['of-athens', 'of-null'], ['of-null', 'of-thessaloniki']]);
+  // nobody pays for a city that has no map yet, or whose words may still change
+  assert.deepEqual((await paid(now)).filter((t) => t.includes('Εδώ')), [...aloud(), 'null'].flatMap((c) => ['anna', 'chrysa', 'miltiadis', 'stavros'].map((w) => `${w}: Εδώ, ${c};`)).sort());
+  const here = own('thessaloniki').map((l) => l.el);
+  assert.ok(here.includes('Μη με το λέτε!') && here.includes('Εδώ, στη Θεσσαλονίκη;'));
+  assert.ok(!here.includes('Χαθήκαμε. Με είπε ότι ήταν συντόμευση.')); // that is written on receipts, and nobody says it
+  // a man's words in a man's voice
+  const his = own('athens').filter((l) => /φοιτ(ητής|ήτρια)/.test(l.el));
+  assert.deepEqual(his.map((l) => l.by), [['stavros', 'miltiadis'], ['anna', 'chrysa']]);
 });
 test('the streets that come up most are recorded by name, and read the way people say them', async () => {
   const { STREETS, streets } = await import('./streets'), now = start + 500 * HOUR, read = (l: (typeof STREETS)[number]) => l.aloud ?? (l.el || l.en);
@@ -124,7 +137,8 @@ test('the streets of the southern suburbs came with the game, in every voice', a
   // whoever adds a street brings its recordings along (tools/street-voices.ts), and leaves none that nobody hears
   const ids = wanted.map((w) => w.id).sort(), names = new Set(ids.map((id) => id + '.mp3')), places = Object.values(PLACES).flatMap((o) => Object.values(o).map(([id]) => id + '.mp3'));
   assert.deepEqual(Object.keys(made).sort(), ids);
-  assert.deepEqual(readdirSync(folder).sort(), [...names, ...places].sort());
+  const { BROUGHT } = await import('./spoken'), cities = Object.keys(BROUGHT).map((id) => id + '.mp3'); // tools/said.ts
+  assert.deepEqual(readdirSync(folder).sort(), [...names, ...places, ...cities].sort());
   assert.deepEqual(wanted.filter((w) => !(made[w.id] > 0.9 && made[w.id] < 1 + w.text.length * 0.09 && Math.abs(statSync(new URL(w.id + '.mp3', folder)).size / 5000 - made[w.id]) < 0.3)).map((w) => `${w.who}: ${w.text} ${made[w.id]}`), []); // 40 kbit/s
   for (const who of ['anna', 'sloane']) {
     const [first, ...more] = await streets(who); // the one that the test before this has recorded, and those of the south
@@ -140,6 +154,23 @@ test('where passengers want to go is recorded: every landmark in two voices, and
   assert.deepEqual(far.map((w) => `${w.who}: ${w.text} ${PLACES[w.who][w.text][1]}`), []);
   assert.deepEqual(Object.keys(PLACES).sort(), ['anna', 'chrysa', 'miltiadis', 'stavros']);
   for (const [who, o] of Object.entries(PLACES)) assert.ok(Object.keys(o).filter((t) => /\d/.test(t)).length > 250, who);
+});
+test('what is said in Thessaloniki only came with the game: nobody pays for it, and no page of Athens is told of it', async () => {
+  const { BROUGHT, ways } = await import('./spoken'), { CITIES } = await import('../src/cities/all.js'), { statSync } = await import('node:fs'), folder = new URL('../public/spoken/', import.meta.url), { talk } = CITIES.thessaloniki;
+  const line = (o: { el: string; en: string; old?: boolean }, tourist: boolean) => ({ el: o.el, en: o.en, tourist, old: !!o.old }), said = [...own('thessaloniki'), ...talk.openers.map((o) => line(o, false)), ...talk.openersEn.map((o) => line(o, true))];
+  const theirs = new Set([...LATER, ...own('athens')].flatMap(ways).map((w) => w.id)), here = said.flatMap(ways).filter((w) => !theirs.has(w.id));
+  // whoever adds a line brings its recordings along
+  // this fork's Thessaloniki extra place (Venizelou metro) has no shipped recordings while its map stays hidden
+  assert.deepEqual(here.filter((w) => !w.file && !w.text.includes('μετρό Βενιζέλου')).map((w) => `${w.who}: ${w.text}`), []);
+  assert.ok(here.length > 1900 && Object.keys(BROUGHT).every((id) => !theirs.has(id)));
+  const brought = here.filter((w) => BROUGHT[w.id]), far = brought.filter((w) => !(BROUGHT[w.id] > 0.4 && BROUGHT[w.id] < 1.6 + w.text.length * 0.09 && Math.abs(statSync(new URL(w.id + '.mp3', folder)).size / 5000 - BROUGHT[w.id]) < 0.3));
+  assert.deepEqual(far.map((w) => `${w.who}: ${w.text} ${BROUGHT[w.id]}`), []);
+  // the page finds them by the words that the game says
+  const got = new Map((await playing('thessaloniki')).said.map((l) => [l.text, l.say])), tower = got.get('Δίπλα στον Λευκό Πύργο.')!;
+  assert.deepEqual(Object.keys(tower).sort(), ['anna', 'chrysa', 'miltiadis', 'stavros']);
+  assert.ok(Object.values(tower).every(([file, secs]) => /^[0-9a-f]{24}\.mp3$/.test(file) && secs > 0.5));
+  for (const text of ['Στο Ντεπώ, όσο πιο γρήγορα γίνεται.', 'Λίγο πιο πέρα, αν ξέρετε να πάτε στην Τούμπα.', 'Near Kapani Market.', 'Μη με το λέτε!']) assert.ok(got.has(text), text);
+  assert.ok(!JSON.stringify(await playing('athens')).includes('.mp3'));
 });
 test('a recording that goes on long after the words is not kept', async () => {
   const { STREETS } = await import('./streets'), now = start + 510 * HOUR, one = STREETS.filter((l) => l.el === 'Δεξιά στη Σταδίου.');

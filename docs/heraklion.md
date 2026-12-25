@@ -104,7 +104,7 @@ Tools that Athens has and Heraklion does not use yet: `fetch-bans.py` + `bans.mj
 
 - No hand-modelled landmarks (Knossos, the Venetian walls and harbour, the Archaeological Museum are real footprints from OSM but just ordinary generated houses/walls); no custom squares, quarters or statues; no marches, markets, police checks or street closures.
 - No bus lines on the road (stops exist; `lines.js`/routes are empty); no metro.
-- No passenger dialogue / radio / voice recordings of its own: the conversation system needs Anthropic and ElevenLabs keys and recorded Greek lines. Driving, hails, pickups (rides to Λιοντάρια, Κνωσό, Πλατεία Κορνάρου and others from `famous`/`landmarks`/addresses) and tips work without them in `?alone` mode; the menu says talking is closed.
+- No passenger dialogue of its own yet: since upstream moved each city's words to `src/cities/<id>/talk.js`, `src/cities/heraklion/talk.js` is a draft with one passenger for each voice, four dealers, the shared conversation lines and radio; its own lines are not written, recorded or prompted yet. Driving, hails, pickups and tips work without them, in solo mode and with the city server. No recorded voices for Heraklion either; without keys the menu says talking is closed.
 - Icons/pictures are new for the fork; the small map (`public/icons/heraklion.svg`) is generated.
 - 109.5 MB in `public/heraklion/map` (1879 chunk files), 2.3 MB of generated pieces.
 - The paid passes, adverts, admin and MCP features inherited from upstream are still in the code; the original author's sales page and links are gone, and without their keys/Stripe settings those features stay invisible.

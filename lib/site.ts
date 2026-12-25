@@ -1,20 +1,22 @@
 import type { Metadata } from 'next';
 import { EDITION, ISSUES_URL, MAIL, NAME, REPO_URL, UPSTREAM, UPSTREAM_URL } from '../src/links.js';
+import { SIGNS } from '../src/cities/signs.js';
 
 // Re-exported so that pages and the server keep reading them from here.
 export { EDITION, ISSUES_URL, MAIL, NAME, REPO_URL, UPSTREAM, UPSTREAM_URL };
 
 /** Where the game lives. On a server SITE_URL says so; on Vercel it is the project's domain. */
 export const SITE = process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:5180');
-/** The first page and the manifest are about the Heraklion edition. */
 /** A free public solo edition (e.g. on Vercel): no city server, no other players and no database. NEXT_PUBLIC_SOLO=1 at build. */
 export const SOLO = process.env.NEXT_PUBLIC_SOLO === '1';
-export const ABOUT = SOLO
-  ? 'Οδηγείτε ταξί στο αληθινό Ηράκλειο, χωρίς GPS. Ο πελάτης λέει πού πάει, τον δρόμο τον βρίσκετε εσείς. Σε αυτή τη δωρεάν έκδοση οδηγείτε μόνος, με την κίνηση της πόλης.'
-  : 'Οδηγείτε ταξί στο αληθινό Ηράκλειο, χωρίς GPS. Ο πελάτης λέει πού πάει, τον δρόμο τον βρίσκετε εσείς. Τα άλλα ταξί τα οδηγούν παίκτες.';
-export const ABOUT_ATHENS = SOLO
-  ? 'Οδηγείτε ταξί στην αληθινή Αθήνα, χωρίς GPS. Ο πελάτης λέει πού πάει, τον δρόμο τον βρίσκετε εσείς. Σε αυτή τη δωρεάν έκδοση οδηγείτε μόνος, με την κίνηση της πόλης.'
-  : 'Οδηγείτε ταξί στην αληθινή Αθήνα, χωρίς GPS. Ο πελάτης λέει πού πάει, τον δρόμο τον βρίσκετε εσείς. Τα άλλα ταξί τα οδηγούν παίκτες.';
+/** What the game is, in one city: its name as one says it, «στην …» (or «στο αληθινό Ηράκλειο»). */
+export const about = (city: string) => {
+  const place = Object.values(SIGNS).find((s) => s.is === city)?.in ?? `στην αληθινή ${city}`;
+  return `Οδηγείτε ταξί ${place}, χωρίς GPS. Ο πελάτης λέει πού πάει, τον δρόμο τον βρίσκετε εσείς. ${SOLO ? 'Σε αυτή τη δωρεάν έκδοση οδηγείτε μόνος, με την κίνηση της πόλης.' : 'Τα άλλα ταξί τα οδηγούν παίκτες.'}`;
+};
+/** The first page and the manifest are about the Heraklion edition of this fork. */
+export const ABOUT = about('Ηράκλειο');
+export const ABOUT_ATHENS = about('Αθήνα');
 
 /** A new picture gets the next number in its address. Heraklion behind the wheel of a silver cab. */
 const PICTURE = { url: '/icons/share.jpg?3', width: 1200, height: 630, alt: 'Μέσα από ένα ασημί ταξί στους δρόμους του Ηρακλείου' };

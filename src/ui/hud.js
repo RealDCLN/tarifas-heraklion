@@ -2,7 +2,7 @@ import { CITY } from '#here';
 import { SIDES, bare, buttonList, cap, el, esc, euro, keyList, partOf, sideOf } from './bits.js';
 import { Menu } from './menu.js';
 import { TOUCH, hold } from './touch.js';
-import { SYSTEM } from './where.js';
+import { SYSTEM, leave } from './where.js';
 import { signed } from '../game/doors.js';
 import { brief } from '../game/onair.js';
 
@@ -12,7 +12,7 @@ const BROKEN = {
   flat: 'Ο browser σας δεν δείχνει τρισδιάστατα γραφικά. Ανοίξτε την «επιτάχυνση υλικού» (hardware acceleration) στις ρυθμίσεις του και ξαναδοκιμάστε, ή παίξτε από άλλον browser.',
   spent: 'Το κινητό σας κουράστηκε και πήρε πίσω τα γραφικά. Σε λίγα δευτερόλεπτα ξαναδοκιμάζουμε μόνοι μας.',
   none: 'Το κινητό σας δεν δίνει γραφικά σε αυτή τη σελίδα. Κλείστε τελείως την εφαρμογή που τη δείχνει, και από τις πρόσφατες, και ξαναμπείτε.',
-  shy: 'Ο browser κρύβει από τις σελίδες τι μπορεί η κάρτα γραφικών σας, για να μη σας αναγνωρίζουν. Με όσο μένει, η Αθήνα δεν ζωγραφίζεται. Παίξτε από άλλον browser, ή κλείστε το privacy.resistFingerprinting στη σελίδα about:config.',
+  shy: 'Ο browser κρύβει από τις σελίδες τι μπορεί η κάρτα γραφικών σας, για να μη σας αναγνωρίζουν. Με όσο μένει, η πόλη δεν ζωγραφίζεται. Παίξτε από άλλον browser, ή κλείστε το privacy.resistFingerprinting στη σελίδα about:config.',
   net: 'Η πόλη δεν φορτώνει. Δείτε αν έχετε σύνδεση και ξαναδοκιμάστε.',
 };
 /** Where the way to the switch is known. to: its address. */
@@ -312,7 +312,7 @@ export class Hud {
       <div class="total"><span>ΣΥΝΟΛΟ</span><span>${euro(r.fare + r.tip + (r.extra || 0) + (story?.sum || 0) - r.cut - (r.bumps || 0) - r.half)}</span></div>
       <p class="stars" aria-label="${r.stars} στα 5">${'★'.repeat(Math.floor(r.stars))}${r.stars % 1 ? '½' : ''}</p>
       ${r.rank ? `<p class="rank"><b>${r.rank.el}</b><br>${r.rank.what}</p>` : ''}${story?.el ? `<div class="tale"><b>«${esc(story.el)}»</b>${story.remark ? `<i>${esc(story.remark)}</i>` : ''}</div>` : r.remark ? `<div class="tale"><b>«${esc(r.remark)}»</b></div>` : ''}
-      ${!r.rank && r.next?.fares === 1 ? `<p class="next">Μία καλή κούρσα ακόμη για «${r.next.el}»</p>` : ''}${r.pass ? `<p class="charge">Η κουβέντα χρεώνεται χωριστά. <button>${cap('lb', 'Enter')}Πάσο από ${r.pass}</button></p>` : ''}${r.sends ? `<button><kbd>P</kbd>${r.sends === 'clip' ? 'Στείλτε το βίντεο της κούρσας' : 'Στείλτε την σε φίλο'}</button>` : ''}`;
+      ${!r.rank && r.next?.fares === 1 ? `<p class="next">Μία καλή κούρσα ακόμη για «${r.next.el}»</p>` : ''}${r.deal ? `<p class="charge deal">Δύο ώρες στο τιμόνι. Πάσο ${r.deal.days} ημερών για εσάς: <b>${r.deal.price}</b> αντί για ${r.deal.was}. <button>${cap('lb', 'Enter')}Δείτε το</button></p>` : r.pass ? `<p class="charge">Η κουβέντα χρεώνεται χωριστά. <button>${cap('lb', 'Enter')}Πάσο από ${r.pass}</button></p>` : ''}${r.sends ? `<button><kbd>P</kbd>${r.sends === 'clip' ? 'Στείλτε το βίντεο της κούρσας' : 'Στείλτε την σε φίλο'}</button>` : ''}`;
     const b = this.rc.querySelector(':scope > button'), pass = this.rc.querySelector('.charge button');
     if (b) b.onclick = () => (b.blur(), this.onSend?.());
     if (b) this.onSoon?.(r.sends === 'clip');
@@ -344,15 +344,16 @@ export class Hud {
   slow(on) {
     this.mn?.slow(on);
   }
-  /** The microphone gives no sound: a card with room for the bar that shows it. Null when it is over. shut: they close it themselves. out: the way from an app to the phone's own browser, and whether their pass goes along. */
-  deaf(shut, out) {
+  /** The microphone gives no sound: a card with room for the bar that shows it. Null when it is over. shut: they close it themselves. out: the way to another browser that may have it, and whether their pass goes along. no: why this one gives none at all. */
+  deaf(shut, out, no) {
     this.df?.remove();
     this.df = null;
     if (!shut) return;
-    this.df = el('div', 'deaf', '<button aria-label="Κλείσιμο">×</button><b>Το μικρόφωνο δεν δίνει ήχο</b><div></div><p></p>');
+    this.df = el('div', 'deaf', `<button aria-label="Κλείσιμο">×</button><b>Το μικρόφωνο ${no ? 'είναι κλειστό' : 'δεν δίνει ήχο'}</b><div></div><p></p>`);
     const says = this.df.lastChild;
-    says.textContent = document.body.classList.contains('touch') ? 'Αν έχετε ακουστικά ή αυτοκίνητο στο Bluetooth, αποσυνδέστε τα.' : 'Δείτε αν είναι κλειστό, στο ίδιο, στο πληκτρολόγιο ή στις ρυθμίσεις ήχου.';
-    if (out) says.append(` Αλλιώς ανοίξτε το παιχνίδι ${out.name}${out.code ? ', το πάσο σας έρχεται μαζί' : ''}.`), (this.df.appendChild(el('button', 'chrome', `Άνοιγμα ${out.name}`)).onclick = () => (location.href = out.to));
+    says.textContent = no || (document.body.classList.contains('touch') ? 'Αν έχετε ακουστικά ή αυτοκίνητο στο Bluetooth, αποσυνδέστε τα.' : 'Δείτε αν είναι κλειστό, στο ίδιο, στο πληκτρολόγιο ή στις ρυθμίσεις ήχου.');
+    if (out && !no) says.append(` Αλλιώς ανοίξτε το παιχνίδι ${out.name}${out.code ? ', το πάσο σας έρχεται μαζί' : ''}.`);
+    if (out) (this.df.appendChild(el('button', 'chrome', `Άνοιγμα ${out.name}${no ? ', με το πάσο σας' : ''}`)).onclick = () => (this.onUse?.('to browser'), leave(out, (how) => (says.textContent = how))));
     this.df.firstChild.onclick = () => (shut(), this.deaf(null));
     document.pointerLockElement && document.exitPointerLock(); // the mouse is needed here
     this.root.append(this.df);

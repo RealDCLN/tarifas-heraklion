@@ -16,6 +16,10 @@ export async function cities(): Promise<Id[]> {
   const have = built();
   return IDS.filter((id) => id === FIRST || have.includes(id));
 }
+/** Those that everybody may see, besides the first one: search engines hear of them. In this fork every city with a map is open to everybody. */
+export async function opened(): Promise<Id[]> {
+  return built().filter((id) => id !== FIRST);
+}
 /** The one they last drove in, if they still may. */
 export const last = async () => cityOf((await cookies()).get(COOKIE)?.value);
 

@@ -7,6 +7,7 @@ import { ambient } from './world/ambient.js';
 import { makeMaterials, U } from './world/materials.js';
 import { Sky } from './world/sky.js';
 import { City } from './world/city.js';
+import { ended } from './world/hills-shape.js';
 import { Headlights } from './world/headlights.js';
 import { Weather } from './world/weather.js';
 import { Signals } from './world/signals.js';
@@ -33,7 +34,7 @@ import { Others } from './actors/others.js';
 import { People } from './actors/people.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
-import { APPLE, BELOW, doubt, ELDER, FEW, FILM, LEAN, LEVEL, LEVELS, lower, restart, restarted, SMALL } from './level.js';
+import { APPLE, BELOW, doubt, ELDER, FEW, FILM, LEAN, LEVEL, LEVELS, lower, restart, restarted, SMALL, spent } from './level.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
 import { fill, listen, resume, settle } from './ui/whole.js';
@@ -84,7 +85,7 @@ record.look = () => ({ stage, ...silent() }); // whoever leaves before there is 
 const hud = new Hud(root);
 const pad = (hud.pad = new Pad({ used: () => (record.input = performance.now()), first: (what) => record.note('pad', what) })); // it works in the menu already
 const was = recall(); // the shift to go back to, if there is one
-hud.onUse = (what) => record.use(what);
+hud.onUse = (what) => (what === 'sale deal' ? record.note('less', { opened: true }) : record.use(what));
 hud.onPress = (fit) => record.note('press', { early: !fit });
 const updates = new Updates(record, (what) => hud.update(what), !!was);
 record.onUpdates = (list) => updates.hear(list);
@@ -130,7 +131,7 @@ try {
 } catch (e) {
   // A phone that has just taken the graphics back gives the next page none for a while. On 25 Dec 2026 an iPhone did so six times: nothing for 15 seconds, and something again from the 17th on. Whoever held
   // it pressed «Ξανά» a dozen times, and read about a switch that no phone has. So one more try by itself, and after that what else may help
-  const soon = SMALL && restarted === 'card';
+  const soon = SMALL && (restarted === 'card' || (spent && restarted !== 'late')); // spent: whoever loaded the page again by hand
   if (soon) setTimeout(restart, 18_000, 'late');
   await stuck(!SMALL ? 'flat' : soon ? 'spent' : 'none', 'picture', e);
 }
@@ -268,6 +269,7 @@ next('life');
 const street = (game.street = new Street({ scene, camera, mats, vehicles, sky, ...game }, LEVEL));
 shaders();
 await inSteps(street.build());
+hud.onAway = (k) => street.onward.off(k); // only now: on a phone one can press the signs before there is a street
 shaders();
 const smoke = (cabin.smoker = new Smoke(game)); // smoking: now and then the driver lights one, and on F
 await breathe();
@@ -338,12 +340,14 @@ function onRoad({ e, s }) {
   const [x, z, dx, dz] = nav.at(e, s, 1), off = e.fwd.at(-1); // the lane by the kerb
   car.place(x - dz * off, z + dx * off, Math.atan2(dz, dx));
 }
-/** Out of a place that the driver does not get out of (tips.js): onto the nearest road where nobody stands. by: what holds them. In the traffic they are on one, so a bit further on; and what holds without touching is a slope, and an avenue has none. */
+game.ended = ended;
+/** Out of a place that the driver does not get out of (tips.js): onto the nearest road where nobody stands. by: what holds them. In the traffic they are on one, so a bit further on; and what holds without touching is a slope, and an avenue has none.
+    Where the map has ended ('map') it is one of the last streets, on the way back into town. */
 game.free = (by) => {
-  const jam = by === 'car', all = [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid], { x, z, h } = car, clear = (x, z) => !all.some((m) => Math.hypot(m.x - x, m.z - z) < 8 + m.len / 2), ok = (e) => (by ? e.cls < 5 : e.main) && !nav.shut.off(e);
+  const jam = by === 'car', out = by === 'map', all = [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid], { h } = car, { x, z } = out ? inTown(car) : car, clear = (x, z) => !all.some((m) => Math.hypot(m.x - x, m.z - z) < 8 + m.len / 2), ok = (e) => (out ? homeward(e) : by ? e.cls < 5 : e.main) && !nav.shut.off(e);
   for (const R of jam ? [20, 35, 55, 80] : [0, 12, 25, 45, 70, 120])
     for (let k = 0; k < (R ? 8 : 1); k++) {
-      const a = h + (k * Math.PI) / 4, q = nav.nearest(x + Math.cos(a) * R, z + Math.sin(a) * R, R ? 30 : 60, ok);
+      const a = h + (k * Math.PI) / 4, q = nav.nearest(x + Math.cos(a) * R, z + Math.sin(a) * R, out ? 1500 : R ? 30 : 60, ok);
       if (q && !(jam && Math.hypot(q.x - x, q.z - z) < 12) && car.land(nav, q, clear)) return true;
     }
   return false;
@@ -352,11 +356,15 @@ game.free = (by) => {
 function atFirst() {
   onRoad(nav.nearest(FIRST.x, FIRST.z, 60, (q) => q.main && nav.names[q.name]?.[0] === FIRST.street && !nav.shut.off(q)) || nav.nearest(0, 0, 200, (q) => q.main && !nav.shut.off(q)));
 }
+/** Does a street lead back into town? */
+function homeward(e) {
+  const [x, z, dx, dz] = nav.at(e, e.len / 2, 1);
+  return e.main && inside(x, z) && x * dx + z * dz < 0;
+}
 /** See `inTown`. */
 function backInTown(x, z) {
   if (inside(x, z)) return false;
-  const back = (e) => { const [ex, ez, dx, dz] = nav.at(e, e.len / 2, 1); return e.main && inside(ex, ez) && ex * dx + ez * dz < 0; };
-  const from = inTown({ x, z }), road = nav.nearest(from.x, from.z, 1500, back);
+  const from = inTown({ x, z }), road = nav.nearest(from.x, from.z, 1500, homeward);
   if (road) onRoad(road);
   return !!road;
 }
@@ -806,7 +814,7 @@ function tick(dt, now) {
   else if (playing) (input.gas = input.steer = 0), (input.hand = true); // reads something on the black screen, or the sign that a strike brings
   else input.gas = input.brake = input.steer = 0;
 
-  car.update(dt, input, weather.wet, [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid]);
+  car.update(dt, input, weather.wet, [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid, ...street.onward.solid]);
   if (playing) for (const h of car.hits) sound.crash(h.force), pad.shake(h.force / 9), record.hit(h, car, input), h.by && licence.ran(h);
   if (car.kerb) sound.kerb(car.kerb), pad.shake(car.kerb * 0.3, 70), (car.kerb = 0);
   view.rest(wasReady && cramped(now));
@@ -825,6 +833,7 @@ function tick(dt, now) {
       hud.slow(false);
       const still = document.getElementById('still'); // the picture of a street has done its work
       still?.classList.add('off'), setTimeout(() => still?.remove(), 1300);
+      street.onward.open();
       next('drive');
       if (!door.open) hud.ready(), record.note('ready', { ...took, ...silent() });
       licence.ready();

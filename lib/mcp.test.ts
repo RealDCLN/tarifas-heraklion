@@ -198,11 +198,24 @@ test('who sees and opens our Instagram is counted by day, each once in a report,
   const [today] = (await good('read_log', { what: 'counts' })).newest_first;
   assert.deepEqual(Object.entries(today).filter(([k]) => k.startsWith('insta')).sort(), [['insta:drive', 1], ['insta:load', 2], ['insta:load:opened', 1]]);
 });
+test('who hears of the pass for less, and who opens its page, is counted by day', async () => {
+  const { keep } = await import('./log'), report = (n: number, ...notes: unknown[]) => keep({ visit: ride(310 + n), items: notes.map((more) => [1, 'less', more]) as never }, new Headers());
+  await report(1, {}, { opened: true }, { opened: true });
+  await report(2, {}, { opened: 'x' }, null);
+  const [today] = (await good('read_log', { what: 'counts' })).newest_first;
+  assert.deepEqual([today['less:told'], today['less:opened']], [2, 1]);
+});
 test('a question is written, corrected, taken out and deleted, but only its own words and only when it may', async () => {
   const { id, ok } = await good('save_question', { el: '  Πού   πάμε; ', moment: 'rain' }), find = async () => (await (await db()).select().from(s.prompts).where(eq(s.prompts.id, id)))[0];
   assert.deepEqual([ok, (await find()).el, (await find()).status, later.length], ['Μπήκε στο παιχνίδι.', 'Πού πάμε;', 'on', 1]);
   await good('save_question', { id, en: 'Where to?' });
   assert.deepEqual([(await find()).el, (await find()).en, (await find()).moment], ['Πού πάμε;', 'Where to?', 'rain']);
+  // it is about the first city of this fork unless one says otherwise
+  assert.equal((await find()).city, FIRST);
+  const there = async (city: string) => (await good('list_questions', { city, search: 'Πού πάμε' })).questions.length;
+  assert.deepEqual([await there(FIRST), await there('thessaloniki')], [1, 0]);
+  await good('save_question', { id, only_in: 'everywhere' });
+  assert.deepEqual([(await find()).city, await there('thessaloniki')], [null, 1]);
   await bad('save_question', { id: 'nothing', el: 'x' }, /Δεν υπάρχει/);
   await bad('save_question', { id: 'n1', el: 'x' }, /Δεν υπάρχει/); // the news write themselves
   await bad('save_question', { id, el: '' }, /Γράψτε/);

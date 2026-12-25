@@ -39,6 +39,10 @@ No API keys are needed to drive. Keys for passenger conversation, voices, email 
 - `tools/heraklion-osm.mjs` and `tools/cities/heraklion.mjs` — the raw data download and the city's map-building rules (floor counts from Copernicus, trees, bus lanes, famous places).
 - `tools/coast.mjs` — a coast with the sea to the **north** (`seaSide: 'north'`), as Heraklion has; Athens and Thessaloniki (south) are unchanged.
 - Full recipe and the pitfalls: **[docs/heraklion.md](docs/heraklion.md)**.
+- Updated to upstream's newer city layout: a city's words live in its own `talk.js` (`src/cities/heraklion/talk.js` is a draft with a passenger for every voice, dealers, ranks and radio, so the game still drives and picks up passengers; its talk is not recorded yet), and the upstream changes to receipts, road signs to other cities, prices, admin charts and iPhone rendering are merged in.
+
+**Staying current with upstream**
+- `.github/workflows/sync-upstream.yml` checks `christosporios/tarifas@main` every six hours. If the merge is clean and `npm run build` passes, it pushes the merge to `main` and `heraklion` (and Vercel deploys it). If there are merge conflicts or the build fails, it opens or updates an issue labelled `upstream-sync` with the file list and log; run the workflow by hand from the Actions tab any time.
 
 **Fork plumbing and cleanup**
 - Heraklion is now the first city: `/` is Heraklion, Athens moved to `/athens` (both maps are included and playable; Thessaloniki stays hidden until someone builds its map). The default city of `npm run city` and of the tools is Heraklion; tests that need the Athens data can run with `CITY_ID=athens`.
@@ -98,7 +102,7 @@ Upstream's test suite covers the engine, the city server, the tools and both cit
 npm test
 ```
 
-The full suite passes on Windows with Node 24 (1264 tests, 11 skipped). City-dependent expectations and Windows path/line-ending issues in upstream tests were fixed for this fork; the few tests that read removed `deploy/` scripts were rewritten. CI (`.github/workflows/tests.yml`) runs `npm run build` on Ubuntu with Node 24.
+The full suite passes on Windows with Node 24 (1294 tests, 12 skipped) after the 26 Dec 2026 upstream merge. City-dependent expectations (the first city is Heraklion) and Windows path/line-ending issues in upstream tests were fixed for this fork; the few tests that read removed `deploy/` scripts were rewritten. CI (`.github/workflows/tests.yml`) runs `npm run build` on Ubuntu with Node 24.
 
 ## Credits and licence
 

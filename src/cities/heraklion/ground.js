@@ -7,7 +7,7 @@ export default {
   gone: {}, known: {}, rim: {},
   levels: '',
   quarters: false, says: {},
-  rails: {}, greens: GREENS, yards: { GROVES: [], LINES: [], SCHOOLS: [], TAUGHT: {} }, arrows: ARROWS, over: OVER, cinemas: CINEMAS,
+  rails: {}, greens: GREENS, yards: { GROVES: [], LINES: [], SCHOOLS: [], TAUGHT: {} }, arrows: ARROWS, over: OVER, ways: {}, cinemas: CINEMAS,
   works: { BOARDS: [], LINES: [], NAMES: [], RINGS: [], SPRAYS: [], THINGS: [], WORDS: [] },
   sites: [],
 };
