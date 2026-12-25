@@ -144,5 +144,9 @@ if (process.argv[1] === import.meta.filename) {
     sum += what.length;
   }
   console.log(`${files.size} pieces, ${Math.round(sum / 1024)} KB, in ${((performance.now() - began) / 1000).toFixed(1)} s`);
-  if (process.argv[2] === 'all') for (const f of globSync('public/*/map/graph.json', { cwd: new URL('..', import.meta.url) })) execFileSync(process.execPath, [import.meta.filename], { env: { ...process.env, CITY_ID: f.split(/[\\/]/)[1] }, stdio: 'inherit' }); // each loads what is said of its own city
+  if (process.argv[2] === 'all') {
+  // The game's first city has its map in public/ itself, the others in public/<id>/map: Athens is the root one here, also when Heraklion is loaded (CITY_ID defaults to it).
+  const cities = ['athens', ...globSync('public/*/map/graph.json', { cwd: new URL('..', import.meta.url) }).map((f) => f.split(/[\\/]/)[1])];
+  for (const id of cities) if (id !== CITY.id) execFileSync(process.execPath, [import.meta.filename], { env: { ...process.env, CITY_ID: id }, stdio: 'inherit' }); // each loads what is said of its own city
+}
 }
