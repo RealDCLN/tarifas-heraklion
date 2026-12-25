@@ -2,6 +2,8 @@
 
 A browser taxi game on the **real map of Heraklion, Crete**. You drive a silver cab, passengers wave you down and tell you where they want to go, and you find the way from street signs and memory — there is no GPS. Half driving, half stories that never happened.
 
+**Play online for free:** [tarifas-self.vercel.app](https://tarifas-self.vercel.app) — the Heraklion solo edition hosted on Vercel (no account, no install; Athens is at [/athens](https://tarifas-self.vercel.app/athens)).
+
 > ### This is a fork of [christosporios/tarifas](https://github.com/christosporios/tarifas)
 > The original **Ταρίφας** is a taxi game set in **Athens**, made by Christos Porios ([@christosporios](https://github.com/christosporios)). All credit for the game itself — the engine, the writing, the voices, the 3D city, the tools — goes to that project.
 >
