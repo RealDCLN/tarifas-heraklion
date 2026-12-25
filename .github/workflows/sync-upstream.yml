@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 1
+          fetch-depth: 100
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -41,8 +41,13 @@ jobs:
           git fetch --no-tags --depth=100 upstream main
           for i in 1 2 3; do
             git merge-base HEAD upstream/main >/dev/null 2>&1 && break
+            git fetch --no-tags --deepen=500 origin main
             git fetch --no-tags --deepen=500 upstream main
           done
+          if ! git merge-base HEAD upstream/main >/dev/null 2>&1; then
+            git fetch --no-tags --unshallow origin main || true
+            git fetch --no-tags --unshallow upstream main || true
+          fi
           if git merge-base --is-ancestor upstream/main HEAD; then
             echo "Already up to date with upstream/main."
             echo "state=uptodate" >> "$GITHUB_OUTPUT"
@@ -107,6 +112,6 @@ jobs:
               echo '```'
             fi
           } > /tmp/issue.md
-          gh label create upstream-sync --color FBCA04 --description "Automatic upstream sync needs attention" --force || true
+          gh label create --repo "$GITHUB_REPOSITORY" upstream-sync --color FBCA04 --description "Automatic upstream sync needs attention" --force || true
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --label upstream-sync --state open --limit 1 --json number --jq '.[0].number')
-          if [ -n "$num" ]; then gh issue comment "$num" --body-file /tmp/issue.md; else gh issue create --repo "$GITHUB_REPOSITORY" --title "Upstream sync needs attention" --label upstream-sync --body-file /tmp/issue.md; fi
+          if [ -n "$num" ]; then gh issue comment --repo "$GITHUB_REPOSITORY" "$num" --body-file /tmp/issue.md; else gh issue create --repo "$GITHUB_REPOSITORY" --title "Upstream sync needs attention" --label upstream-sync --body-file /tmp/issue.md; fi
