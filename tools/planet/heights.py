@@ -1,10 +1,10 @@
-# The bare ground of a city and how many floors its houses have, from the Copernicus surface model (GLO-30, free to use: © DLR/Airbus, provided under COPERNICUS by the EU and ESA).
-# That model has seen the roofs: a dense quarter lies on it like a hill of fifteen metres. The outlines of the houses are known, so what they add can be taken off again.
-#   usage: pip install numpy scipy rasterio, then python tools/planet/heights.py data/raw/thessaloniki LAT LON X0 Z0 NI NJ   (the numbers are those of src/cities/<id>/city.js)
-# Writes ground.bin into that folder, metres on the grid of the map (tools/build-map.mjs takes it instead of dem/), and prints the letters for `FLOORS` in tools/cities/<id>.mjs.
+# The bare ground of a city and how many floors its houses have, from the Copernicus surface model (GLO-30, free to use: Â© DLR/Airbus, provided under COPERNICUS by the EU and ESA).
+# That model has seen roofs, walls and trees: in town it is full of bumps of several metres and hollows between blocks. The ground is taken as a robust median over seven cells (210 m) and a light Gaussian (40 m); where ESA WorldCover's built cover (cover.png, from tools/fetch-hills.py) is dense, it is blended to a wider Gaussian (300 m), keeping the town's slopes while leaving the house-by-house noise behind. Outside town the lighter ground stays, so the hills, valleys and summits keep their form.
+#   usage: pip install numpy scipy rasterio pillow, then python tools/planet/heights.py data/raw/heraklion LAT LON X0 Z0 NI NJ   (the numbers are those of src/cities/<id>/city.js)
+# Writes ground.bin into that folder, metres on the grid of the map (tools/build-map.mjs takes it instead of dem/ and uses it as it is), and prints the letters for `FLOORS` in tools/cities/<id>.mjs.
 import json, os, sys, urllib.request
 import numpy as np, rasterio
-from rasterio import features
+
 from rasterio.transform import Affine
 from scipy import ndimage as nd
 from scipy.spatial import cKDTree
@@ -77,45 +77,38 @@ print(f'{len(houses)} houses, {known.sum()} with their floors in the map. Guesse
 guess += beside(place)
 
 # ---------------------------------------------------------------- the ground
-height = np.where(H > 2, H, F * 3.1 + 1)
-missing = np.isnan(height)
-far, who = tree.query(np.c_[X, Z], k=1)
-height[missing] = (np.clip(np.where(kind, 2, np.where(A < 40, 1, np.where(far < 60, guess[who], 2))), 1, 9) * 3.1 + 1)[missing]
-FINE = 6
-drawn = features.rasterize([({'type': 'Polygon', 'coordinates': [h[0].tolist()]}, min(v, 45)) for h, v in zip(houses, height)], out_shape=[n * FINE for n in D.shape], transform=T * Affine.scale(1 / FINE), dtype='float32')
-built = nd.gaussian_filter(drawn.reshape(D.shape[0], FINE, D.shape[1], FINE).mean((1, 3)), 0.9) # metres that houses add, on average over a pixel
-sea = D <= 0.01
-rough = lambda q: q - nd.gaussian_filter(q, 7)
-dense = (nd.gaussian_filter(built, 7) > 5) & ~sea
-if dense.sum() < 500: # a town of low houses adds no more than a few metres even in its densest quarter (Heraklion): fit on the built-up pixels from half a metre up
-    dense = (nd.gaussian_filter(built, 7) > 0.5) & ~sea
-under = (rough(built)[dense] ** 2).sum()
-share = float((rough(built)[dense] * rough(D)[dense]).sum() / under) if under > 0 else 0.8 # no built-up pixel to compare with: a house stands about as high as the map says
-# a fitted factor outside this range is the fit going wrong, not the city
-share = min(max(share, 0.15), 1.25) if np.isfinite(share) else 0.8
-bare = D - share * built
-trust = np.where(sea, 0, 1 / (1 + (0.45 * built) ** 2)) # a square or a wide street is worth more than a block of flats
-rr, cc = np.mgrid[:D.shape[0], :D.shape[1]].astype(float)
-def plane(z, s):
-    """The slanting plane through what is around each pixel."""
-    g = lambda q: nd.gaussian_filter(q * trust, s)
-    w, x, y = g(np.ones_like(z)) + 1e-9, g(cc), g(rr)
-    xx, yy, xy, m, xm, ym = g(cc * cc), g(rr * rr), g(cc * rr), g(z), g(cc * z), g(rr * z)
-    mx, my, mm = x / w, y / w, m / w
-    sxx, syy, sxy, sxz, syz = xx / w - mx * mx + 0.05, yy / w - my * my + 0.05, xy / w - mx * my, xm / w - mx * mm, ym / w - my * mm
-    det = sxx * syy - sxy * sxy
-    a, b = (sxz * syy - syz * sxy) / det, (syz * sxx - sxz * sxy) / det
-    return mm + a * (cc - mx) + b * (rr - my), w
-wide, _ = plane(bare, 4)
-bare = np.where(built > 0.8, np.minimum(bare, wide + 4), bare) # a tower or a crane
-broad, _ = plane(bare, 3)
-close, w = plane(bare, 0.9)
-sure = np.clip((w - 0.12) / 0.3, 0, 1)
-ground = broad * (1 - sure) + close * sure
-print(f'houses count {share:.2f} times', file=sys.stderr)
+# The surface is a DSM: roofs, walls and trees stand in it. Median over seven cells (~210 m) takes the spikes off without lowering ridges
+# or filling valleys; a light Gaussian (~40 m) then settles what is left. Over built-up ground (ESA WorldCover class 50 from cover.png) the
+# roofs are too dense for that: there the ground is laid toward a broader Gaussian (~300 m), keeping the town's slopes and hills but
+# losing the house-by-house noise. Outside town the lighter surface stays, so the hills and their summits keep their real form.
+from PIL import Image
+color = np.array(Image.open(os.path.join(folder, 'cover.png')))
+if color.shape == (1200, 1200):
+    rowp, colp = np.mgrid[:D.shape[0], :D.shape[1]].astype(float)
+    lonc, latc = T.c + (colp + 0.5) * T.a, T.f + (rowp + 0.5) * T.e
+    xc, zc = (lonc - LON) * KX, (LAT - latc) * KZ
+    built = nd.map_coordinates((color == 50).astype(float), [(zc - Z0 - 5) / 10, (xc - X0 - 5) / 10], order=1, mode='nearest')
+    built = nd.gaussian_filter(built, 2.5) # ~75 m: a quarter and its gardens count as built up
+    town = np.clip(built / 0.45, 0, 1)
+    town = town * town * (3 - 2 * town)
+else: # no WorldCover picture for this city: only the light smoothing
+    town = np.zeros_like(D)
+Df = D
+sea0 = D <= 0.01
+if sea0.any(): # for filtering only, the sea takes the height of the nearest land
+    nearest = nd.distance_transform_edt(sea0, return_distances=False, return_indices=True)
+    Df = D[tuple(nearest)]
+med = nd.median_filter(Df, 7)
+light = nd.gaussian_filter(med, 1.4) # ~40 m
+broad = nd.gaussian_filter(med, 10) # ~300 m
+ground = light * (1 - town) + broad * town
 nx, nz = int(NI * CHUNK / CELL) + 1, int(NJ * CHUNK / CELL) + 1
 gx, gz = np.meshgrid(X0 + np.arange(nx) * CELL, Z0 + np.arange(nz) * CELL)
-at(ground, gx, gz).astype('<f4').tofile(os.path.join(folder, 'ground.bin'))
+land = at(D, gx, gz) > 0.01
+G = at(ground, gx, gz)
+G[~land] = 0 # sea is 0 here; tools/build-map.mjs lays the coast, sand and water
+G.astype('<f4').tofile(os.path.join(folder, 'ground.bin'))
+print(f'ground: light 1.4 cells, town {float(town.mean()):.2f} of the sheet, broad 10 cells', file=sys.stderr)
 
 # A letter for each square of 250 m: quarters of a floor, for a house of 200 square metres. Such a guess is too even, so it is spread again
 typical = guess - weights[-1] * (np.log(area) - np.log(200))
@@ -128,4 +121,4 @@ for j in range(int(NJ)):
 if os.environ.get('SPOTS'): # name,x,z;...: to see whether it is right
     for s in os.environ['SPOTS'].split(';'):
         name, x, z = s.split(',')
-        print(name, 'surface %.1f houses %.1f ground %.1f' % tuple(at(q, [float(x)], [float(z)])[0] for q in (D, built, ground)), file=sys.stderr)
+        print(name, 'surface %.1f ground %.1f' % tuple(at(q, [float(x)], [float(z)])[0] for q in (D, ground)), file=sys.stderr)

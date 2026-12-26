@@ -25,7 +25,7 @@ Heraklion is at `/` · Athens is at [/athens](https://tarifas-heraklion.vercel.a
 - **True-to-life details**:
   - 10 curated paved squares, stadiums and tracks, Venetian Walls and Knossos ruins, Koules.
   - Public campus, cemetery, airport and parking styles; north sea with coast, hills and Psiloritis.
-  - Smooth hill streets: ground near the streets is eased toward a broad land-only smoothing of the heights (fading out 100 m from streets and 80 m from the coast, capped at 8 m, sea untouched), while the steep mountains keep their real undulation; Athens and Thessaloniki are unchanged.
+  - Improved Heraklion terrain: ground is rebuilt from the Copernicus surface model with roof/vegetation noise removed (robust median + light smoothing; stronger ground-only smoothing where ESA WorldCover says built up), keeping the real slopes, valleys and big hills; `build-map.mjs` uses that ground as it is for Heraklion, then only nearby streets are eased (`calm`, cap 8 m) and over-steep streets fixed by `gentle`. Athens and Thessaloniki are unchanged.
 - **5 neighbourhood quarters**: harbour front, old town, Nea Alikarnassos, Ammoudara/Gazi coast and Knossos village.
 - **Direction boards**: 17 real places, 172 boards and 2 overhead gantries.
 - **Street names**: 4 OpenStreetMap fixes, now 2,202 names.

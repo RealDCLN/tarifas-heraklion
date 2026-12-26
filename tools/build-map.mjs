@@ -169,19 +169,23 @@ function blurred(src, sigma) {
 }
 // The source is a surface model, so rooftops make flat districts lumpy. Smooth hard
 // where the land is flat and lightly on real hills (Lycabettus, Acropolis).
-const soft = blur(raw, 3.2);
-const fine = blur(raw, 0.55);
+// A ground.bin has already been through heights.py: no rooftops, smoothed there, so it is used as it is.
 const heights = new Float32Array(N);
-for (let j = 0; j < HNZ; j++)
-  for (let i = 0; i < HNX; i++) {
-    const k = j * HNX + i;
-    const gx = soft[j * HNX + Math.min(i + 1, HNX - 1)] - soft[j * HNX + Math.max(i - 1, 0)];
-    const gz = soft[Math.min(j + 1, HNZ - 1) * HNX + i] - soft[Math.max(j - 1, 0) * HNX + i];
-    const slope = Math.hypot(gx, gz) / (2 * G.CELL);
-    let t = Math.min(Math.max((slope - 0.1) / 0.18, 0), 1);
-    t = t * t * (3 - 2 * t);
-    heights[k] = Math.round((soft[k] * (1 - t) + fine[k] * t) * 10) / 10;
-  }
+if (bare) heights.set(raw);
+else {
+  const soft = blur(raw, 3.2);
+  const fine = blur(raw, 0.55);
+  for (let j = 0; j < HNZ; j++)
+    for (let i = 0; i < HNX; i++) {
+      const k = j * HNX + i;
+      const gx = soft[j * HNX + Math.min(i + 1, HNX - 1)] - soft[j * HNX + Math.max(i - 1, 0)];
+      const gz = soft[Math.min(j + 1, HNZ - 1) * HNX + i] - soft[Math.max(j - 1, 0) * HNX + i];
+      const slope = Math.hypot(gx, gz) / (2 * G.CELL);
+      let t = Math.min(Math.max((slope - 0.1) / 0.18, 0), 1);
+      t = t * t * (3 - 2 * t);
+      heights[k] = Math.round((soft[k] * (1 - t) + fine[k] * t) * 10) / 10;
+    }
+}
 PLACE.land(heights, GRID);
 if (SEA) shore(heights, { grid: GRID, wet, coast, mounds: PLACE.mounds, flats: PLACE.flats, ...(SOUTH && { inland: CEILING }) });
 if (SOUTH) S.meet(heights, GRID, new Int16Array(fs.readFileSync(path.join(MAP, 'height.bin')).buffer.slice(0)));
