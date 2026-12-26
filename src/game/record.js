@@ -1,7 +1,7 @@
 // Tells our own server how a shift goes: how long, which rides, what was said. See app/play. The game never waits for it, except
 // that nobody can talk before the shift has been written down (`ready`), and nothing goes wrong here if it fails.
 import { CITY } from '#here';
-import { CALM, FILM, killed, LEVEL, OPEN } from '../level.js';
+import { killed, LEVEL, OPEN } from '../level.js';
 import { APP, came } from '../ui/where.js';
 
 const uuid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16));
@@ -50,7 +50,7 @@ export class Record {
     this.since = Date.now();
     const by = came();
     quiet(send('open', by));
-    this.note('open', { build: process.env.BUILD, ...browser(), ...(CALM && { calm: true }), ...(FILM && { film: true }), ...(by.sent && { sent: true }), ...(by.via && { via: by.via }), ...(by.left && { left: by.app }) });
+    this.note('open', { build: process.env.BUILD, ...browser(), ...(by.sent && { sent: true }), ...(by.via && { via: by.via }), ...(by.left && { left: by.app }) });
     if (killed) this.note('killed', killed);
     this.alive();
     addEventListener('error', (e) => this.fault('page', `${e.message} ${e.filename?.split('?')[0].split('/').pop() || ''}:${e.lineno}:${e.colno}`));
@@ -75,7 +75,12 @@ export class Record {
   alive() {
     if (document.hidden) return;
     const { stage, rides } = this.look?.() ?? {};
-    this.mark({ since: this.since, build: process.env.BUILD, level: LEVEL, stage, rides, ...this.full?.() });
+    this.mark({ since: this.since, build: process.env.BUILD, level: LEVEL, stage, rides, ...(this.films && { film: true }), ...this.full?.() });
+  }
+  /** Whether the film of a ride is being drawn, which has been too much for some phones (FILMS in level.js). */
+  filming(on) {
+    this.films = on;
+    if (this.marked) this.alive();
   }
   mark(what) {
     this.marked = what;
@@ -123,7 +128,7 @@ export class Record {
   pack() {
     if (this.trail.length) this.note('trail', this.trail.splice(0));
     if (Object.keys(this.uses).length) this.note('used', this.uses), (this.uses = {});
-    if (this.secs > 5) this.note('speed', { ms: Math.round(this.stats.ms * 10) / 10, slow: this.slow, scale: Math.round(this.stats.scale * 100) / 100, page: [this.stats.page, this.stats.draw, this.stats.calls, this.stats.triangles].map(Math.round), ...(this.stats.every > 1 && { every: this.stats.every }) }), (this.slow = 0);
+    if (this.secs > 5) this.note('speed', { ms: Math.round(this.stats.ms * 10) / 10, slow: this.slow, scale: Math.round(this.stats.scale * 100) / 100, page: [this.stats.page, this.stats.draw, this.stats.calls, this.stats.triangles].map(Math.round), ...(this.stats.every > 1 && { every: this.stats.every }), ...(this.stats.card > 0 && { card: [this.stats.card, this.stats.dots].map((ms) => Math.round(ms * 10) / 10) }) }), (this.slow = 0);
     let size = 0, n = 0;
     while (n < Math.min(this.log.length, BATCH) && size < LETTERS) size += JSON.stringify(this.log[n++]).length;
     return n ? { visit: this.visit, items: this.log.splice(0, n) } : undefined;
@@ -177,7 +182,7 @@ export class Record {
   }
   pass(what, data, last) {
     if (last && navigator.sendBeacon?.('play/' + what, new Blob([JSON.stringify(data)], { type: 'application/json' }))) return;
-    quiet(send(what, data).then(({ updates }) => updates && this.onUpdates?.(updates)));
+    quiet(send(what, data));
   }
 
   // ---- a ride. R.key is its name on the server, R.talk what was said.

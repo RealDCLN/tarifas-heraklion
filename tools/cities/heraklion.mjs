@@ -74,6 +74,8 @@ export default {
     'Οδός Αγιου Νεκταριου': 'Οδός Αγίου Νεκταρίου', // no accents (way 100309417); the rest of the street and its addresses are accented
     'Οδός Βελισαριου': 'Οδός Βελισσαρίου', // one sigma and no accent (way 100309440), against Βελισσαρίου on the same street elsewhere
   },
+  /** A corrected street name moves the trees and parked cars of its own street only (see tools/streets.mjs). */
+  steady: true,
   unbuilt: /(?!)/,
   old: () => false,
   grand: () => false,
@@ -182,6 +184,10 @@ export default {
   tall: /^(Λεωφόρος |25ης Αυγούστου|Καλοκαιρινού|Δικαιοσύνης|Εθνικής Αντιστάσεως|Μαχών|Λεωφόρος Δημοκρατίας|Λεωφόρος Κνωσού|Λεωφόρος Ικάρου|Λεωφόρος Ανδρέα Παπανδρέου|Ελευθερίας|Χανιώπορτα|Βασιλειάδων|Κολοκοτρώνη|Μάχης Κρήτης|Ιωνίας|Παπαναστασίου|Σταδίου|Πλαστήρα|Γεωργίου Παπανδρέου|Παρασκευοπούλου|Γιαμπουδάκη|Κονδυλάκη|Επιμενίδου|Μίνωος|Ιδομενέως|Θεμιστοκλέους)$/,
   /** In groves more cypress and plane trees than in the streets (the parks of the town, the slopes), fewer palms (those stand on the quays) and fewer bitter oranges. See chunk-worker.mjs. */
   trees: { avenue: [0.62, 0.99], main: [0.3, 0.85], small: [0.1, 0.7], single: [0.4, 0.9], grove: [0.33, 0.43, 0.48, 0.72, 0.77] },
+  /** Rows of trees that OpenStreetMap has drawn as a line are planted too. */
+  rows: true,
+  /** Houses give way where a street is too narrow for a cab to get through (tools/passable.mjs). */
+  passable: true,
   poles: (x, z) => (z > 2500 || Math.hypot(x - 100, z - 400) > 1800 ? 0.5 : 0.15),
   divided: [],
   openAir: [],

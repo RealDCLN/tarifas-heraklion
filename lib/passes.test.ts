@@ -25,27 +25,32 @@ const say = async (id: string, m: number) => void (await (await db()).execute(sq
 const next = async (by: string) => limited('turn', by, from, { paid: await held(by) });
 
 test('a week or a month of the plain one, and a month of the finer one', async () => {
-  assert.deepEqual([...PLAIN, DEAR].map((p) => [p.hours, p.cents]), [[168, 290], [720, 430], [720, 690]]);
+  assert.deepEqual([...PLAIN, DEAL, DEAR].map((p) => [p.hours, p.cents]), [[168, 390], [720, 550], [720, 450], [720, 790]]);
   assert.deepEqual([...PLAIN, DEAR, { hours: 48 }, { hours: 4 }].map((p) => lasts(p.hours)), ['7 μέρες', '30 μέρες', '30 μέρες', '48 ώρες', '4 ώρες']);
-  for (const [more, cents, hours] of [[{ hours: '168' }, 290, 168], [{ hours: '720' }, 430, 720], [{ hours: '720', pass: 'excellence' }, 690, 720]] as const) {
+  for (const [more, cents, hours] of [[{ hours: '168' }, PLAIN[0].cents, 168], [{ hours: '720' }, PLAIN[1].cents, 720], [{ hours: '720', pass: 'excellence' }, DEAR.cents, 720]] as const) {
     const A = player();
     await buy(A, more, cents);
-    assert.deepEqual([await left(A), !!(await held(A))!.fine], [hours, cents === 690]);
+    assert.deepEqual([await left(A), !!(await held(A))!.fine], [hours, 'pass' in more]);
   }
 });
 test('a page gets what it showed, and nothing that is not for sale', () => {
   const then = Date.parse('2026-12-25T23:00:00+02:00'), later = Date.parse('2026-12-30T12:00:00+02:00'), gets = (what: Parameters<typeof wanted>[0], now: number) => { const p = wanted(what, now); return p && [p.hours, p.cents]; };
   for (const now of [then, later]) {
     for (const { hours, cents } of PLAIN) assert.deepEqual(gets({ hours, cents }, now), [hours, cents]);
-    assert.deepEqual(gets({ fine: true, cents: 690 }, now), [720, 690]);
-    assert.deepEqual(gets({ fine: true }, now), [720, now === then ? 550 : 690]); // a page from before it cost more says no price, and showed that one. Also one that shows seven days
-    for (const no of [{ hours: 168, cents: 1 }, { hours: 720, cents: 290 }, { hours: 48, cents: 190 }, { hours: 24 }, { hours: 168 }, { hours: 720, cents: 550 }, { hours: 720, cents: 690 }, { fine: true, cents: 550 }, { fine: true, cents: 430 }, { hours: NaN }, { cents: 290 }] as const) assert.equal(gets(no, now), null);
+    assert.deepEqual(gets({ fine: true, cents: DEAR.cents }, now), [720, DEAR.cents]);
+    assert.deepEqual(gets({ fine: true }, now), [720, now === then ? 550 : DEAR.cents]); // a page from before it cost more says no price, and showed that one. Also one that shows seven days
+    for (const no of [{ hours: 168, cents: 1 }, { hours: 720, cents: 290 }, { hours: 48, cents: 190 }, { hours: 24 }, { hours: 168 }, { hours: 720, cents: DEAR.cents }, { hours: 720, cents: 350 }, DEAL, { fine: true, cents: 550 }, { fine: true, cents: 430 }, { hours: NaN }, { cents: 290 }] as const) assert.equal(gets(no, now), null);
   }
-  // opened before the prices went up, while the short one was longer, and before one could choose
+  // opened before the prices of a week and a month went up
+  for (const p of [{ hours: 168, cents: 290 }, { hours: 720, cents: 430 }, { fine: true, cents: 690 }]) assert.deepEqual([gets(p, then), gets(p, later)], [[p.hours || 720, p.cents], null]);
+  const old = { hours: 720, cents: 350 };
+  assert.deepEqual([reduced(old, then), reduced(old, later), reduced({ ...DEAL, fine: true }, then)], [{ ...old, was: 430 }, null, null]);
+  for (const now of [then, later]) assert.equal(reduced(DEAL, now), DEAL);
+  // while the short one was hours long, and before one could choose
   for (const [what, cents, hours] of [[{ hours: 4 }, 120, 4], [{ hours: 48 }, 270, 48], [{ hours: 4, cents: 120 }, 120, 4], [{ hours: 4, cents: 180 }, 180, 4], [{ hours: 48, cents: 350 }, 350, 48], [{ hours: 4, cents: 190 }, 190, 4], [{ hours: 48, cents: 320 }, 320, 48], [{ hours: 8 }, 120, 8], [{}, 270, 48]] as const) assert.deepEqual([gets(what, then), gets(what, later)], [[hours, cents], null]);
 });
 test('all are good for as many answers, and one that is bought on top goes on at once', async () => {
-  for (const [more, cents] of [[{ hours: '168' }, 290], [{ hours: '720' }, 430], [{ hours: '720', pass: 'excellence' }, 690]] as const) {
+  for (const [more, cents] of [[{ hours: '168' }, PLAIN[0].cents], [{ hours: '720' }, PLAIN[1].cents], [{ hours: '720', pass: 'excellence' }, DEAR.cents]] as const) {
     const A = player();
     await say(await buy(A, more, cents), PAYING - 1);
     assert.deepEqual([await next(A), await next(A), await closed(await held(A))], [null, 'you', 'you']);
@@ -67,14 +72,16 @@ test('whoever has driven for two hours gets the month for less, once', async () 
   assert.ok((await soon(A))! >= DRIVEN - 3600 - 66);
   await shift(9000, 3600);
   assert.equal(await soon(A), 0);
-  assert.deepEqual([DEAL, reduced(DEAL), reduced(PLAIN[0]), reduced(PLAIN[1]), wanted(DEAL)], [{ hours: 720, cents: 350, was: 430 }, true, false, false, null], 'only by way of soon()');
+  assert.deepEqual([reduced(DEAL), reduced(PLAIN[0]), reduced(PLAIN[1]), wanted(DEAL)], [{ ...PLAIN[1], cents: DEAL.cents, was: PLAIN[1].cents }, null, null, null], 'only by way of soon()');
   assert.deepEqual(REDUCED, [PLAIN[0], DEAL], 'the week costs less still');
   const id = await buy(A, { hours: '720' }, DEAL.cents);
   assert.deepEqual([await left(A), await soon(A)], [720, null]);
   await revoke((await rows<{ payment: string }>(sql`select payment from passes where id = ${id}`))[0].payment);
   assert.equal(await soon(A), 0, 'their money went back, and so they have not had it');
-  await buy(A, { hours: '168' }, 290);
-  assert.equal(await soon(A), 0, 'the week is something else');
+  for (const [more, cents] of [[{ hours: '168' }, 290], [{ hours: '720' }, 430], [{ hours: '720' }, PLAIN[1].cents], [{ hours: '720', pass: 'excellence' }, DEAL.cents]] as const) await buy(A, more, cents);
+  assert.equal(await soon(A), 0, 'the others are something else, whatever they cost');
+  await buy(A, { hours: '720' }, 350);
+  assert.equal(await soon(A), null, 'they had it when it cost less');
 });
 test('what was sold before keeps its hours', async () => {
   for (const [more, cents, hours] of [[{}, 270, 24], [{ hours: '8' }, 120, 8], [{ hours: '4' }, 120, 4], [{ hours: '48' }, 270, 48], [{ hours: '4' }, 190, 4], [{ hours: '48' }, 320, 48], [{ pass: 'excellence' }, 550, 48], [{ hours: '168', pass: 'excellence' }, 550, 168]] as const) {

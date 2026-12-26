@@ -7,7 +7,7 @@ import { U } from '../world/materials.js';
 import { casts, CLOSE, MIDDLE } from '../world/rings.js';
 import { ZEBRA } from '../game/nav.js';
 import { dressed, quarter, theirs } from '../world/quarters.js';
-import { LEAN } from '../level.js';
+import { KEEN, LEAN } from '../level.js';
 import { Passenger } from '../cab/passenger.js';
 import { far, near, posed, SEAT } from './body.js';
 
@@ -156,7 +156,7 @@ export function flush(pl, n) {
   for (const k in pl.a) pl.a[k].needsUpdate = true;
 }
 
-const DETAILED = LEAN ? 17 : 30; // metres: whoever is further away is a simpler figure
+const DETAILED = LEAN ? 17 : 30 * KEEN; // metres: whoever is further away is a simpler figure
 export class People {
   constructor(scene, mats, city, nav, count) {
     Object.assign(this, { city, nav, count });
@@ -193,9 +193,9 @@ export class People {
     return e.sides[sgn > 0 ? 0 : 1];
   }
   /** A point on that pavement; lane 0 is by the kerb, 1 by the houses. */
-  spot(e, sgn, s, lane, shy = 0) {
-    const P = this.path(e, sgn), [x, z, dx, dz] = this.nav.at(e, s, 1);
-    const o = sgn * (e.hw + Math.min(P[3] + 0.35, Math.max(P[2] - 0.1, P[2] + (P[3] - P[2]) * lane + shy)));
+  spot(e, sgn, s, lane, shy = 0, P = this.nav.beyond(e, sgn) || this.path(e, sgn)) {
+    const near = P.at(-2), far = P.at(-1), [x, z, dx, dz] = this.nav.at(e, s, 1);
+    const o = sgn * (e.hw + Math.min(far + 0.35, Math.max(near - 0.1, near + (far - near) * lane + shy)));
     return [x - dz * o, z + dx * o, dx, dz];
   }
   /** Standing room at the kerb near a place on a street, for people waiting for a cab. */
@@ -211,7 +211,7 @@ export class People {
         if (!this.path(e, sgn)) turned = -1;
       }
     }
-    const P = this.path(e, sgn * turned), q = this.spot(e, sgn * turned, Math.min(Math.max(s, P[0] + 0.5), P[1] - 0.5), P[3] > P[2] ? Math.min(1, Math.max(0, (extra - 0.38) / (P[3] - P[2]))) : 0);
+    const P = this.path(e, sgn * turned), q = this.spot(e, sgn * turned, Math.min(Math.max(s, P[0] + 0.5), P[1] - 0.5), P[3] > P[2] ? Math.min(1, Math.max(0, (extra - 0.38) / (P[3] - P[2]))) : 0, 0, P);
     return [q[0], q[1], q[2] * turned, q[3] * turned];
   }
 
@@ -325,7 +325,7 @@ export class People {
     for (const r of p.link.roads) {
       const from = r.from / 1.3, till = (r.to + 0.6) / 1.3;
       if (r.sig) {
-        if ([0, from, till].some((s) => nav.signal(r.e, r.node === r.e.b ? 1 : -1, t + s) !== 2)) return false;
+        if (![0, from, till].every((s) => nav.walk(r.e, r.node === r.e.b ? 1 : -1, t + s))) return false;
         continue;
       }
       const [mx, mz] = nav.at(r.e, r.s, 1), hurry = p.wait > 9;

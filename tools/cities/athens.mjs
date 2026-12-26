@@ -1,6 +1,7 @@
 // Athens, for the tools that make its map: what no map data says, and what this city has that others do not. See index.mjs.
 import { SITE, inside } from '../../src/cities/athens/airfield-plan.js';
 import * as G from '../geo.mjs';
+import { KOLONAKI, PLAKA, quarter } from '../../src/world/quarters.js';
 
 const acropolis = [G.toX(23.7266), G.toZ(37.9715)], plaka = [G.toX(23.7305), G.toZ(37.9727)];
 export default {
@@ -85,13 +86,18 @@ export default {
     { name: /^Αλίμου$/, kind: 16 },
     { name: /^Αμφιθέας$/, kind: 16 },
     { name: /^Ελευθερίας$/, kind: 16 },
+    { name: /^$/, kind: 0, ramps: true }, // those where Συγγρού meets Ποσειδώνος (tools/delta.mjs)
   ],
   /** Cinemas under the open sky: they play in summer only. The map does not say which ones these are. */
   openAir: ['Σινέ Παρί', 'Ζέφυρος', 'ΒΟΞ', 'Παναθήναια', 'Cine Αθηναία', 'Σινέ Άνεσις (Θερινός)', 'Ελληνίς Cinemax', 'Όασις', 'Αλέκα', 'Cine Αργυρούπολη'],
   /** Open ground where others have been at work: the National Garden, the library of Gennadius with the schools beside it (grounds.js), and the old airport. tools/greens.mjs plants nothing there. */
   tended: (x, z) => SITE.some((r) => inside(r, x, z)) || [[-160, -60, 570, 680], [1078, -555, 1240, -305]].some(([w, n, e, s]) => x > w && x < e && z > n && z < s),
-  /** On how many of the quiet streets round a place there are wooden poles with cables (tools/poles.mjs): on all of them west of the Kifisos. */
-  poles: (x) => (x > -4750 ? 0.34 : 1),
+  /** On how many of the streets round a place there are wooden poles with cables (tools/poles.mjs, which says how that was counted). None in Πλάκα, Κολωνάκι and round Syntagma, where they lie under the street, and on all of them west of the Kifisos. */
+  poles: (x, z, cls) => {
+    const far = Math.hypot(x, z) / 1000;
+    if (far < 1.1 || [KOLONAKI, PLAKA].includes(quarter(x, z))) return 0;
+    return x < -4750 ? 1 : (far < 2 ? 0.35 : far < 4 ? 0.5 : 0.8) * (cls === 3 ? 1.6 : 1);
+  },
   /** What is painted in the bus lanes. */
   buses: 'ΟΑΣΑ',
   metro: {
@@ -151,6 +157,9 @@ export default {
     ['Αγ. Δημήτριος', 'Ag. Dimitrios', 23.734, 37.934], ['Ηλιούπολη', 'Ilioupoli', 23.76, 37.9315], ['Άλιμος', 'Alimos', 23.7237, 37.9105], ['Αργυρούπολη', 'Argyroupoli', 23.75, 37.904], ['Ελληνικό', 'Elliniko', 23.746, 37.893], ['Γλυφάδα', 'Glyfada', 23.753, 37.865],
     ['Πειραιάς', 'Pireas', 23.6465, 37.943], ['Νίκαια', 'Nikea', 23.646, 37.966], ['Κερατσίνι', 'Keratsini', 23.62, 37.963], ['Δραπετσώνα', 'Drapetsona', 23.625, 37.948], ['Ρέντης', 'Rentis', 23.668, 37.962],
   ],
+  /** Places that every driver has to find, and where those come from who look for them beyond the districts above: tools/avenues.mjs puts up boards where one turns off for them and the map has none. */
+  guides: [['Πειραιάς', 'Pireas', 23.6465, 37.943, 900, Infinity], ['Λιμάνι', 'Port', 23.6446, 37.9443, 100, 3000]],
+  outskirts: [[23.758, 37.988], [23.747, 37.967], [23.739, 38.002], [23.692, 38.013], [23.728, 38.013], [23.767, 37.968], [23.678, 37.987], [23.8, 38.02]],
   /** The board on Syngrou before the last way across to the other side: it goes under the avenue and round, too far for the rule there, but there is no other. */
   across: { '-2800 3248': 'Ν. Σμύρνη' },
   /** Paved places that the map leaves blank: the marble court behind the gate of the First Cemetery. */

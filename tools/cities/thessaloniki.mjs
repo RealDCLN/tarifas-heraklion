@@ -1,7 +1,8 @@
 // Thessaloniki, for the tools that make its map: what no map data says, and what this city has that others do not. What each of these is: athens.mjs.
 import * as G from '../geo.mjs';
+import { LEVEL, MIDDLE, ONWARD } from '../../src/cities/thessaloniki/seafront-plan.js';
 import { LANDMARKS } from './thessaloniki-landmarks.mjs';
-import { SPELT } from './thessaloniki-names.mjs';
+import { SPELT, latin } from './thessaloniki-names.mjs';
 
 const inside = (ring) => (x, z) => G.pointInRing(x, z, ring);
 /** Inside the walls, above Ολυμπιάδος: what the fire of 1917 left. */
@@ -117,8 +118,17 @@ function levels(x, z) {
 /** Metres in the world as the latitude and longitude that `famous` takes. */
 const at = (x, z) => [G.toLat(z), G.toLon(x)];
 
+/** Νίκης has had three lanes since 11 February 2025, when the bicycles went back from its right-hand lane onto the quay; the map still has two. 8.6 m from kerb to kerb, and all of
+    what it gains towards the water: the other pavement has the tables of the cafés. */
+const NIKIS = { tags: { lanes: '3' }, hw: 4.3, aside: 0.7 };
+
 export default {
-  spelt: SPELT, // street names that the map data has wrong
+  spelt: SPELT, latin, // names that the map data has wrong, in Greek and in Latin letters
+  /** Streets that are not as the map data says any more, by their number there: what its tags say now, how far the kerb is from the middle, and how far the middle has moved to the right. */
+  newer: {
+    14781932: NIKIS, 145891769: NIKIS, 681830751: NIKIS, 412046197: NIKIS, 1085150641: NIKIS,
+    132270812: { tags: { highway: 'living_street' }, hw: 2.4 }, // the lane beside Βασιλίσσης Όλγας is the only way to Αγλαΐας Σχινά and the ΙΚΑ there: as a service road no cab is led through it
+  },
   unbuilt: /(?!)/, // all of them are in thessaloniki-landmarks.mjs, and need their walls
   old: (cx, cz) => upper(cx, cz) || ladadika(cx, cz),
   grand: (name, area, cx, cz, style, r) => (/Electra Palace|Ολύμπιον|Μέγαρο Λόγγου|Ιονική|Εθνική Τράπεζα|Τράπεζα της Ελλάδος/.test(name) && area > 150) || ((style === 0 || style === 2) && area > 240 && cz > -520 && cz < 420 && cx > -420 && cx < 760 && r > 0.84),
@@ -127,6 +137,8 @@ export default {
   levels,
   land() {},
   mounds: [],
+  /** The quay along Νίκης and the new promenade are level. The source has waves of 15 cm there every 25 m, and a street that leans to the water. */
+  flats: [[MIDDLE, 40, 120], [ONWARD, 35, 60]].map(([line, ...wide]) => [Array.from({ length: line.length / 2 }, (_, k) => line.slice(k * 2, k * 2 + 2)), LEVEL, ...wide]),
   /** Πλατεία Αριστοτέλους has its lawns and beds in the map, and the knee-high rails round them are no fences. */
   tended: (x, z) => x > -45 && x < 80 && z > -45 && z < 80,
   peaks: [['Επταπύργιο', ...at(1810, -1300)], ['Άγιος Δημήτριος', ...at(618, -681)], ['Τούμπα', ...at(3100, 2100)], ['Πανόραμα', ...at(7600, 4900)], ['Σέιχ Σου', ...at(3700, 0)]],
@@ -202,8 +214,21 @@ export default {
     ['Αερολιμένας Μακεδονία', '', 'στο αεροδρόμιο', 'the airport', at(2950, 11920), at(2947, 11904)],
   ],
   tall: /^(Λεωφόρος Στρατού|Στρατού|Εθνικής Αμύνης|Βασιλέως Γεωργίου Α΄?|Βασιλίσσης Όλγας|Μεγάλου Αλεξάνδρου|Δεσπεραί|Ανθέων|Αγγελάκη|Τρίτης Σεπτεμβρίου|Γ' Σεπτεμβρίου)$/,
-  /** Colder winters than in Athens: mostly trees that lose their leaves, bitter oranges in some small streets, hardly a palm. See tools/streets.mjs and tools/chunk-worker.mjs. */
-  trees: { avenue: [0.6, 0.98], main: [0.35, 0.86], small: [0.12, 0.76], single: [0.45, 0.94], grove: [0.32, 0.42, 0.425, 0.72, 0.74] },
+  /** Colder winters than in Athens: of the 45,000 trees in the streets most lose their leaves, and only 1,350 are bitter oranges. slim: where a crown has no room before the balconies, a privet (kind 8 here).
+      See tools/streets.mjs and tools/chunk-worker.mjs, and `trees` in src/cities/thessaloniki/ground.js. */
+  trees: { avenue: [0.6, 1], main: [0.35, 0.98], small: [0.12, 0.96], single: [0.45, 0.98], grove: [0.32, 0.42, 0.425, 0.72, 0.74], slim: 8 },
+  /** Rows of trees that somebody has drawn as a line are planted: 62 km of them. */
+  rows: true,
+  /** Streets with a tree every few metres on both sides, as on photos of 2026. */
+  leafy: /^(Εγνατία|Ιωάννη Τσιμισκή|Εθνικής Αμύνης|Παύλου Μελά|Αγίας Σοφίας|Στρατού|Κωνσταντίνου Καραμανλή|Αλεξάνδρου Παπαναστασίου|Βασιλίσσης Όλγας)$/,
+  /** Dark and dense in every season: privets. */
+  evergreen: /^Εγνατία$/,
+  /** Main streets that ran along one side of their gap, with a metre of pavement there and nine across from it: they go to the middle as the small ones do (tools/middle.mjs). Two carriageways with an island between them stay. */
+  central: (name, one) => (one
+    ? /^(Ιωάννη Τσιμισκή|Βασιλίσσης Όλγας|Βασιλέως Γεωργίου|Δελφών)$/
+    : /^(Εγνατία|Αλεξάνδρου Παπαναστασίου|Παπάφη|Ελευθερίου Βενιζέλου|Πόντου|Ακροπόλεως|Κλαυθμώνος|Αγίας Σοφίας|Βασιλέως Γεωργίου|Πασαλίδη|Ολυμπιάδος|Στρατού|Κασσάνδρου|Περικλέους|Γεωργίου Παπανδρέου|28ης Οκτωβρίου|Καλλιθέας|Ανδρέα Παπανδρέου|Μεταμορφώσεως|Γρηγορίου Λαμπράκη|Μαρμαρά|Καυκάσου|Γρηγορίου Κολωνιάρη)$/).test(name),
+  /** Two lanes each way say the map's tags, one is what is left there: cars stand along the kerb on its whole length, on photos and by what those say who drive there. */
+  lined: /^Αλεξάνδρου Παπαναστασίου$/,
   treeless: /^(Νίκης|Μητροπολίτου Ιωσήφ|Καλαποθάκη|Πλατεία Αριστοτέλους)$/,
   /** The map has 19 kiosks in all: tools/kiosks.mjs puts more where there is room. */
   kiosks: { many: 110, apart: (x, z) => 170 + 0.07 * Math.hypot(x - 400, z + 100) },
@@ -217,6 +242,10 @@ export default {
   poles: (x, z) => (upper(x, z) ? 0.6 : panorama(x, z) ? 0.75 : centre(x, z) ? 0 : z < -2000 || x > 4200 || z > 7600 ? 0.6 : 0.3),
   buses: 'ΟΑΣΘ',
   psv: true,
+  steady: true,
+  laned: true,
+  /** Buses have a lane of their own along the whole of Εγνατία, both ways (cameras watch it); the mappers have drawn it from Βενιζέλου on. */
+  shared: (t) => (t.name === 'Εγνατία' && t.lanes === '6' && t.oneway !== 'yes' ? 3 : 0),
   metro: {
     // One trunk, and since 27 August 2026 the branch to Καλαμαριά: line 2
     lines: Object.fromEntries([
@@ -272,5 +301,20 @@ export default {
     port: [-1500, -300, 1450],
   },
   round: true,
+  /** What the map has as a building and is below the ground: the halls of the metro, which are drawn across the streets above them, and the toilets under Αριστοτέλους. */
+  sunk: (t) => (t.location === 'underground' && +t.layer < -1) || (t.amenity === 'toilets' && t.level === '-1'),
+  /** The airport's terminal: its outline has the roofs over both roads to the departures in it. */
+  walled: { r18101730: ['w1317852977', 'w1319271186', 'w1319271187', 'w1317852976'] },
+  passable: true,
+  /** Εγνατία at Παναγίας Δεξιάς: OpenStreetMap has lights for people on the side street, and none on the avenue; drivers say that there are none. */
+  unlit: [[1004, 96.8]],
+  /** All the big streets had their green together there and stood in each other's way: tools/swaps.mjs. Of 270 junctions tried in the traffic model these eight get much better:
+      together 45 % more cars get through, and waits of over a minute fall by 63 %. */
+  swaps: [
+    [1882, 1969, 'Κωνσταντίνου Καραμανλή'], [1898, 2026, 'Κωνσταντίνου Καραμανλή'], [1859, 1463, 'Κωνσταντίνου Καραμανλή'], [1511, 1571, 'Αλεξάνδρου Παπαναστασίου'],
+    [225, -894, 'Καραολή και Δημητρίου των Κυπρίων'], [-325, -1266, 'Αγίου Δημητρίου'], [-293, -1244, 'Αγίου Δημητρίου'], [698, 5514, 'Χηλής'],
+    [-1804, -3172, 'Δενδροποτάμου'], [-1778, -3186, 'Δενδροποτάμου'],
+    [2871, 3866, 'Νικάνορος'], [2867, 3845, 'Νικάνορος'],
+  ],
   landmarks: LANDMARKS,
 };

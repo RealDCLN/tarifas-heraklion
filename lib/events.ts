@@ -22,6 +22,8 @@ export const KINDS = {
   }],
   air: ['Ασύρματος', 'wireless', { spoke: 'μίλησαν', heard: 'άκουσαν' }],
   thanks: ['Ευχαριστώ για τον ασύρματο', 'thanked_on_wireless', { star: 'πήραν μισό αστέρι', full: 'είχαν παντού πέντε' }],
+  nudge: ['Το κουμπί του ασυρμάτου ζήτησε νέα του δρόμου', 'asked_for_news', { check: 'για μπλόκο', closed: 'για κλειστό δρόμο', jam: 'για κίνηση' }],
+  told: ['Είπαν πρώτοι νέα του δρόμου', 'told_the_news', { asked: 'αφού το ζήτησε το κουμπί', check: 'μπλόκο', closed: 'κλειστό δρόμο', jam: 'κίνηση' }],
   refuse: ['«Δεν πάω»', 'ride_refused', { left: 'ο πελάτης κατέβηκε', deal: 'έδωσε παραπάνω και πήγαν' }],
   smoke: ['Τσιγάρο', 'cigarette', {}],
   freddo: ['Φρέντο', 'freddo', {}],
@@ -39,6 +41,8 @@ export const DID = {
   gps_dealer: 'a passenger who sells a GPS for 90 € of the game, to whoever has them. yes: bought it. no: said no, or nothing. soon: had less, and only heard that there is one',
   ride_refused: 'left: the driver would not go there and the passenger got out. deal: they promised more and the driver took them',
   thanked_on_wireless: 'saw the message because they had talked like real cabbies. star: and got half a star on the worst of their last 30 rides. full: all of these had five already',
+  asked_for_news: 'the button of the wireless lit up after they had come by something that others would want to know, at most once in 20 minutes: check, closed or jam. told_the_news of these with asked: told it',
+  told_the_news: 'were the first to tell of it on the wireless, it was true, and it brought them a star. asked: within two minutes of the button lighting up; those are under check, closed or jam as well',
   street_market: 'near: came by. in: and drove into it', march: 'near: came by. in: and drove into it', strange_sights: 'players and times of the whole are of all twelve kinds together. By the theme of the story that they prove; only aliens are flying saucers, or three lights at night',
 };
 const MOST = 40; // rows from one report. Half a minute of driving has two or three
@@ -62,6 +66,8 @@ export function found(items: Note[]): Row[] {
     else if (what === 'fireworks') add('fireworks', 'saw');
     else if (what === 'air') add('air', 'spoke');
     else if (what === 'thanks') add('thanks', m.stars ? 'star' : 'full');
+    else if (what === 'nudge') add('nudge', word(m.what));
+    else if (what === 'told') add('told', word(m.what)), m.asked && add('told', 'asked');
     else if (what === 'refused' || what === 'deal') add('refuse', what === 'deal' ? 'deal' : 'left');
     else if (what === 'used') {
       if (m['air heard']) add('air', 'heard');
@@ -95,16 +101,17 @@ export async function met(days: number): Promise<Met[]> {
   });
 }
 
-/** Who speaks on the wireless. people: different ones, times: how often somebody pressed the key, minutes: of the five-minute stretches in which two or more spoke, so that somebody was answered. since: when the first of all was noted. again: how many of `people` spoke on more than one day. */
-export type Talk = { since: number | null; people: number; heard: number; again: number; days: { day: string; people: number; times: number; minutes: number }[]; hours: { at: number; people: number; times: number }[] };
+/** Who speaks on the wireless. people: different ones, times: how often somebody pressed the key, minutes: of the five-minute stretches in which two or more spoke, so that somebody was answered. back: of the people of a day, those who had spoken on a day before it. since: when the first of all was noted. again: how many of `people` spoke on more than one day. */
+export type Talk = { since: number | null; people: number; heard: number; again: number; days: { day: string; people: number; back: number; times: number; minutes: number }[]; hours: { at: number; people: number; times: number }[] };
 /** The last days, today included, and the last 24 hours one by one. A report brings what was said in the half minute before it, so the times are that exact. */
 export async function talk(days: number): Promise<Talk> {
   const said = sql`select e.how, e.at, e.at at time zone 'Europe/Athens' as t, s.who from events e join lateral (select player_id as who from sessions where visit = e.visit limit 1) s on true where e.what = 'air'`, start = sql`((${today} - ${days - 1}::int)::timestamp at time zone 'Europe/Athens')`;
   const [byDay, hours, [all], [first]] = await Promise.all([
     rows<Talk['days'][number]>(sql`
-      with e as (${said} and e.how = 'spoke' and e.at >= ${start}), five as (select t::date as d, floor(extract(epoch from t) / 300) as n from e group by 1, 2 having count(distinct who) > 1)
-      select to_char(d, 'YYYY-MM-DD') as day, count(distinct who)::int as people, count(who)::int as times, (select count(*) * 5 from five where five.d = g.d::date)::int as minutes
-      from generate_series(${today} - ${days - 1}::int, ${today}, interval '1 day') g(d) left join e on e.t::date = g.d::date group by g.d order by g.d`),
+      with e as (${said} and e.how = 'spoke' and e.at >= ${start}), five as (select t::date as d, floor(extract(epoch from t) / 300) as n from e group by 1, 2 having count(distinct who) > 1),
+           f as (select who, min(t::date) as d from (${said} and e.how = 'spoke') a group by 1)
+      select to_char(g.d, 'YYYY-MM-DD') as day, count(distinct e.who)::int as people, count(distinct e.who) filter (where f.d < g.d::date)::int as back, count(e.who)::int as times, (select count(*) * 5 from five where five.d = g.d::date)::int as minutes
+      from generate_series(${today} - ${days - 1}::int, ${today}, interval '1 day') g(d) left join e on e.t::date = g.d::date left join f on f.who = e.who group by g.d order by g.d`),
     rows<Talk['hours'][number]>(sql`
       with e as (${said} and e.how = 'spoke' and e.at > now() - interval '25 hours')
       select (extract(epoch from h) * 1000)::float8 as at, count(distinct who)::int as people, count(who)::int as times

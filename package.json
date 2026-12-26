@@ -38,6 +38,7 @@
     "watch": "tsx tools/watch.ts",
     "test": "node tools/test.mjs",
     "hygiene": "node tools/check-public.mjs",
+    "names": "node tools/names.mjs",
     "db": "node tools/db.mjs",
     "pieces": "node tools/pieces.mjs",
     "phone": "node tools/phone.mjs",

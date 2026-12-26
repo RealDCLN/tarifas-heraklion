@@ -18,7 +18,9 @@ import { dayAt, decked } from '../game/season.js';
 import { Xmas } from './xmas.js';
 import { Kalanta } from './kalanta.js';
 import { Seller, tray } from './seller.js';
+import { shoreModels } from './shore.js';
 import { Chestnuts, cone } from './chestnuts.js';
+import { Waits } from './waits.js';
 import { bottle, flatcap, mop, Washer } from './washer.js';
 import { Fireworks } from './fireworks.js';
 import { fir, nutcracker } from './fir.js';
@@ -29,12 +31,14 @@ import { doorLamp, Night } from './night.js';
 import { Grannies, grannyModels } from './granny.js';
 import { grillModels, Grills, Souvlaki } from './souvlaki.js';
 import { Coffee, coffeeModels } from './coffee.js';
+import { palmModel, Palms } from './palms.js';
+import { Piatsa, piatsaModels } from './piatsa.js';
 import { Onward } from './onward.js';
 import { CITY } from '#here';
 import { onwards, SIGNS } from '../cities/signs.js';
 export { STREET_LINES } from './lines.js';
 
-const SHARE = { high: 1, medium: 0.75, low: 0.45, phone: 0.4, light: 0.25, least: 0.2 };
+const SHARE = { ultra: 1, high: 1, medium: 0.75, low: 0.45, phone: 0.4, light: 0.25, least: 0.2, bare: 0.15 };
 
 export class Street {
   /** g: { scene, camera, mats, city, nav, traffic, people, vehicles, sky, car, sound, weather, clock } */
@@ -45,13 +49,13 @@ export class Street {
     this.quality = quality;
     this.t = this.frame = 0;
   }
-  /** Everything of it, in steps, before anything else. */
-  *build() {
+  /** Everything of it, in steps, before anything else. hand: the driver's (cab/flesh.js), which other drivers have as well. */
+  *build(hand) {
     const { g, quality } = this;
     this.today();
     const to = onwards(CITY.id, document.documentElement.dataset.cities), print = printSheet(to.map(({ id, km }) => ({ ...SIGNS[id], km })));
     yield;
-    this.things = new Things(g.scene, streetMaterial(g.mats, print), { ...(yield* models(g.city.lamp.head)), fir: fir(), ...(LOOK.life.xmas.nutcrackers.length && { nutcracker: nutcracker() }), ...(yield* guardModels()), ...(yield* checkModels()), tray: tray(), cone: cone(), doorLamp: doorLamp(), bottle: bottle(), mop: mop(), flatcap: flatcap(), ...grannyModels(), ...grillModels(), ...coffeeModels(), ...onwardModels(to) }, Math.round(1100 * this.k), g.vehicles.blobMat, g.city);
+    this.things = new Things(g.scene, streetMaterial(g.mats, print), { ...(yield* models(g.city.lamp.head)), fir: fir(), ...(LOOK.life.xmas.nutcrackers.length && { nutcracker: nutcracker() }), ...(LOOK.life.shore && shoreModels()), ...(yield* guardModels()), ...(yield* checkModels()), tray: tray(), cone: cone(), doorLamp: doorLamp(), bottle: bottle(), mop: mop(), flatcap: flatcap(), ...grannyModels(), ...grillModels(), ...coffeeModels(), ...onwardModels(to), ...piatsaModels(), palm: palmModel(hand) }, Math.round((LOOK.life.terraces ? 1500 : 1100) * this.k), g.vehicles.blobMat, g.city);
     yield;
     this.puffs = new Puffs(g.scene, g.sky, 190);
     this.folk = new Folk(g.scene, g.people, this.k);
@@ -80,7 +84,10 @@ export class Street {
     this.souvlaki = new Souvlaki(this);
     this.coffee = new Coffee(this);
     this.washer = new Washer(this);
+    this.waits = new Waits(this);
+    this.palms = new Palms(this);
     this.onward = new Onward(this, to);
+    this.piatsa = new Piatsa(this);
     yield;
     if (LOOK.life.evzones) this.evzones = new Evzones(this, [yield* evzone(true), yield* evzone(false)]);
     yield;
@@ -122,12 +129,15 @@ export class Street {
     this.nuts.update(dt, playing);
     this.souvlaki.update(dt, playing);
     this.coffee.update(dt, playing);
+    this.waits.update(playing);
     this.fireworks?.update(playing);
     this.wheels.update(playing ? dt : 0);
+    this.palms.update(playing ? dt : 0);
     this.omens.update(dt, playing);
     this.omens.trails.update(dt);
     this.closed.update(playing);
     this.onward.update(playing);
+    this.piatsa.update(playing ? dt : 0, playing);
     this.guards.update();
     this.police.update(playing ? dt : 0, playing);
     this.evzones?.update();

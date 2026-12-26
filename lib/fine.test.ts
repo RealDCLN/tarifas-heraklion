@@ -197,8 +197,9 @@ test('the city is told until when, after what an older one reads', async () => {
   const A = player();
   await buy(A, true);
   await buy(A, false);
-  const p = (await held(A))!, [until, which, fine, at, ...rest] = signed(seat(A, p), `paid ${A} `)!.split(' ');
-  assert.deepEqual([+until, which, +fine, +at, rest.length], [p.until, p.id, p.fine, p.at, 0]);
+  const p = (await held(A))!, [until, which, fine, at, bought, ...rest] = signed(seat(A, p), `paid ${A} `)!.split(' ');
+  assert.deepEqual([+until, which, +fine, +at, bought, rest.length], [p.until, p.id, p.fine, p.at, '1', 0]);
+  assert.ok(signed(seat(A, { ...p, free: true }), `paid ${A} `)!.endsWith(' 0')); // a present
   assert.ok(Math.abs(p.at - Date.now()) < 5000);
 });
 test('what Stripe is asked for: the price, our own name, and which of the two it is', async () => {
@@ -209,12 +210,12 @@ test('what Stripe is asked for: the price, our own name, and which of the two it
   const { port } = till.address() as { port: number };
   try {
     const at = new S('sk_test_none', { host: '127.0.0.1', port, protocol: 'http' });
-    await checkout(player(), DEAR, false, at), await checkout(player(), LENGTHS[0], false, at);
+    await checkout(player(), DEAR, false, undefined, at), await checkout(player(), LENGTHS[0], false, undefined, at);
   } finally {
     till.close();
   }
   const [fine, plain] = asked, what = (q: URLSearchParams) => ['line_items[0][price_data][unit_amount]', 'metadata[what]', 'metadata[pass]', 'metadata[hours]', 'payment_intent_data[metadata][pass]'].map((k) => q.get(k));
-  assert.deepEqual([what(fine), what(plain)], [['690', 'tarifas-24h', 'excellence', '720', 'excellence'], ['290', 'tarifas-24h', null, '168', null]]);
+  assert.deepEqual([what(fine), what(plain)], [[String(DEAR.cents), 'tarifas-24h', 'excellence', '720', 'excellence'], [String(LENGTHS[0].cents), 'tarifas-24h', null, '168', null]]);
   const named = (q: URLSearchParams) => q.get('line_items[0][price_data][product_data][name]')!, told = (q: URLSearchParams) => q.get('line_items[0][price_data][product_data][description]')!;
   assert.ok(named(fine).startsWith(`${NAME}: 30 μέρες`) && named(plain).startsWith('Ταρίφας Ηράκλειο: 7 μέρες'));
   assert.ok(told(fine).includes('οι 30 μέρες') && told(plain).includes('οι 7 μέρες'));

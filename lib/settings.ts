@@ -10,11 +10,13 @@ import { handy } from './handy';
 export const FREE = 20; // who can play for nothing at the same time, until an admin says otherwise
 export const MOST = 80; // and the most that an admin can say
 export const LAST = 100; // the highest number there is in a city, so that is also how many it holds: the owner's word of 25 Dec 2026. The roofs have signs up to 119 (src/actors/vehicles.js)
-export const EXTRA = LAST - FREE; // with a code (lib/codes.ts), who do not count towards those. Fewer when there are more free ones: nobody should ever meet this limit
+export const MODES = ['open', 'paid', 'closed'] as const;
+export type Mode = (typeof MODES)[number];
 export const Settings = z.object({
   licences: z.number().int().min(1).max(MOST).catch(FREE),
   fine: z.boolean().catch(true), // whether the finer pass is for sale (src/game/fine.js). Whoever has one keeps it
   radio: z.number().catch(0), // when it was switched on, or 0: everybody is asked again after each time
+  speak: z.enum(MODES).catch('open'), // who may speak on it in this city: everybody who drives, only who drives with a pass that was paid for, or nobody but an admin. Everybody hears it all the same (server/city.ts)
   moderate: z.boolean().catch(false), // whether what is said on it is written down and checked (lib/moderate.ts)
   thanks: z.enum(['off', 'on']).catch('on'), // whether drivers who talk like cabbies on it are thanked (lib/thanks.ts), which needs the check
   open: z.array(z.string()).catch([]), // the cities that everybody may see, besides the first (lib/cities.ts)
@@ -25,7 +27,7 @@ export const Settings = z.object({
 });
 export type Settings = z.infer<typeof Settings>;
 /** What each city has for itself. All the rest is the same everywhere: whoever is kept out of one is kept out of all of them. */
-const OWN: readonly string[] = ['licences', 'members'];
+const OWN: readonly string[] = ['licences', 'members', 'speak'];
 /** Under which name it is written down. That of the first city is as it was before there were others. */
 const named = (key: string, city: string) => (city === FIRST || !OWN.includes(key) ? key : `${key}@${city}`);
 export const DEFAULTS: Settings = Settings.parse({});

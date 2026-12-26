@@ -1,7 +1,10 @@
 // What one needs to drive in Thessaloniki. See ../athens/roads.js.
 import { CAUSES, MARCHES, MARKETS, WEEK } from './closed.js';
+import { DARK } from './dark.js';
 import { NARROW } from './narrow.js';
-import { DOORS, EXTRA, GUARDED, PLACES, SIGHTS, SOUTHERN, TOWARDS } from './doors.js';
+import { STROLL } from './seafront-plan.js';
+import { DOORS, EXTRA, GUARDED, HAUNTS, PLACES, SIGHTS, SOUTHERN, TOWARDS } from './doors.js';
+import { STANDS } from './stands-map.js';
 
 /** Where a shift may start. As in Athens each has a main road right there and well-known places close by. */
 export const SPAWNS = [
@@ -41,13 +44,22 @@ export default {
   /** The seafront, with the White Tower ahead. */
   start: { x: 520, z: 480, street: 'Νίκης' },
   spawns: SPAWNS,
-  lifts: [], streets: 0, narrow: NARROW,
+  lifts: [], streets: 0, narrow: NARROW, dark: DARK,
+  /** Three lanes each way on Εγνατία, the outer one for the buses. */
+  abreast: 3,
+  beyond: {
+    ...STROLL, // along the water
+    // behind the railings, and between the kerb and the wall round the building site (corners-plan.js)
+    'Ιωάννη Τσιμισκή': ({ pts: [[x]], sides }, side) => { const P = sides[side > 0 ? 0 : 1]; return x > 410 && x < 960 && P?.[3] >= 2.5 && [1.15, P[3]]; },
+    'Ίωνος Δραγούμη': ({ pts: [[x, z]] }, side) => side < 0 && Math.hypot(x - 45, z + 602) < 6 && [0.7, 1.7],
+  },
   level: null,
   /** Turns that a sign forbids (tools/bans.mjs). */
   bans: () => import('./bans.js'),
   markets: MARKETS, week: WEEK, marches: MARCHES, causes: CAUSES,
   checks: SPOTS,
-  doors: DOORS, places: PLACES, southern: SOUTHERN, guarded: GUARDED, towns: {}, sights: SIGHTS, extra: EXTRA, towards: TOWARDS,
+  stands: STANDS,
+  doors: DOORS, places: PLACES, haunts: HAUNTS, southern: SOUTHERN, guarded: GUARDED, towns: {}, sights: SIGHTS, extra: EXTRA, towards: TOWARDS,
   middle: 1800,
   south: null,
   lines: [],

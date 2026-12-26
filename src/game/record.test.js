@@ -46,6 +46,10 @@ test('the mark says what happened last, and is gone when the page goes in the or
   page.hidden = false;
   tell('visibilitychange');
   assert.equal(mark().rides, 1);
+  r.filming(true);
+  assert.equal(mark().film, true, 'over the film of a ride');
+  r.filming(false);
+  assert.equal(mark().film, undefined);
   tell('pagehide');
   assert.equal(mark(), null);
 });

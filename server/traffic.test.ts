@@ -50,6 +50,9 @@ test('rather fewer cars than late ones', () => {
   const less = work(90, 200), least = work(90, 3000);
   assert.ok(less < 1 && less > 0.6 && least > 0.4 && least < 0.5, `${less}, ${least}`); // little by little, and never none
   assert.equal(work(10, 2000), 1);
+  const soon = work(130, 200);
+  assert.ok(soon < less - 0.25 && soon >= 0.45, `${soon}`); // when it is late all the time there is no time for that
+  assert.equal(work(10, 2000), 1);
   const count = (thin: number) => { const { s } = run([driver('a', 73, 40)], 5, (s) => (s.flow.thin = thin)); return s.flow.cars.length; };
   const all = (thin: number) => [1, 2, 3, 4, 5].reduce((n) => n + count(thin), 0); // one street alone has from 106 to 133 cars, by chance: too few for the line below 1 time in 36
   assert.ok(all(0.4) < all(1) * 0.7);
@@ -172,16 +175,17 @@ test('they stop only where they may, never two together, leave by themselves, an
 test('a tram waits for a cab on its tracks, and only then the city has something to say about it', () => {
   const T = nav.trams, t0 = Date.UTC(2026, 0, 1, 19) / 1000, a = T.at(t0).find((o: any) => o.line === 1 && o.v > 3 && o.s < 3500), [x, z, tx, tz] = T.lines[1].rail.at(a.s + 160), d = driver('a', 73, 40);
   Object.assign(d, { x, z, h: Math.atan2(tz, tx) + 1.5 });
-  let said = 0, stood = 0;
+  let said = 0, stood = 0, last = 0;
   const { s, go } = run([d], 33, (s, now) => {
-    const list = s.trams(now), o = T.at(now / 1000).find((o: any) => o.id === a.id);
+    const list = s.trams((last = now)), o = T.at(now / 1000).find((o: any) => o.id === a.id);
     said += list?.some(([id]) => id === a.id) ? 1 : 0;
     stood += o.v === 0 && !o.stop ? 1 : 0;
     assert.ok(d.x !== x || o.s < a.s + 160 - 0.8, 'it did not wait');
   });
+  for (let k = 0; k < 60 && stood <= 50; k++) go(1); // a car on the tracks may have held it up before it got here
   assert.ok(said > 100 && stood > 50, `late for ${said / 10} s, stands for ${stood / 10} s`);
   Object.assign(d, { x: at(73, 40).x, z: at(73, 40).z }), go(300);
-  assert.equal(s.trams(Date.UTC(2026, 0, 1, 19) + 333_000), undefined);
+  assert.equal(s.trams(last), undefined);
 });
 test('nobody stands inside a cab that has just been given out', () => {
   const d = driver('a', 73, 40, { here: false }), { s, go } = run([d], 15);

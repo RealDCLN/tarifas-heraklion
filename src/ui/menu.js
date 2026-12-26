@@ -4,11 +4,11 @@ import { FIRST, SIGNS, cameFrom, passed, way } from '../cities/signs.js';
 import { called, driver } from '../game/driver.js';
 import { REPO_URL, UPSTREAM, UPSTREAM_URL } from '../links.js';
 import { lasts } from '../game/lasts.js';
-import { CALM, fell, restarted } from '../level.js';
+import { fell, restarted } from '../level.js';
 import { CREST, bare, buttonList, cap, el, esc, euro, keyList, passName, talkless } from './bits.js';
 import { put } from './cabs.js';
 import { codePage } from './code.js';
-import { buy, early, euros, till } from './pay.js';
+import { because, buy, early, euros, till } from './pay.js';
 import { Sheets } from './sheet.js';
 import { DEAF, beforehand, chrome, elsewhere, leave, posted, sentWord } from './where.js';
 import { CAN, turn, whole } from './whole.js';
@@ -76,7 +76,7 @@ export class Menu {
         <section class="pass" hidden></section>
         ${was ? old(was) : ''}
         ${DEAF ? `<a class="chrome with-talk" href="${esc(chrome())}">Άνοιγμα στον Chrome</a>` : ''}
-        <div class="begin${CALM && !this.trip ? ' calm' : ''}"><div class="road">${this.trip ? '<span class="via"></span>' : ''}${CAB}</div><button class="start"></button>${was ? '<button class="other" disabled></button>' : ''}</div>
+        <div class="begin"><div class="road">${this.trip ? '<span class="via"></span>' : ''}${CAB}</div><button class="start"></button>${was ? '<button class="other" disabled></button>' : ''}</div>
         <button class="dumb" hidden>Οδηγήστε χωρίς κουβέντα</button>
         <p class="need" role="status"></p>
         <p class="nokeys">Η κουβέντα είναι κλειστή προς το παρόν. Μπορείτε όμως να οδηγήσετε.</p>
@@ -84,7 +84,7 @@ export class Menu {
         <nav class="more"><a href="/odigos" data-page="how">Πώς παίζεται</a>${last ? '<a href="/nea" data-page="news">Τα νέα</a>' : ''}<button data-page="code"${SOLO ? ' hidden' : ''}>Έχω κωδικό</button><button data-page="own" hidden>Τα κλειδιά σας</button><button class="who"></button></nav>
         <p class="foot"><a href="${UPSTREAM_URL}" target="_blank" rel="noopener">Fork του ${UPSTREAM}</a> <a href="${REPO_URL}" target="_blank" rel="noopener">Πηγαίος κώδικας</a> <a href="/aporrito" target="_blank">Τι κρατάμε</a></p></div>
       </div>
-      ${CAN ? '<button class="help whole"></button>' : ''}
+      <div class="corner">${CAN ? '<button class="help whole"></button>' : ''}</div>
       <div class="city"><figure class="others" hidden><figcaption></figcaption><div class="athens"></div></figure></div>`));
     if (CITY.poster) m.classList.add('painted'), m.setAttribute('style', Object.entries(CITY.poster).map(([k, v]) => `--${k}: ${v}`).join('; '));
     hud.root.append(m);
@@ -111,6 +111,8 @@ export class Menu {
       if (was) this.at('.old .rank').textContent = was.rank;
     };
     if (CAN) this.whole();
+    this.at('.corner').prepend(hud.graphics.button('help'));
+    this.at('.more').append(hud.graphics.button('level')); // where there is no room for the corner
     this.who();
     this.progress(0);
     void this.others();
@@ -143,12 +145,13 @@ export class Menu {
     if (other) (other.textContent = again ? 'Νέο παιχνίδι' : 'Παλιά βάρδια'), (other.disabled = !fit || going);
   }
   /** It works from the first moment: whoever presses it early goes in as soon as there is a street to drive on.
-      Without a microphone it says what to do. Whoever has had time to read that and presses again goes in and drives without talking: on 25 Dec 2026 somebody with a new pass pressed it 36 times in five minutes, and then paid for another one in Safari. */
-  async press() {
+      Without a microphone it says what to do. Whoever has had time to read that and presses again goes in and drives without talking: on 25 Dec 2026 somebody with a new pass pressed it 36 times in five minutes, and then paid for another one in Safari.
+      self: nobody has pressed it, the page has started over in the middle of a shift. */
+  async press(self) {
     if (this.going) return;
     const read = performance.now() - this.no > READ;
     this.going = true;
-    this.hud.onPress?.(this.fit);
+    if (!self) this.hud.onPress?.(this.fit);
     this.label();
     await this.hud.heard;
     const why = await this.hud.onAllow?.();
@@ -183,6 +186,7 @@ export class Menu {
   leave() {
     if (!this.fit || !this.may || this.sheets.e || this.gone) return;
     this.gone = true;
+    this.hud.graphics.open(null);
     this.e.classList.add('off');
     setTimeout(() => this.e.remove(), 700);
     this.hud.root.classList.add('playing');
@@ -263,14 +267,15 @@ export class Menu {
     };
   }
   /** What one can buy from here, as tickets. Each grows into the page about it, which is fetched only now, with the one for paying behind it: whoever has nothing to buy never hears of them. */
-  offer({ passes, fine, paid, plain }) {
+  offer({ passes, fine, paid, plain, drove }) {
+    const shown = passes && (passes.find((p) => p.was) || passes[0]); // the page behind it has the other one too. Whoever has driven for two hours gets the month for less, and in the middle of a ride nobody reads of it
     const list = DEAF ? [] : [
-      passes && { kind: 'talk', name: plain ? 'Με κουβέντα' : 'Χωρίς ουρά', says: plain ? 'Τους μιλάτε, σας απαντούν.' : 'Μπαίνετε αμέσως.', price: passes[0].cents, hours: lasts(passes[0].hours) }, // the page behind it has the longer one
+      passes && { kind: 'talk', name: plain ? 'Με κουβέντα' : 'Χωρίς ουρά', says: drove ? because(drove) : plain ? 'Τους μιλάτε, σας απαντούν.' : 'Μπαίνετε αμέσως.', price: shown.cents, was: shown.was, hours: lasts(shown.hours) },
       fine && { kind: 'fine', name: passName(fine.name), says: `${paid ? 'Από τώρα και' : passes ? 'Τα ίδια,' : 'Κουβέντα,'} ${fine.brief}.`, price: fine.cents, hours: `${paid ? '+' : ''}${lasts(fine.hours)}` },
     ].filter(Boolean), e = this.at('.offer'), into = e.lastChild;
     e.hidden = !list.length;
     into.className = 'tickets ' + (list.length === 1 ? 'one' : 'two');
-    into.innerHTML = list.map((t) => `<button class="tick ${t.kind}"><span><b>${t.kind === 'fine' ? CREST : ''}${esc(t.name)}</b><i>${esc(t.says)}</i></span><em><strong>${euros(t.price)}</strong><small>${t.hours}</small></em></button>`).join('');
+    into.innerHTML = list.map((t) => `<button class="tick ${t.kind}"><span><b>${t.kind === 'fine' ? CREST : ''}${esc(t.name)}</b><i>${esc(t.says)}</i></span><em><strong>${euros(t.price)}</strong><small>${t.was ? `<s>${euros(t.was)}</s>` : ''}${t.hours}</small></em></button>`).join('');
     if (!list.length) return;
     this.shop ??= import('./sale.js').catch(() => (this.shop = null)); // the next press tries again
     void this.shop.then(early);

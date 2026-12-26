@@ -5,7 +5,7 @@ import type { Update } from './updates';
 
 const entry = (id: string, at: string, title: string, text: string): Update => {
   const when = new Date(at);
-  return { id, title, text, reload: false, at: when, pinned: false, createdAt: when, updatedAt: when };
+  return { id, title, text, reload: false, at: when, pinned: false, city: null, past: false, createdAt: when, updatedAt: when };
 };
 
 /** Newest first, as /nea lists them. The dates are when the work went into the fork. */

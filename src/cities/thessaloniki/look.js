@@ -3,11 +3,16 @@ import life from './life.js';
 import march from './march.js';
 import metro from './metro.js';
 import talk from './talk.js';
+import * as folk from './upper-look.js';
+import * as setts from './setts.js';
 
 const month = new Date().getMonth(), WINTER = month > 9 || month < 5; // from November to May there is snow on Olympus
 
 export default {
+  lean: [-0.06, 0],
+  kerb: 5.7, // people walk behind the bicycle path of Νίκης
   life, march, metro,
+  folk, setts,
   /** Lines as they are since the metro; there are no trolleys. */
   heavy: {
     buses: ['5 Ν. ΚΡΗΝΗ - ΒΕΝΙΖΕΛΟΥ', '10 ΧΑΡΙΛΑΟΥ - Ν.Σ. ΣΤΑΘΜΟΣ', '11 ΠΥΛΑΙΑ - ΠΑΝΕΠΙΣΤΗΜΙΟ', '17 ΤΡΙΑΝΔΡΙΑ - ΑΓ. ΣΟΦΙΑΣ', '21 ΕΥΟΣΜΟΣ - ΕΡΜΟΥ', '33 ΑΓ. ΠΑΝΤΕΛΕΗΜΟΝΑΣ - ΒΕΝΙΖΕΛΟΥ', '39 ΚΗΦΙΣΙΑ - ΔΙΚΑΣΤΗΡΙΑ', '44 ΙΣΤΟΡΙΚΟ ΚΕΝΤΡΟ', '01Χ ΚΤΕΛ - ΑΕΡΟΔΡΟΜΙΟ'],
@@ -15,6 +20,9 @@ export default {
     coaches: ['ΤΟΥΡΙΣΤΙΚΟ', 'ΕΚΔΡΟΜΗ', 'ΒΕΡΓΙΝΑ - ΜΕΤΕΩΡΑ', 'ΧΑΛΚΙΔΙΚΗ'],
     boards: ['ΜΕΤΑΚΟΜΙΣΕΙΣ Ο ΑΤΛΑΣ', 'ΠΑΓΟΣ - ΑΝΑΨΥΚΤΙΚΑ', 'ΟΠΩΡΟΚΗΠΕΥΤΙΚΑ ΓΕΩΡΓΟΥΛΗΣ', 'ΓΑΛΑΚΤΟΚΟΜΙΚΑ ΧΟΡΤΙΑΤΗΣ', 'ΧΑΡΤΙΚΑ ΧΟΝΔΡΙΚΗ', 'ΕΠΙΠΛΑ ΣΤΗΝ ΠΟΡΤΑ ΣΑΣ', 'ΚΟΥΛΟΥΡΙΑ ΖΕΣΤΑ', 'ΚΑΘΑΡΙΟΤΗΤΑ'],
   },
+  bent: true, // lamps and traffic lights hang from pipes that bend over the road, in bare zinc
+  metal: 0x9ea5a8,
+  privet: true, // where Athens has its fan palms
   climber: 'vine',
   windows: true, // there are shops behind arcades that one looks into: SHOP in tools/site.mjs
   /** How thick the air is, a day for each of these: on two days of five one sees Olympus across the gulf, on one he is a shadow, and on two there is only haze. */

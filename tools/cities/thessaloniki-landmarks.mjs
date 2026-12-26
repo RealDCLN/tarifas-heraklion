@@ -3,10 +3,12 @@
 import { ARCHED, ARCHES, CONCRETE, GLASS, GLASSY, LOUVRE, MARBLE, NEO, OFFICE, PUNCHED, ROUGH, SHOP, SHUTTERS, SLABS, SLOTS, STONE, TILES, WHITE, circle, grow, palace, portico, range, rect, wing } from '../site.mjs';
 import { balcony, crown, flag, gable, hoods } from '../centre.mjs';
 import { across, dome, facing, light, out, rail } from '../more.mjs';
+import { CORNERS } from './thessaloniki-corners.mjs';
 import { TOWN } from './thessaloniki-town.mjs';
 import { VILLAS } from './thessaloniki-villas.mjs';
 import { GROUNDS } from './thessaloniki-grounds.mjs';
 import { FLYOVER } from './thessaloniki-flyover.mjs';
+import { AFLOAT } from './thessaloniki-sea.mjs';
 import { arch, behind, corner, dice, gabled as roofed, lerp, mid, pace, ring, row, uv } from './shapes.mjs';
 
 const IRON = 0x33363a, BRICK = 0xb0765a, PLASTER = 0xf0dfbd;
@@ -397,8 +399,9 @@ export const LANDMARKS = [
   ['Άγιος Μηνάς', ['w59607046'], minas, 500],
   ['Άγιος Παύλος', ['w520038433'], paul, 2000],
   ['Πύργος του ΟΤΕ', ['w59717047'], ote, 9999],
-  ...TOWN,
+  ...TOWN, ...CORNERS,
   ...VILLAS,
   ...GROUNDS,
   ...FLYOVER,
+  ...AFLOAT,
 ];

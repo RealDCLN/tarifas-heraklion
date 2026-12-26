@@ -13,8 +13,8 @@ const mapOf = (id: Id) => `${process.cwd()}/public/${CITIES[id].files}map/graph.
 /** The cities that there is a map of. */
 export const built = (): Id[] => IDS.filter((id) => id === FIRST || existsSync(mapOf(id)));
 
-/** h, v: which way it drives, and how fast, in metres a second. ride: somebody is in the back. trip: from where to where, if the page has said it: one that was opened before 25 Dec 2026 does not. away: cut off for more than three seconds. A new version of the city cuts everybody off for less than one. quiet: until when an admin, or the third strike, has taken them off the radio, or 0. */
-export type Driver = { id: string; licence: number; since: number; at: Place | null; h: number; v: number; ride: boolean; trip: Trip | null; idle: boolean; away: boolean; paid: boolean; radio: boolean; quiet: number };
+/** h, v: which way it drives, and how fast, in metres a second. ride: somebody is in the back. trip: from where to where, if the page has said it: one that was opened before 25 Dec 2026 does not. away: cut off for more than three seconds. A new version of the city cuts everybody off for less than one. quiet: until when an admin, or the third strike, has taken them off the radio, or 0. paid: has a pass. payer: at least one that was paid for with money. */
+export type Driver = { id: string; licence: number; since: number; at: Place | null; h: number; v: number; ride: boolean; trip: Trip | null; idle: boolean; away: boolean; paid: boolean; payer?: boolean; radio: boolean; quiet: number };
 export type Place = [x: number, z: number];
 /** street: where the passenger got in. name: where they want to go, in the words of our map, or empty if it is not on it. */
 export type Trip = { from: Place; to: Place; street: string; name: string };
@@ -64,18 +64,18 @@ export async function reserve(id: string, city: string = FIRST): Promise<boolean
     return null;
   }
 }
-/** Says something to all of them, and gives what they answer. One that is not running does not matter, but one of them has to be there. */
-async function tell<T>(path: string, id: string): Promise<T[]> {
+/** Says something to all of them, and gives what they answer. One that is not running does not matter, but one of them has to be there. enough: unless none of those who answer says that this was all. */
+async function tell<T>(path: string, id: string, enough?: (said: T) => boolean): Promise<T[]> {
   const all = await Promise.allSettled(built().map(async (city) => {
     const r = await ask(city, path, { method: 'POST', body: JSON.stringify({ id }) });
     if (!r.ok) throw new Error(`${city}: ${r.status}`);
     return (await r.json()) as T;
-  })), said = all.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
-  if (!said.length) throw (all[0] as PromiseRejectedResult).reason;
+  })), said = all.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])), silent = all.find((r) => r.status === 'rejected');
+  if (silent && !said.some(enough ?? (() => true))) throw silent.reason;
   return said;
 }
-/** Takes somebody's licence away, wherever they are. They may queue again. */
-export const putOut = (id: string) => tell('/city/out', id);
+/** Takes somebody's licence away, wherever they are. They may queue again. Throws if they were in none of the cities that answer, and one does not: they may be there. */
+export const putOut = (id: string) => tell<{ out?: boolean }>('/city/out', id, (r) => r.out !== false);
 /** The cars' radios (server/adverts.ts): how many are on, which advert is on air, and when the next break is. */
 export type OnAir = { radios: number; air: { id: string; last: number; secs: number } | null; next: { at: number } | null };
 export async function onAir(city: string = FIRST): Promise<OnAir | null> {

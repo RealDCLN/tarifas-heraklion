@@ -170,7 +170,7 @@ export const passes = pgTable('passes', {
   refundedAt: timestamp('refunded_at', { withTimezone: true }), // the money went back, or an admin took the code back
 }, (t) => [index('passes_player').on(t.playerId), index('passes_payment').on(t.payment)]);
 
-/** What is new in the game, in our own words: /nea and the menu show it, and whoever is driving hears of it. Not the news of the day: those are in `prompts`. See lib/updates.ts. */
+/** What is new in the game, in our own words: /nea and the menu show it, and whoever is driving hears of it. What is for one city only does not stand in the menu. Not the news of the day: those are in `prompts`. See lib/updates.ts. */
 export const updates = pgTable('updates', {
   id: text().primaryKey(),
   title: text().notNull(),
@@ -178,6 +178,8 @@ export const updates = pgTable('updates', {
   reload: boolean().notNull().default(false), // a page that was open before it only has it once it is loaded again
   at: timestamp({ withTimezone: true }), // when it went out, or will. null: a draft
   pinned: boolean().notNull().default(false), // the menu names it instead of the last one. One at a time
+  city: text(), // only for those who drive there, or have in the last days. Null: for everybody
+  past: boolean().notNull().default(false), // of those only for whoever had driven there before it went out: thanks, for example, are nothing for somebody who comes later
   createdAt: now('created_at'),
   updatedAt: now('updated_at'),
 }, (t) => [index('updates_at').on(t.at)]);
@@ -310,11 +312,11 @@ export const openings = pgTable('openings', {
   times: integer().notNull().default(1),
 }, (t) => [primaryKey({ columns: [t.at, t.playerId] }), index('openings_player').on(t.playerId)]);
 
-/** What drivers said to each other on the wireless, while it is being checked: see lib/moderate.ts. After 48 hours nothing is left of it but the strikes, without a word of what was said, and those go when they no longer count. */
+/** What drivers said to each other on the wireless, and an admin to all of them, while it is being checked: see lib/moderate.ts. After 48 hours nothing is left of it but the strikes, without a word of what was said, and those go when they no longer count. */
 export const talks = pgTable('talks', {
   id: uuid().primaryKey().defaultRandom(),
-  playerId: uuid('player_id').notNull().references(() => players.id, { onDelete: 'cascade' }),
-  licence: integer().notNull(), // the number that the others saw
+  playerId: uuid('player_id').references(() => players.id, { onDelete: 'cascade' }), // null: an admin, from the base
+  licence: integer(), // the number that the others saw, and null with an admin
   city: city(), // and where: every city has a channel of its own
   at: timestamp({ withTimezone: true }).notNull(),
   secs: real().notNull(),
@@ -324,7 +326,7 @@ export const talks = pgTable('talks', {
   counts: boolean().notNull().default(true), // of a strike. Not one for what was said before they were cut off for the one before, and not one that an admin has taken back
   trouble: text(), // why it was not written down, or not checked
   role: real(), // how much it sounds like a real cabbie, from 0 to 1: see lib/thanks.ts. null: nobody asked
-  thanks: text({ enum: ['sent', 'soon', 'most'] }), // what came of it. null: it did not sound like one
+  thanks: text({ enum: ['sent', 'soon', 'most', 'told'] }), // what came of it. null: it did not sound like one
   amiss: boolean().notNull().default(false), // an admin says that this was wrong
 }, (t) => [index('talks_at').on(t.at), index('talks_player').on(t.playerId, t.at)]);
 

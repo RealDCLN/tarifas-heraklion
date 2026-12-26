@@ -35,7 +35,7 @@ This working tree mixes two things. Before opening a PR, split them by making a 
 - The rewritten Greek texts for `/odigos` and `/tarifes` (they assume Heraklion is the city of this copy; upstream's Athens pages stay theirs); `/odigos` also links to the other open cities (Athens and Thessaloniki) via `opened()` and `SITE`.
 - `lib/streets.ts`'s `ROOT` adaptation (`city === FIRST || city === 'athens'`) so the root/Athens turn list still serves Athens when Heraklion is `FIRST`; upstream's Thessaloniki `SAID_IN`/`ELSEWHERE` lists are kept as they are.
 
-Git hint: `git diff` of this fork's `main` branch against the upstream base contains both lists. Copy the first list onto a fresh branch from upstream's current `main` (the cities work, including the built and playable Thessaloniki, real cars, the 6.90 € Excellence pass and multi-city doors/admin, landed there on 26 Dec 2026), then squash into one commit and run the full CI. `main` is the only branch kept in this fork; old mirror branches were removed.
+Git hint: `git diff` of this fork's `main` branch against the upstream base contains both lists. Copy the first list onto a fresh branch from upstream's current `main` (the cities work, including the built and playable Thessaloniki, real cars, the 7.90 € Excellence pass and multi-city doors/admin, landed there on 26 Dec 2026), then squash into one commit and run the full CI. `main` is the only branch kept in this fork; old mirror branches were removed.
 
 ## Make it more complete first
 

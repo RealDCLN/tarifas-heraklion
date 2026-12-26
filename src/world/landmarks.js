@@ -6,7 +6,7 @@ import { early, load } from '../files.js';
 import { fit, spent } from './photo.js';
 import { mirrored } from './round.js';
 import { STONE } from './grain.js';
-import { ELDER, LEAN, SMALL } from '../level.js';
+import { LEAN, PLATES, SMALL } from '../level.js';
 import { ladder, once } from './lean.js';
 import { gently, inSteps } from '../breathe.js';
 import { casts, CLOSE, MIDDLE } from './rings.js';
@@ -235,8 +235,9 @@ function lettering(signs, mats) {
     rows.push([s, x, y, w]);
     x += w;
   }
+  const tall = 2 ** Math.ceil(Math.log2(y + R)); // kept, because fit() below may empty the canvas
   can.width = W;
-  can.height = 2 ** Math.ceil(Math.log2(y + R));
+  can.height = tall;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   for (const [s, u, v, w] of rows) {
@@ -257,7 +258,7 @@ function lettering(signs, mats) {
     for (const [a, b] of [[-1, -0.5], [1, -0.5], [1, 0.5], [-1, 0.5]]) {
       p.push(L.x + s[1] / 100 + d * a * half, L.y + s[2] / 100 + b * h, L.z + s[3] / 100 - c * a * half);
       n.push(c, 0, d);
-      uv.push((u + ((a + 1) / 2) * w) / W, 1 - (v + (0.5 - b) * R) / can.height);
+      uv.push((u + ((a + 1) / 2) * w) / W, 1 - (v + (0.5 - b) * R) / tall);
       glow.push(s[7]);
     }
     idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
@@ -268,21 +269,17 @@ function lettering(signs, mats) {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setAttribute('glow', new THREE.Float32BufferAttribute(glow, 1));
   geo.setIndex(idx);
-  const m = new THREE.Mesh(geo, mats.lit('lettering', new THREE.MeshStandardMaterial({ map, transparent: true, alphaTest: 0.02, depthWrite: false, roughness: 0.6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight; varying float vGlow;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uNight * (.12 + vGlow * 1.2);');
-  }));
+  const m = new THREE.Mesh(geo, mats.thin({ map, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, { shine: 1 }));
   m.name = 'lettering';
   m.receiveShadow = true;
   return m;
 }
 
-/** The wall kind SHOP of tools/site.mjs, only where a city has it (LOOK.windows): the others need not wait for a longer shader. Older iPhones get a plain pane (ELDER in level.js). */
+/** The wall kind SHOP of tools/site.mjs, only where a city has it (LOOK.windows): the others need not wait for a longer shader. A machine that has lost its graphics just after a start gets a plain pane: this goes with the first part that it gives up (PARTS in level.js). */
 const PANE = `} else if (kind > 16.5) {
             inW = (1. - smoothstep(.46, .46 + w.x, abs(f.x - .5))) * smoothstep(.08, .1, f.y); inW = mix(inW, .85, far); diffuseColor.rgb = mix(vec3(.1, .095, .09), vec3(.3, .26, .2), inW); fShop = vec3(.3, .24, .16) * inW;
           `;
-const SHOPS = !LOOK.windows ? '' : ELDER ? PANE : `} else if (kind > 16.5) { // a shop window that one looks into, in metres: shelves at the back, things on show in front, lamps on all day; three panes to a shop
+const SHOPS = !LOOK.windows ? '' : !PLATES ? PANE : `} else if (kind > 16.5) { // a shop window that one looks into, in metres: shelves at the back, things on show in front, lamps on all day; three panes to a shop
             vec3 N = normalize(vNo), T = vec3(-N.z, 0., N.x), V = -vViewPosition * mat3(viewMatrix);
             float al = dot(vM, T);
             vec2 m = vec2(length(vec2(dFdx(al), dFdy(al))), length(vec2(dFdx(vM.y), dFdy(vM.y)))) / (vec2(length(vec2(dFdx(vW.x), dFdy(vW.x))), length(vec2(dFdx(vW.y), dFdy(vW.y)))) + 1e-7);

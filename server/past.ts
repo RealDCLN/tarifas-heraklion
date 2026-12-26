@@ -23,7 +23,7 @@ export async function returned() {
 /** What has become of the passes of these people, by what we have for each of them. Of one that is not in these books it says nothing. */
 export async function books(people: Map<string, Bought>) {
   const all = new Map<string, Word>(), has = await hold([...people.keys()]), rest = [...people].filter(([id]) => !has.has(id));
-  for (const [id, p] of has) all.set(id, { was: people.get(id)!, now: { until: p.until, which: p.id, ...(p.fine && { fine: p.fine }), at: p.at } });
+  for (const [id, p] of has) all.set(id, { was: people.get(id)!, now: { until: p.until, which: p.id, ...(p.fine && { fine: p.fine }), ...(!p.free && { bought: true as const }), at: p.at } });
   if (!rest.length) return all;
   const theirs = new Map((await (await db()).select().from(passes).where(inArray(passes.id, rest.map(([, was]) => was.which)))).map((p) => [p.id, p]));
   for (const [id, was] of rest) {

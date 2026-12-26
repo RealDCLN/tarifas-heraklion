@@ -66,12 +66,14 @@ export class Seller extends Caller {
   may() {
     const { fares, clock } = this.g;
     this.ware = offers({ money: fares.money, hour: clock.hour });
-    return this.ware && !fares.ride?.repair && !may({ ...this.facts, busy: this.engaged, ware: this.ware, since: bought.since('seller', clock.now), refused: bought.refused(['seller']), red: fares.red(LONG) });
+    const busy = this.engaged, why = fares.ride?.repair ? 'mechanic' : may({ ...this.facts, busy, ware: this.ware, since: bought.since('seller', clock.now), refused: bought.refused(['seller']), red: fares.red(LONG) });
+    this.why = why === 'busy' ? busy : why; // for waits.js
+    return !why;
   }
   come() {
     const found = this.way();
-    this.wait = found ? 0 : 0.25; // no room now
-    if (!found) return;
+    this.wait = found ? 0 : 0.25;
+    if (!found) return void (this.why = 'no room'); // now
     const { way, to: [slot] } = found, [x, z] = way[0], l = look(), { fares, sound } = this.g;
     l.size = 0.98 + 0.04 * Math.random();
     l.kind[0] = 1.02 + 0.05 * Math.random(), l.kind[1] = l.kind[2] = l.kind[3] = 0; // a man in a jumper, with both hands free
@@ -98,6 +100,7 @@ export class Seller extends Caller {
         return this.leave();
       }
     }
+    if (S === 'come') fares.hush = Math.max(fares.hush, -0.6); // the passenger sees them coming: whoever begins to chat now sends them away again
     if (S === 'come' && (!this.who[0].way.length || this.t > SLOW)) {
       if (this.t > SLOW || fares.talk.busy) return this.leave();
       if (fares.hush > 0.6 || fares.asking) return; // not into the words of the passenger

@@ -1,8 +1,12 @@
 // How somebody gets from the menu to the street: a licence from the city server, or a place in its queue until one is free. And how they lose it.
+import { CITY } from '#here';
 import { FLAG } from '../actors/others.js';
+import { SIGNS, depart } from '../cities/signs.js';
 import { BOTH } from './flow.js';
+import { goOn } from '../going.js';
 import { Sheets } from '../ui/sheet.js';
 import { Line } from './line.js';
+import { Towns, hold, place } from './towns.js';
 import { trams } from './tram.js';
 import { CARS, unpack } from './wire.js';
 
@@ -26,13 +30,40 @@ export class Licence {
     this.state = 'out'; // calling, wait, offer, drive
     this.said = this.alive = this.struck = 0;
     this.ears = null; // how many others would hear us on the wireless, if the city has said so
+    this.only = null; // who alone may speak on it for now, if we are not one of them: 'paid' or 'closed'
     this.felt = new Map(); // other cabs, and when we last felt them
     this.line = new Line((m) => this.hear(m), (b) => this.bytes(b));
     game.traffic.tell = (m) => this.line.say(m);
     door.onGo = (also) => this.pressed(also);
     door.onBuy = (what) => this.state === 'wait' && this.pay(what);
     door.onCode = (text) => this.code(text);
-    door.onBack = () => (this.line.leave(), location.reload());
+    door.onBack = (to) => {
+      this.line.leave();
+      if (!to) return location.reload();
+      this.travel(to);
+    };
+    this.towns = new Towns(() => this.state === 'wait' && !this.last.soon && !this.last.pass, (to) => this.room(to));
+    door.onTown = () => this.state === 'wait' && !this.paying && this.hop(this.towns.to);
+    const from = place()?.id;
+    if (from) game.record.note('other city', { from }); // they come out of the queue of that one
+  }
+  /** To the page of another city. */
+  travel(to) {
+    depart(CITY.id, to), this.g.hud.onUse?.('to ' + to);
+    location.href = SIGNS[to].path;
+  }
+  /** There is room in another city, or none any more. */
+  room(to) {
+    if (to) this.g.record.note('other city', { to: to.id, place: this.last.place, ...(to.kept ? { kept: true } : { free: to.free }) });
+    if (this.state === 'wait' && !this.door.chosen) this.door.town(to);
+  }
+  /** Out of the queue and to where there is room, at the wheel without another press. We do not say that we leave: so our place is kept. */
+  hop(to) {
+    if (!to) return;
+    this.g.record.note('other city', { to: to.id, place: this.last.place, went: true });
+    hold(to.kept ? null : CITY.id);
+    goOn();
+    this.travel(to.id);
   }
   /** We have run into another cab, or it into us: its driver should feel it as well. */
   ran({ by, way, force }) {
@@ -74,13 +105,9 @@ export class Licence {
   }
   /** also: the second of the two buttons. */
   pressed(also) {
-    const { extra } = this;
     if (this.state === 'out') return this.open();
-    if (this.state === 'wait') return also && extra?.tune(!extra.on);
+    if (this.state === 'wait') return also && this.extra?.listen();
     if (this.state === 'offer') return this.take();
-    if (extra?.asked) extra.choose(!also); // read in the middle of a shift
-    this.door.close();
-    extra?.begin();
   }
   /** Goes to pay, to be in at once. what: the finer one, { fine: true, cents }, or which of the plain ones. The city keeps the place in the queue meanwhile. */
   async pay(what) {
@@ -110,7 +137,7 @@ export class Licence {
   }
   /** For the notes: they have pressed the button, and it is not the queue that keeps them from the street. */
   kept(why) {
-    if (why !== this.why) this.g.record.note('kept out', { why: (this.why = why) });
+    if (why !== this.why) this.g.record.note('kept out', { why: (this.why = why), ...(why === 'line' && { at: this.line.known ? 'city' : 'web' }) });
   }
   take() {
     if (this.state !== 'offer') return;
@@ -142,7 +169,7 @@ export class Licence {
       if (g.traffic.shared) trams()?.told(m.trams, m.now / 1000); // as long as the cars are our own, so are the trams
       return g.clock.heard(m.now), g.others.hear(m), door.cabs(m.cabs);
     }
-    if (m.t === 'set') return (this.ears = m.ears ?? this.ears), this.more(m.radio || 0), this.extra?.show(), m.thanks && this.extra?.thanks(); // in here, not as word of its own: a page from before would take that for somebody who speaks
+    if (m.t === 'set') return (this.ears = m.ears ?? this.ears), (this.only = m.listen), this.more(m.radio || 0), this.extra?.show(), m.marks !== undefined && this.extra?.mark(m.marks), m.thanks && this.extra?.thanks(), m.told && this.extra?.told(m.told); // in here, not as word of its own: a page from before would take that for somebody who speaks
     if (m.t === 'up') return clearTimeout(this.cutT), clearTimeout(this.lateT), this.state === 'calling' && door.calling(), g.hud.cut(false), this.paying && this.line.say({ t: 'pay', on: true }), this.extra?.again();
     if (m.t === 'down') return this.down();
     if (m.t === 'warn') return g.hud.warn(m.secs);
@@ -153,10 +180,12 @@ export class Licence {
       (this.state = 'wait'), (this.waited ||= !m.soon), (this.last = m);
       if (g.fares.talk.can.paid && !m.soon) this.doubt();
       this.still();
+      void this.towns.watch();
       return this.paint();
     }
     if (m.t === 'offer') return this.offer(m);
     if (m.t === 'ad') return g.onair.hear(m);
+    if (m.t === 'new') return g.updates.hear(m.list), this.queued();
     if (m.t === 'seat' || m.t === 'back') {
       (this.dial = false), (this.goal = null); // whoever has just let us in knows nothing of our radio, nor of our passenger
       if (g.fares.talk.can.paid) g.fares.talk.changed(); // or what they have
@@ -171,6 +200,7 @@ export class Licence {
       return door.out(m.why === 'refund' && this.g.fares.talk.can.paid?.free ? 'code' : m.why, m.until);
     }
     if (m.t === 'tail') return g.street.wheels.hear(m);
+    if (m.t === 'stands') return g.street.piatsa.hear(m);
     if (m.t === 'bump') return this.bumped(m);
     this.extra?.hear(m);
   }
@@ -178,6 +208,7 @@ export class Licence {
   async more(since) {
     if (since === this.since) return;
     this.since = since;
+    if (this.door.chosen) this.door.close(); // they were reading about it
     this.extra?.close();
     this.extra = null;
     if (since) {
@@ -186,7 +217,7 @@ export class Licence {
       this.extra = new Extra(this, since);
       if (this.started) this.extra.begin();
       this.still();
-    } else if (this.started) this.door.close(); // they may have been reading about it
+    }
     this.paint();
     if (this.state === 'offer' && this.loaded) this.ready();
   }
@@ -200,7 +231,7 @@ export class Licence {
   paint() {
     const { door, extra } = this, { talk } = this.g.fares, offer = this.state === 'offer';
     talk.check(offer && !this.knows ? door.ear : null); // time to see whether the microphone works
-    if (this.state === 'wait') return door.waiting(this.last, extra?.waiting, this.sale, !!talk.can.paid);
+    if (this.state === 'wait') return door.chosen ? undefined : door.waiting(this.last, extra?.waiting, this.sale, !!talk.can.paid, this.g.updates.next, this.towns.to);
     if (!offer || this.knows) return;
     door.offer(this.offered, this.paid, talk.can.paid?.code, talk.plain, !!read());
     if (!this.loaded) door.progress(this.done || 0);
@@ -213,8 +244,19 @@ export class Licence {
   air() {
     if (this.state === 'wait') this.door.air(this.extra?.waiting);
   }
-  explain() {
-    this.door.choice(this.extra.page);
+  /** A page that has to be read first, over the street, the queue or the menu. then(yes): what they have chosen. If their turn comes meanwhile that goes before it. */
+  explain(page, then) {
+    const { door, g: { record } } = this;
+    const from = performance.now();
+    record.use('air rules');
+    record.note('rules'); // with nothing after it, they have left there
+    door.choice(page, (also) => {
+      record.note('rules', { yes: !also, secs: +((performance.now() - from) / 1000).toFixed(1) });
+      if (!also) record.use('air agreed');
+      door.close();
+      this.queued();
+      then(!also);
+    });
   }
   offer({ licence, secs, spawn, until }) {
     const again = this.state === 'offer', { door, g } = this;
@@ -249,6 +291,7 @@ export class Licence {
     g.cabin?.carry(licence); // or in begin(), if there is no cab yet
     if (this.state === 'drive') return; // only the line had been cut
     this.state = 'drive';
+    hold(null);
     g.hud.warn(null);
     this.started = false;
     if (this.loaded) this.begin();
@@ -280,10 +323,11 @@ export class Licence {
 
   /** Every frame. */
   update() {
-    const { car, clock, fares, others, record, sound } = this.g, now = performance.now();
+    const { car, clock, fares, moutza, others, record, sound } = this.g, now = performance.now();
     if (this.state === 'drive' && !this.started && this.loaded) this.begin();
     if (this.state === 'offer' && this.until !== null && this.left !== this.shown) this.door.hurry((this.shown = this.left));
     this.horn ||= !!sound.h;
+    this.palm ||= !!moutza?.out;
     this.extra?.update();
     if (this.state !== 'drive' || !this.started || !this.line.up) return;
     if (record.input > this.alive && now - this.alive > ALIVE) (this.alive = now), this.line.say({ t: 'alive' });
@@ -293,8 +337,8 @@ export class Licence {
     if (now - this.said < EVERY) return;
     this.said = now;
     const turn = this.g.flash.side || (Math.abs(car.steer) > 0.2 && Math.abs(car.v) < 9 ? Math.sign(car.steer) : 0); // who does not touch the stalk still shows where they turn
-    this.line.say([+car.x.toFixed(2), +car.z.toFixed(2), +car.h.toFixed(3), +car.v.toFixed(2), (fares.ride && FLAG.ride) | (car.braking && FLAG.brake) | ((turn < 0 || turn === BOTH) && FLAG.left) | (turn > 0 && FLAG.right) | (this.horn && FLAG.horn), Math.round(clock.frame), ...(Math.abs(car.gaze - car.h) > 0.3 ? [+car.gaze.toFixed(2)] : [])]);
-    this.horn = false;
+    this.line.say([+car.x.toFixed(2), +car.z.toFixed(2), +car.h.toFixed(3), +car.v.toFixed(2), (fares.ride && FLAG.ride) | (car.braking && FLAG.brake) | ((turn < 0 || turn === BOTH) && FLAG.left) | (turn > 0 && FLAG.right) | (this.horn && FLAG.horn) | (this.palm && FLAG.palm), Math.round(clock.frame), ...(Math.abs(car.gaze - car.h) > 0.3 ? [+car.gaze.toFixed(2)] : [])]);
+    this.horn = this.palm = false;
   }
   get away() {
     return performance.now() - this.g.record.input > AWAY;

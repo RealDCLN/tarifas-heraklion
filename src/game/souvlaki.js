@@ -2,11 +2,11 @@
 // rides nobody needs to be told: some ask for a bite, some want the window open, and one is from the other city.
 import { TALK } from '#talk';
 import { bought, PRICES } from './bought.js';
-import { quiet } from './carols.js';
+import { quiet, THERE } from './carols.js';
 import { open, yesNo } from './workshop.js';
 
 export const NEAR = 16; // metres from the middle of the cab to the spit, or to the door of the shop: across the pavement and whoever has parked there, and a little further along
-const CALLED = 36, AGAIN = 3 * 60; // metres from which somebody who hails walks up to a cab that stands, and seconds that whoever has just refused one is left alone, by all of them
+const AGAIN = 3 * 60; // seconds that whoever has just refused one is left alone, by all of them
 const FROM = 11, TILL = 4; // hours
 const OFTEN = [0, 0.6, 0.8, 1], SOONEST = 13, END = 180; // how many say something, by how many rides it still smells; seconds into the ride, and metres before its end where nobody begins
 const SLOW = 14, APART = 15 * 60; // m/s, for otherwise it is past before they have said it, and seconds from one tip to the next
@@ -70,7 +70,7 @@ export function may({ money, since, ...now }, has = bought) {
   if (has.bites) return 'has one';
   if (money < PRICES.souvlaki) return 'no money';
   if (since < AGAIN) return 'too soon';
-  return quiet({ ...now, alone: Infinity, hailer: now.hailer < CALLED ? now.hailer : 1e9 });
+  return quiet({ ...now, alone: Infinity }, THERE);
 }
 
 /** With those of this city: in place of the shared one with the same id, and with whatever else that one has. */
