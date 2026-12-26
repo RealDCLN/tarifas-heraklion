@@ -67,8 +67,13 @@ function levels(x, z) {
 export default {
   /** Heraklion has no modelled landmarks yet: every house is as OpenStreetMap draws it. */
   landmarks: [],
-  /** Names that OpenStreetMap has wrong: filled in as they turn up. */
-  spelt: {},
+  /** Names that OpenStreetMap has wrong: filled in as they turn up. Only plain mis-spellings of one and the same street; nothing merged across different names. */
+  spelt: {
+    'Διαλiνομιχάλη': 'Διαλινομιχάλη', // a Latin i in the middle of the word (way 969871002), against three ways of the same street spelled in Greek
+    'Πάροδος Μπακογιάννη Πάυλου 79': 'Πάροδος Μπακογιάννη Παύλου 79', // Πάυλου → Παύλου (way 1042597643); number 80 of the same parodos is already accented aright
+    'Οδός Αγιου Νεκταριου': 'Οδός Αγίου Νεκταρίου', // no accents (way 100309417); the rest of the street and its addresses are accented
+    'Οδός Βελισαριου': 'Οδός Βελισσαρίου', // one sigma and no accent (way 100309440), against Βελισσαρίου on the same street elsewhere
+  },
   unbuilt: /(?!)/,
   old: () => false,
   grand: () => false,
@@ -175,15 +180,65 @@ export default {
   ],
   /** Streets known for their tall trees. */
   tall: /^(Λεωφόρος |25ης Αυγούστου|Καλοκαιρινού|Δικαιοσύνης|Εθνικής Αντιστάσεως|Μαχών|Λεωφόρος Δημοκρατίας|Λεωφόρος Κνωσού|Λεωφόρος Ικάρου|Λεωφόρος Ανδρέα Παπανδρέου|Ελευθερίας|Χανιώπορτα|Βασιλειάδων|Κολοκοτρώνη|Μάχης Κρήτης|Ιωνίας|Παπαναστασίου|Σταδίου|Πλαστήρα|Γεωργίου Παπανδρέου|Παρασκευοπούλου|Γιαμπουδάκη|Κονδυλάκη|Επιμενίδου|Μίνωος|Ιδομενέως|Θεμιστοκλέους)$/,
-  trees: { avenue: [0.62, 0.99], main: [0.3, 0.85], small: [0.1, 0.7], single: [0.4, 0.9], grove: [0.34, 0.38, 0.5, 0.68, 0.76] },
+  /** In groves more cypress and plane trees than in the streets (the parks of the town, the slopes), fewer palms (those stand on the quays) and fewer bitter oranges. See chunk-worker.mjs. */
+  trees: { avenue: [0.62, 0.99], main: [0.3, 0.85], small: [0.1, 0.7], single: [0.4, 0.9], grove: [0.33, 0.43, 0.48, 0.72, 0.77] },
   poles: (x, z) => (z > 2500 || Math.hypot(x - 100, z - 400) > 1800 ? 0.5 : 0.15),
   divided: [],
   openAir: [],
   buses: 'ΟΑΣ',
   psv: false,
   metro: { lines: {}, line: [], latin: {}, short: {}, old: new Set(), house: new Set(), posts: [], open: {}, doors: {} },
-  /** Signs: the curated list of famous places, and the shops and businesses of the streets (tools/cities/heraklion-shops.mjs). */
-  signs: { places: {}, avenues: [] },
+  /** What the blue boards point to (Greek, Latin, longitude, latitude, how it may be written in OpenStreetMap destination tags), and the avenues that carry boards: tools/signs.mjs, tools/avenues.mjs.
+      Real places round Heraklion: the centre and port, the airport, Knossos and Archanes, Nea Alikarnassos, Karteros, Chersonissos, Malia, Agios Nikolaos, Rethymno and Chania, Gazi, Ammoudara, the university and PAGNI, Moires/Tympaki and Agia Varvara.
+      Some destination tags have Latin look-alike letters or no accents (Aεροδρομιο, Ρεθυμνο, Μοιρες), so the patterns for those are deliberately loose. */
+  signs: {
+    places: {
+      centre: ['Κέντρο', 'Centre', 25.133, 35.339, /^(Ηρ[άα]κλειο|Κ[έε]ντρο|Ιστορικ[όο] Κ[έε]ντρο)$/i],
+      port: ['Λιμάνι', 'Port', 25.14507, 35.342345, /Λιμ[ήη]ν|Λιμ[άα]νι/i],
+      airport: ['Αεροδρόμιο', 'Airport', 25.185026, 35.335058, /εροδρ[όο]μιο/i],
+      knossos: ['Κνωσός', 'Knossos', 25.1632, 35.2979, /^Κν[ωο]σ+[όο]ς?$/i],
+      archanes: ['Αρχάνες', 'Archanes', 25.1667, 35.2333, /^(Αρχ[άα]νες|Πατσ[ίι]δες)$/i],
+      nea: ['Νέα Αλικαρνασσός', 'Nea Alikarnassos', 25.157, 35.3386, /Ν[έε]α Αλικαρνασσ[όο]ς/i],
+      karteros: ['Καρτερός', 'Karteros', 25.1655, 35.3331, /^Καρτερ[όο]ς$/i],
+      chersonissos: ['Χερσόνησος', 'Chersonissos', 25.404, 35.311, /^Χερσ[όο]νησος/i],
+      malia: ['Μάλια', 'Malia', 25.4629, 35.2837, /^Μ[άα]λια$/i],
+      agios: ['Άγιος Νικόλαος', 'Agios Nikolaos', 25.716, 35.189, /γιος Νικ[όο]λαος/i],
+      rethymno: ['Ρέθυμνο', 'Rethymno', 24.474, 35.366, /Ρ[έε]θυμνο/i],
+      chania: ['Χανιά', 'Chania', 24.018, 35.514, /^Χανι[άα]/i],
+      gazi: ['Γάζι', 'Gazi', 25.0778, 35.328, /^Γκ?[άα]ζι/i],
+      ammoudara: ['Αμμουδάρα', 'Ammoudara', 25.077, 35.335, /Αμ[οο]υδ[άα]ρα/i],
+      university: ['Πανεπιστήμιο - ΠΑΓΝΗ', 'University - PAGNI', 25.0846, 35.3032, /^(Πανεπιστ[ήη]μιο|ΠΑΓΝΗ)/i],
+      moires: ['Μοίρες - Τυμπάκι', 'Moires - Tympaki', 24.873, 35.052, /^(Μο[ίι]ρες|Τυμπ[άα]κι)/i],
+      agiaVarvara: ['Αγία Βαρβάρα', 'Agia Varvara', 25.017, 35.1325, /^Αγ[ίι]α Βαρβ[άα]ρα/i],
+    },
+    // The avenues with boards, and the places shown on them; a place is only shown when it lies ahead of the driver (tools/signs.mjs ahead()), so a list may name places for both directions.
+    avenues: [
+      [/^Βόρειος Οδικός Άξονας Κρήτης$/, 'rethymno chania malia agios'],
+      [/^Νέας Αλικαρνασσού - Χερσονήσου$/, 'malia agios airport centre'],
+      [/^Κνωσσού - Πεζών$/, 'archanes knossos centre'],
+      [/^Κνωσσού$/, 'knossos centre'],
+      [/^Διακλάδωση Αρχανών$/, 'archanes centre'],
+      [/^Ηράκλειο - Φαιστός$/, 'moires centre'],
+      [/^Ηρακλείου - Αγίας Βαρβάρας$/, 'agiaVarvara moires centre'],
+      [/^Ηρακλείου - Μάρθας$/, 'knossos centre'],
+      [/^62 Μαρτ[ύυ]ρων$/, 'gazi ammoudara rethymno centre'],
+      [/^Ελευθερίου Βενιζέλου$/, 'rethymno chania centre gazi ammoudara'],
+      [/^Ανδρέα Παπανδρέου$/, 'ammoudara rethymno centre gazi'],
+      [/^Σπύρου Μουστακλή$/, 'ammoudara rethymno gazi centre'],
+      [/^Ικάρου$/, 'airport nea karteros centre'],
+      [/^Σοφοκλή Βενιζέλου$/, 'centre port university gazi'],
+      [/^Εθνικής Αντιστάσεως$/, 'knossos university centre'],
+      [/^Στέλιου Καζαντζίδη$/, 'knossos centre'],
+      [/^Δημοκρατίας$/, 'knossos university centre'],
+      [/^Νικολάου Πλαστήρα$/, 'knossos university centre'],
+      [/^Αλεξάνδρου Παπαναστασίου$/, 'knossos university centre'],
+      [/^Σμπώκου Βασ\.$/, 'knossos gazi university centre'],
+      [/^Παναγιωτάκη$/, 'university centre'],
+      [/^Μίνωος$/, 'university centre'],
+      [/^Αρχιεπισκόπου Μακαρίου$/, 'university centre'],
+      [/^Νεάρχου$/, 'centre port'],
+    ],
+  },
   shopPois,
   courts: [],
   /** Paved squares the map does not outline: x, z, half-width, half-depth (metres). tools/build-map.mjs draws them as plazas. */
@@ -201,6 +256,7 @@ export default {
   ],
   fast: (t) => /^(motorway|trunk)/.test(t.highway || '') && /^motorway/.test(t.highway || ''),
   wild: { suburbs: -Infinity, lawn: () => false, port: [] },
-  boats: { rich: [], port: [0, 0, 0] },
+  /** Berths of the Venetian harbour: the yachts lie along the north-east mole near the harbour mouth (x, z, radius, share of the quay that takes them); the commercial port has no small boats and is left as it is. */
+  boats: { rich: [[335, -575, 110, 0.78]], port: [0, 0, 0] },
   round: true,
 };

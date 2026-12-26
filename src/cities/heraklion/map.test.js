@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
+// #here (src/here/node.js) read the environment before this line ran, when the imports above were evaluated: under `npm test` that is Athens unless CITY_ID=heraklion was given.
+const RUNS_HERAKLION = process.env.CITY_ID === 'heraklion';
 process.env.CITY_ID = 'heraklion'; // before anything asks which city it is: every test file is a process of its own
 
 const [{ PLACE }, { inPublic }, { everything }, { CHUNK }] = await Promise.all(['cities/index', 'whole', 'dividers', 'geo'].map((f) => import(`../../../tools/${f}.mjs`)));
@@ -75,6 +77,66 @@ test('arrows, overhead boards and cinemas belong to the streets as they are', on
   assert.deepEqual(ARROWS, arrows(nav), 'CITY_ID=heraklion node tools/avenues.mjs');
   assert.deepEqual(OVER, over(nav).out, 'CITY_ID=heraklion node tools/avenues.mjs');
   assert.deepEqual(CINEMAS, cinemas(), 'CITY_ID=heraklion node tools/avenues.mjs');
+  assert.ok(Object.keys(OVER).length > 0, 'no direction board hangs over the lanes: CITY_ID=heraklion node tools/avenues.mjs');
+});
+
+test('the Venetian harbour has its yachts, and no boat lies outside the map sheet', only, () => {
+  const boats = read('boats');
+  assert.ok(boats.length > 100, `${boats.length} boats`);
+  assert.ok(boats.filter((q) => q[3] === 3).length >= 5, 'no large yachts in the harbour');
+  assert.ok(boats.some(([, , , kind, length]) => kind === 3 && length >= 180), 'no yacht of 18 m or more');
+  for (const [x, z] of boats) assert.ok(x / 10 > 0 && x / 10 < 600 && z / 10 < -300 && z / 10 > -650, `boat at ${x / 10}, ${z / 10} is not in the Venetian harbour`);
+});
+
+test('the quarters of Heraklion are rings inside the sheet with the looks of old town, harbour, Nea Alikarnassos, Ammoudara/Gazi and Knossos', async () => {
+  // #here is the city the process was started for: under `npm test` that is Athens, so the shared lookup (which reads Athens) is only called when CITY_ID=heraklion. The rings are checked either way, with the same winding rule as src/world/quarters.js.
+  const { KASTELLA, MIKROLIMANO, RIVIERA, SMYRNI } = await import('../../world/looks.js');
+  const [x0, z0] = [city.x0, city.z0], side = city.centre.sheet[2] * CHUNK;
+  assert.ok(city.quarters.length >= 5, `${city.quarters.length} quarters`);
+  for (const [look, ring, own] of city.quarters) {
+    assert.ok(look >= 1 && look <= 10, `look ${look}`);
+    assert.ok(Array.isArray(ring) && ring.length >= 3, 'a quarter ring is not a ring');
+    for (const [x, z] of ring) assert.ok(Number.isFinite(x) && Number.isFinite(z) && x >= x0 && x <= x0 + side && z >= z0 && z <= z0 + side, `corner ${x}, ${z} outside the sheet`);
+    assert.ok(own && Array.isArray(own.paint) && own.paint.length >= 6 && Array.isArray(own.dishes) && own.dishes.length >= 3, `quarter ${look} has no colours or dishes of its own`);
+    for (const line of own.dishes) assert.equal(line.length, 4, `dish board ${line}`);
+    assert.ok(Number.isInteger(own.palms) && own.palms >= 0 && own.palms <= 10, `palms of quarter ${look}`);
+  }
+  const quarter = (x, z) => {
+    for (const [look, ring] of city.quarters) {
+      let inside = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) if (ring[i][1] > z !== ring[j][1] > z && x < ((ring[j][0] - ring[i][0]) * (z - ring[i][1])) / (ring[j][1] - ring[i][1]) + ring[i][0]) inside = !inside;
+      if (inside) return look;
+    }
+    return 0;
+  };
+  const spots = [
+    ['Lions', 0, 0, KASTELLA], ['Kornarou', 46, 286, KASTELLA], ['Agios Dimitrios', 91, -295, KASTELLA], ['Agios Minas', -244, 181, KASTELLA],
+    ['Chanioporta', -772, 104, KASTELLA], ['Gate of Jesus', 180, 531, KASTELLA], ['Eleftherias Square', 305, 140, KASTELLA],
+    ['Venetian harbour', 366, -375, MIKROLIMANO], ['25 Avgoustou north', 140, -350, MIKROLIMANO], ['Koules', 335, -393, MIKROLIMANO],
+    ['Nea Alikarnassos', 2181, 40, SMYRNI], ['Nea Alikarnassos town hall', 2128, -375, SMYRNI],
+    ['Ammoudara', -5050, 363, RIVIERA], ['Ammoudara beach', -5900, 410, RIVIERA], ['Gazi', -4931, 1163, RIVIERA],
+    ['Knossos', 2743, 4558, KASTELLA], ['Airport', 3700, 351, 0], ['University', -4400, 3342, 0],
+  ];
+  for (const [name, x, z, look] of spots) assert.equal(quarter(x, z), look, name);
+  if (RUNS_HERAKLION) {
+    const { quarter: q, theirs, plant } = await import('../../world/quarters.js');
+    for (const [name, x, z, look] of spots) assert.equal(q(x, z), look, `${name} via src/world/quarters.js`);
+    assert.equal(theirs(0, 0).dishes.length, 4);
+    assert.equal(theirs(3700, 351).paint, undefined);
+    const palmsIn = (x, z) => {
+      const c = { s: { trees: Array.from({ length: 400 }, (_, k) => [(k % 20) * 5, Math.floor(k / 20) * 5, 1, 30]).flat() } };
+      plant(c, x, z, 1);
+      return c.s.trees.filter((_, k) => k % 4 === 2).filter((kind) => kind === 4 || kind === 8).length;
+    };
+    assert.ok(palmsIn(-6000, 300) > 80, `Ammoudara has ${palmsIn(-6000, 300)} palms of 400 trees`);
+    assert.equal(palmsIn(3700, 351), 0, 'palms at the airport');
+  }
+});
+
+test('street names that OpenStreetMap had wrong are corrected, and the sea is north', only, () => {
+  const names = new Set(graph.names.map((n) => n[0]));
+  for (const bad of ['Διαλiνομιχάλη', 'Πάροδος Μπακογιάννη Πάυλου 79', 'Οδός Αγιου Νεκταριου', 'Οδός Βελισαριου']) assert.ok(!names.has(bad), `still spelled ${bad}`);
+  for (const good of ['Διαλινομιχάλη', 'Πάροδος Μπακογιάννη Παύλου 79', 'Οδός Αγίου Νεκταρίου', 'Οδός Βελισσαρίου']) assert.ok(names.has(good), `missing ${good}`);
 });
 
 test('the sea lies north of the city, and the streets and places stand on land', only, async () => {
@@ -123,6 +185,7 @@ test('the map is whole: every chunk in the index is a file, and the graph loads'
   assert.equal(new Set(index.map(([i, j]) => `${i}_${j}`)).size, index.length, 'a chunk is listed twice in index.json');
   assert.deepEqual(files, index.map(([i, j]) => `${i}_${j}.bin`).sort(), 'index.json and the chunk files disagree');
   const [ni, nj] = city.centre.sheet.slice(2), SIZES = { i2: 2, u2: 2, u4: 4 };
+  let directions = 0;
   for (const [i, j] of index) {
     assert.ok(Number.isInteger(i) && Number.isInteger(j) && i >= 0 && j >= 0 && i < ni && j < nj, `chunk ${i}_${j} lies outside the sheet`);
     const b = readFileSync(`${dir}/${i}_${j}.bin`), n = b.length >= 4 ? b.readUInt32LE(0) : 0;
@@ -134,7 +197,9 @@ test('the map is whole: every chunk in the index is a file, and the graph loads'
       assert.ok(size && Number.isInteger(off) && Number.isInteger(len) && off >= 0 && len >= 0 && off + len * size <= body, `chunk ${i}_${j}: ${part} overruns the file`);
     }
     for (const k of ['signs', 'shops', 'kiosks', 'traffic', 'halts']) assert.ok(Array.isArray(head[k]), `chunk ${i}_${j}: ${k} is missing`);
+    for (const t of head.traffic) if (t[3]?.[0]?.[0] === 10) directions++;
   }
+  assert.ok(directions >= 50, `only ${directions} direction boards in the chunks`);
   const loaded = new Nav().read(graph, places);
   assert.equal(loaded.nodes.length, graph.nodes.length);
   assert.equal(loaded.edges.length, graph.edges.length);

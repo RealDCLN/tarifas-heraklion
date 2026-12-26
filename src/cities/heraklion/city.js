@@ -1,5 +1,7 @@
 // Heraklion: the few facts that every page, the city server and the tools need. What the others are for: src/cities/README.md.
 // One sheet, with the sea in it: from the beaches west of the city to Nea Alikarnassos, and from the harbour down to Knossos.
+import quarters from './quarters.js';
+
 export default {
   id: 'heraklion',
   of: 'ΗΡΑΚΛΕΙΟΥ', council: 'ΗΡΑΚΛΕΙΟΥ',
@@ -21,7 +23,7 @@ export default {
   /** Heraklion plates begin with HK; taxi plates with TA and a letter after them. */
   plates: { cars: 'HK', cabs: 'ABEZH' },
   late: false,
-  quarters: [],
+  quarters,
   /** The whole sheet as the small map shows it. */
   small: { x: -6000, z: -1750, size: 12000, picture: '/icons/heraklion.svg' },
   heart: { x: 60, z: 60, round: 900 },
