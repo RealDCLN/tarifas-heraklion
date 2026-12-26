@@ -126,3 +126,9 @@ test('nothing about the machine or the driving is noted or sent once it is switc
   allow(true), r.note('paid'), allow(false);
   assert.deepEqual([r.log, sent.filter((b) => b.url === '/play/allow').map((b) => b.yes), kept.get(key)], [[], [true, false], 'no']);
 });
+test('only a report whose answer somebody waits for asks what has become of their friends', () => {
+  const r = new Record({ ms: 30 });
+  Object.assign(r, { session: 'y', car: { x: 1, z: 2, v: 0 } }), r.tick(1, 0), sent.splice(0);
+  r.beat(), r.tick(1, 0), r.beat(true);
+  assert.deepEqual(sent.filter((b) => b.session === 'y').map((b) => b.hear), [true, undefined]);
+});

@@ -2,6 +2,7 @@
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
 import { EVERY, gainOf, LIMIT, LONGEST } from '@/src/game/onair.js';
 import { breaks, broadcastAd, radioAd, switchRadio, type Told } from '../../actions';
+import { useEdits } from '../only';
 
 const Says = ({ told }: { told: Told }) => <p className={'note' + (told?.error ? ' bad' : '')} role="status">{told?.error || told?.ok}</p>;
 
@@ -52,22 +53,22 @@ export function Now({ id }: { id: string }) {
   );
 }
 export function Switch({ id, name, on }: { id: string; name: string; on: boolean }) {
-  const [, act, busy] = useActionState(switchRadio, null);
+  const edits = useEdits(), [, act, busy] = useActionState(switchRadio, null);
   return (
     <form action={act}>
       <input type="hidden" name="id" value={id} /><input type="hidden" name="to" value={on ? 'off' : 'on'} />
-      <button className="switch" role="switch" aria-checked={on} aria-label={`Παίζει: ${name}`} disabled={busy} />
+      <button className="switch" role="switch" aria-checked={on} aria-label={`Παίζει: ${name}`} disabled={!edits || busy} />
     </form>
   );
 }
 
 /** How often there is a break, for all of them together. */
 export function Breaks({ now }: { now: number }) {
-  const [told, act, busy] = useActionState(breaks, null);
+  const edits = useEdits(), [told, act, busy] = useActionState(breaks, null);
   return (
     <form className="form" action={act}>
-      <label>Λεπτά ανάμεσα στα διαλείμματα <span>Ένας αριθμός για όλες, από {EVERY[0]} ως {EVERY[1]}. Μετράει από το τέλος του ενός ως την αρχή του επόμενου.</span><input name="breaks" type="number" min={EVERY[0]} max={EVERY[1]} step={1} inputMode="numeric" required defaultValue={now} key={now} style={{ maxWidth: 110 }} /></label>
-      <button className="go" disabled={busy}>Αποθήκευση</button>
+      <label>Λεπτά ανάμεσα στα διαλείμματα <span>Ένας αριθμός για όλες, από {EVERY[0]} ως {EVERY[1]}. Μετράει από το τέλος του ενός ως την αρχή του επόμενου.</span><input name="breaks" type="number" min={EVERY[0]} max={EVERY[1]} step={1} inputMode="numeric" required disabled={!edits} defaultValue={now} key={now} style={{ maxWidth: 110 }} /></label>
+      {edits && <button className="go" disabled={busy}>Αποθήκευση</button>}
       <Says told={told} />
     </form>
   );

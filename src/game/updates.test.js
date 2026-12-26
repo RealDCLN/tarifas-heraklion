@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
-import { SHOWN, Updates, pageOf } from './updates.js';
+import { SHOWN, Updates, brought, pageOf } from './updates.js';
 
 const kept = new Map(), MINUTE = 60e3;
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
@@ -93,4 +93,23 @@ test('what is for this driver alone comes first, once, and nothing that the city
   assert.deepEqual([s.shown, pageOf(s.updates.on)], [[['friends', undefined]], '/filoi']);
   s.updates.hear([]), s.drive(SHOWN - 1), assert.equal(s.shown.length, 1);
   s.updates.hear([u('a', 1)]), s.drive(60), assert.deepEqual(s.shown.map((v) => v?.[0]), ['friends', undefined, 'a', undefined]);
+});
+test('whoever sends friends hears how many are missing, and of the pass', () => {
+  const said = (v) => [brought(v).id, brought(v).title];
+  assert.deepEqual(said({ counted: 1 }), ['friend', 'Ένας φίλος σας μετράει. Άλλοι δύο και παίρνετε πάσο.']);
+  assert.deepEqual(said({ counted: 2 }), ['friend', 'Δύο φίλοι σας μετράνε. Άλλος ένας και παίρνετε πάσο.']);
+  assert.deepEqual([said({ counted: 3 }), said({ counted: 5 })].map(([, t]) => t), Array(2).fill('Οδήγησαν και οι τρεις φίλοι σας. Το πάσο έρχεται τις επόμενες μέρες.'));
+  assert.deepEqual(said({ counted: 3, pass: true }), ['friends', 'Οδήγησαν και οι τρεις φίλοι σας. Έχετε πάσο για 3 μέρες.']);
+});
+test('the menu marks the last one for everybody until its page was open, and nothing that was there before somebody new', () => {
+  const s = set(), city = 'thessaloniki', is = () => s.updates.unread;
+  assert.equal(is(), false), s.updates.hear([{ ...u('s', 0), city }]), assert.equal(is(), false); // the page in the menu does not have those of one city
+  s.updates.hear([u('b', 1), u('a', 5)]), s.drive(60), assert.equal(is(), true); // the line says only its title
+  s.updates.read(['a']), assert.equal(is(), true), s.updates.read(['b', 'a']), assert.equal(is(), false);
+  const next = set().updates;
+  next.hear([u('b', 1), u('a', 5)]), assert.equal(next.unread, false), next.hear([u('c', 0), u('b', 1)]), assert.equal(next.unread, true);
+  next.update(1, s.game), next.open(), assert.equal(next.unread, false); // they have gone to read it
+  kept.clear();
+  const fresh = set({ known: false, age: 2 * MINUTE }).updates;
+  fresh.hear([u('a', 5)]), assert.equal(fresh.unread, false), fresh.hear([u('b', 0), u('a', 6)]), assert.equal(fresh.unread, true);
 });

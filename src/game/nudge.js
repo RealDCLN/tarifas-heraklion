@@ -1,4 +1,4 @@
-// «Μπλόκο στην Αθηνάς; Πείτε το: +1 αστέρι». Now and then the button of the wireless lights up, a moment after the driver has come by something that colleagues would want to know: an alcohol check, a closed street, a jam.
+// «Μπλόκο στην Αθηνάς; Πείτε το: +1 αστέρι». Now and then the button of the wireless lights up, a moment after the driver has come by something that colleagues would want to know: an alcohol check, a closed street, a jam, passengers at a taxi rank who find no cab.
 // It is seldom, it never talks over anybody, and whoever does not feel like it is left alone for the day. The star is given by the city (server/reports.ts), which has seen for itself that they were there, and also to those who tell of it without having been asked.
 // What counts here is a little stricter than there: what the button promises they get.
 import { bare } from '../ui/bits.js';
@@ -11,6 +11,7 @@ export const T = {
   lit: 25 * S,
   apart: 20 * 60 * S, // from one to the next, and from a star that came without one
   jam: 75 * S, // a red light is half as long
+  rank: 40 * 60 * S, // apart, for a taxi rank: there are many of them, and a check is worth more. In server/reports.ts a star for one takes half an hour
 };
 const MISSED = 2; // times in a row that they let it pass: then that was it for today
 const CHECK = 30, SHUT = 20; // metres at which one has come by it: a little less than in server/traffic.ts
@@ -52,7 +53,7 @@ export class Nudge {
   }
   /** Whether a colleague has told of it already. */
   known({ id, x, z }) {
-    return !!this.air.marks?.some((m) => m.id === id || (id === 'jam' && m.what === 'jam' && Math.hypot(m.x - x, m.z - z) < SAME));
+    return !!this.air.ranks?.some((r) => `rank ${r.key}` === id) || !!this.air.marks?.some((m) => m.id === id || (id === 'jam' && m.what === 'jam' && Math.hypot(m.x - x, m.z - z) < SAME));
   }
   /** What they have come by last. */
   see(now) {
@@ -65,6 +66,8 @@ export class Nudge {
     while (now - trail[0].at > T.jam) trail.shift();
     const why = checks.some((c) => near(c, BEFORE)) || nav.shut.on.some((o) => near(o.mid, o.len / 2 + BEFORE));
     if (!there && !why && now - trail[0].at > T.jam - 2 * T.look && trail.every((p) => near(p, CRAWL)) && trail.filter((p) => p.held).length > trail.length * MOST) there = { id: 'jam', what: 'jam', head: HEAD.jam, where: at(nav.called(car.x, car.z)) };
+    const left = !there && (!this.met || this.met.what === 'rank') && this.g.street?.piatsa.left; // anything else comes first
+    if (left) there = { id: `rank ${left.stand.key}`, what: 'rank', head: left.n > 1 ? 'Κόσμος' : 'Πελάτης', where: 'στην πιάτσα' };
     if (there) this.met = { ...there, x: car.x, z: car.z, at: now };
     else if (this.met && now - this.met.at > T.late) this.met = null;
   }
@@ -86,7 +89,7 @@ export class Nudge {
     const { met } = this, left = met && now - met.at;
     if (!met || this.known(met) || (met.what === 'jam' ? left > T.after : left < T.after) || now < this.shut || now - this.silent < T.still || !this.quiet) return;
     const { at = 0, missed = 0 } = this.kept;
-    if (missed >= MISSED || Math.abs(this.today() - at) < T.apart) return;
+    if (missed >= MISSED || Math.abs(this.today() - at) < (met.what === 'rank' ? T.rank : T.apart)) return;
     this.lit = { ...met, until: now + T.lit };
     this.met = null;
     this.keep({ at: this.today() });

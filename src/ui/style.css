@@ -289,12 +289,14 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .who { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 8px 0; border-bottom: 2px solid rgba(243,238,224,.3); }
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; min-height: 58px; padding: 0; border: 0; background: none; color: inherit; font-size: 18px; font-weight: 800; text-align: left; cursor: pointer; }
 .switch kbd { margin-left: 8px; }
+.switch b { margin-left: 8px; padding: 1px 7px 2px; background: var(--cab); color: var(--ink); font-size: 13.5px; }
+.switch svg { flex: none; height: 17px; margin-right: 4px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
 .switch i { flex: none; position: relative; width: 58px; height: 32px; background: rgba(243,238,224,.24); transition: background .15s; }
 .switch i::before { content: ''; position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; background: #f3eee0; transition: translate .15s, background .15s; }
 .switch[aria-checked=true] i { background: var(--cab); }
 .switch[aria-checked=true] i::before { background: var(--ink); translate: 26px 0; }
 @media (max-height: 800px) and (min-width: 721px) { .graphics { padding: 11px 0; } .graphics .chips { margin-top: 8px; } .options .chips button { min-height: 38px; } .switch { min-height: 48px; } .who { padding: 5px 0; } .options .all { padding-top: 16px; } }
-@media (hover: hover) { .chips button:not([aria-pressed=true]):hover { background: rgba(243,238,224,.28); } .switch:hover i { box-shadow: 0 0 0 2px #f3eee0; } }
+@media (hover: hover) { .chips button:not([aria-pressed=true]):hover { background: rgba(243,238,224,.28); } .switch:hover i { box-shadow: 0 0 0 2px #f3eee0; } .switch:hover svg { transform: translateX(3px); } }
 .who + .all { margin-top: 0; border-top: 0; }
 .options .tickets { max-width: 430px; margin-top: 24px; }
 .sheet .home { margin-top: 26px; min-height: 32px; font-size: 16px; }
@@ -312,6 +314,17 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .like[aria-pressed=true] svg { fill: currentColor; }
 .like b:empty { display: none; }
 .news .small[hidden] { display: none; }
+.top .page > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 26px 30px; margin-top: 22px; }
+.top section p { font-size: 13.5px; line-height: 1.35; font-weight: 500; opacity: .8; }
+.top ol { margin: 9px 0 0; padding: 0; list-style: none; font-size: 16px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; }
+.top h3 { margin: 0 0 2px; font-size: 21px; line-height: 1.2; font-weight: 900; letter-spacing: -.02em; }
+.top li { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; min-height: 34px; padding: 0 9px 0 0; border-top: 1px solid rgba(243,238,224,.22); }
+.top li b { padding-right: 11px; font-weight: 800; text-align: right; }
+.top li i { font-style: normal; font-weight: 800; white-space: nowrap; }
+.top .me { background: var(--cab); color: var(--ink); font-weight: 800; }
+.top .me, .top .me + li { border-color: transparent; }
+.top .below { margin-top: 8px; }
+.top :is(ol, p) + p { margin-top: 10px; }
 .sheet .own { display: block; margin-top: 14px; max-width: 460px; font-size: 15px; line-height: 1.42; font-weight: 500; }
 .own label { display: inline-block; margin-top: 18px; font-weight: 800; }
 .own a { margin-left: 8px; }

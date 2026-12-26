@@ -31,7 +31,7 @@ export class Xmas {
     this.at = 0;
   }
   put(bag, ...a) {
-    const t = this.things.put(...a);
+    const t = this.things.spare(...a);
     if (t) bag.push(t);
     return t;
   }

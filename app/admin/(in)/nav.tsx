@@ -5,21 +5,22 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { Doors } from '@/lib/doors';
 import type { Town } from '@/lib/towns';
-import { hourAt, skyAt } from '@/src/game/clock.js';
+import { hourAt, minutesOf, skyAt } from '@/src/game/clock.js';
 import { leave } from '../actions';
+import { useEdits } from './only';
 import { euro, n1 } from './say';
 
 /** What the rail says beside its names, asked for again and again while the panel is open (app/admin/live/route.ts). players, paid: of today. heed: how many things want to be looked at. at: the server's clock when it answered, which the time in the game goes by. */
 export type Glance = { towns: Town[]; players: number; paid: number; heed: number; at: number };
-type Part = { key: string; name: string; pages: [to: string, name: string][] };
-/** The parts about the whole game, each with its pages. The first one opens with the part. What a new page shows and does gets a tool in lib/mcp.ts in the same pull request, see README.md. */
+type Part = { key: string; name: string; pages: [to: string, name: string, admins?: true][] };
+/** The parts about the whole game, each with its pages. The first one opens with the part. admins: a reader does not have it. What a new page shows and does gets a tool in lib/mcp.ts in the same pull request, see README.md. */
 const PARTS: Part[] = [
-  { key: 'players', name: 'Παίκτες', pages: [['/admin/players', 'Ποιοι έρχονται'], ['/admin/players/top', 'Οι πρώτοι'], ['/admin/players/friends', 'Φέρτε φίλους'], ['/admin/players/road', 'Τι κάνουν στον δρόμο'], ['/admin/players/devices', 'Συσκευές και εικόνα'], ['/admin/players/barred', 'Αποκλεισμένοι']] },
+  { key: 'players', name: 'Παίκτες', pages: [['/admin/players', 'Ποιοι έρχονται'], ['/admin/players/top', 'Οι πρώτοι'], ['/admin/players/friends', 'Φέρτε φίλους'], ['/admin/players/road', 'Τι κάνουν στον δρόμο'], ['/admin/players/economy', 'Οικονομία'], ['/admin/players/devices', 'Συσκευές και εικόνα'], ['/admin/players/barred', 'Αποκλεισμένοι']] },
   { key: 'money', name: 'Χρήματα', pages: [['/admin/money', 'Έσοδα και κέρδος'], ['/admin/money/sales', 'Όλες οι αγορές'], ['/admin/codes', 'Πάσα και κωδικοί'], ['/admin/money/prices', 'Τιμές']] },
   { key: 'talk', name: 'Κουβέντες', pages: [['/admin/stories', 'Ιστορίες'], ['/admin/questions', 'Ερωτήσεις']] },
-  { key: 'wireless', name: 'Ασύρματος', pages: [['/admin/wireless', 'Κοινότητα'], ['/admin/wireless/said', 'Τι ειπώθηκε'], ['/admin/wireless/strikes', 'Προειδοποιήσεις'], ['/admin/wireless/settings', 'Ρυθμίσεις']] },
+  { key: 'wireless', name: 'Ασύρματος', pages: [['/admin/wireless', 'Κοινότητα'], ['/admin/wireless/said', 'Τι ειπώθηκε'], ['/admin/wireless/strikes', 'Προειδοποιήσεις'], ['/admin/wireless/held', 'Φυλαγμένα', true], ['/admin/wireless/settings', 'Ρυθμίσεις']] },
   { key: 'content', name: 'Περιεχόμενο', pages: [['/admin/updates', 'Νέα του παιχνιδιού'], ['/admin/ads', 'Στάσεις'], ['/admin/radio', 'Ραδιόφωνο']] },
-  { key: 'system', name: 'Σύστημα', pages: [['/admin/system', 'Υγεία'], ['/admin/claude', 'Claude και άλλα προγράμματα']] },
+  { key: 'system', name: 'Σύστημα', pages: [['/admin/system', 'Υγεία'], ['/admin/claude', 'Claude και άλλα προγράμματα'], ['/admin/people', 'Πρόσβαση', true]] },
 ];
 const ICONS: Record<string, string> = {
   now: 'M3 12h4l2.5-6 4 12 2.5-6H21',
@@ -50,22 +51,22 @@ function To({ to, on, className, onClick, children }: { to: string; on?: boolean
 
 /** The sun is up for half of the day there. */
 const night = (hour: number) => hour < 6 || hour >= 18;
-/** The time in the game, running by itself. It is the same in every city, and a day there takes twenty minutes (src/game/clock.js). off: how many milliseconds the server's clock is ahead of this computer's. */
+/** The time in the game, running by itself. It is the same in every city, and src/game/clock.js says how long a day there takes. off: how many milliseconds the server's clock is ahead of this computer's. */
 function Hour({ off }: { off: number }) {
   const [minute, tick] = useState<number | null>(null); // of the day there. Nothing until it runs in the browser: what the server knew is old by then
   useEffect(() => {
-    const look = () => tick(Math.floor(hourAt(Date.now() + off) * 60)), t = setInterval(look, 200); // one of its minutes takes less than a second
+    const look = () => tick(Math.floor(hourAt(Date.now() + off) * 60)), t = setInterval(look, 200); // one of its minutes takes a second or two
     look();
     return () => clearInterval(t);
   }, [off]);
   if (minute === null) return <span className="hour" />;
   const rain = skyAt(Date.now() + off).rain > 0;
-  return <span className="hour" role="timer" title="Η ώρα στο παιχνίδι, ίδια σε όλες τις πόλεις. Μια μέρα εκεί κρατάει 20 λεπτά."><Icon of={night(minute / 60) ? 'night' : 'day'} /><b>{Math.floor(minute / 60)}:{String(minute % 60).padStart(2, '0')}</b><span>στο παιχνίδι{rain && ' · βρέχει'}</span></span>;
+  return <span className="hour" role="timer" title={`Η ώρα στο παιχνίδι, ίδια σε όλες τις πόλεις. Μια μέρα εκεί κρατάει ${minutesOf(Date.now() + off)} λεπτά.`}><Icon of={night(minute / 60) ? 'night' : 'day'} /><b>{Math.floor(minute / 60)}:{String(minute % 60).padStart(2, '0')}</b><span>στο παιχνίδι{rain && ' · βρέχει'}</span></span>;
 }
 
 /** The rail, the bar that a phone has in its place, and the five at its foot. Of those, «Πόλεις» and «Όλα» open the rail over the page. */
 export function Frame({ first }: { first: Glance }) {
-  const at = usePathname(), [now, set] = useState(first), [open, show] = useState<'towns' | 'all' | null>(null), here = part(at)?.key, town = at.match(/^\/admin\/city\/([\w-]+)/)?.[1];
+  const edits = useEdits(), at = usePathname(), [now, set] = useState(first), [open, show] = useState<'towns' | 'all' | null>(null), here = part(at)?.key, town = at.match(/^\/admin\/city\/([\w-]+)/)?.[1];
   const [off, sync] = useState(0), quickest = useRef(Infinity); // until the server has answered once, this computer's own clock
   useEffect(() => {
     const t = setInterval(async () => {
@@ -86,7 +87,7 @@ export function Frame({ first }: { first: Glance }) {
     <>
       <header className="bar"><b>ΤΑΡΙΦΑΣ</b><Hour off={off} /><em><i className={driving ? 'dot' : 'dot off'} />{says}</em></header>
       <nav className="rail" data-open={open || undefined} aria-label="Διαχείριση">
-        <div className="brand"><b>ΤΑΡΙΦΑΣ</b><span>διαχείριση</span></div>
+        <div className="brand"><b>ΤΑΡΙΦΑΣ</b><span>διαχείριση{!edits && ', μόνο για ανάγνωση'}</span></div>
         <Hour off={off} />
         <To to="/admin" on={at === '/admin'} onClick={close}><Icon of="now" />Τώρα<em>{says}</em></To>
         <h2>Όλο το παιχνίδι</h2>
@@ -106,6 +107,6 @@ export function Frame({ first }: { first: Glance }) {
 
 /** The pages of the part that is open, if it has more than one. more: what stands beside a name, by its address. */
 export function Sub({ more = {} }: { more?: Record<string, React.ReactNode> }) {
-  const at = usePathname(), pages = part(at)?.pages || [];
+  const edits = useEdits(), at = usePathname(), pages = (part(at)?.pages || []).filter(([, , admins]) => edits || !admins);
   return pages.length > 1 && <nav className="sub">{pages.map(([to, name]) => <To key={to} to={to} on={to === at}>{name}{more[to] !== undefined && <span className="soft"> {more[to]}</span>}</To>)}</nav>;
 }

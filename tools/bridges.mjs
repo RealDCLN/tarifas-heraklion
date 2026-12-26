@@ -117,14 +117,15 @@ const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < 90 || a.up === b.up ||
 
 /** Lifts the streets that cross without meeting, and those that lead there. fixed: says which streets nobody may touch. Returns a map: street -> metres above
     the ground, at so many places as there are numbers, evenly from one end to the other. Streets that stay on the ground are not in it.
-    tracks: the lines of the tram, [[x, z] ...]. They stay on the ground too, and streets get over them or under them like over any other. */
-export function lift(streets, { fixed, tracks = [], names, log = () => {} }) {
+    tracks: the lines of the tram, [[x, z] ...]. They stay on the ground too, and streets get over them or under them like over any other.
+    level: says at which crossings the whole deck stays as high as it is there, down to its two ends. */
+export function lift(streets, { fixed, tracks = [], names, level = () => false, log = () => {} }) {
   const driven = (e) => e.main && e.cls < 6, laid = tracks.flatMap((line, l) => asStreets(line, l)), isFixed = (e) => !e.tags || fixed(e);
   laid.forEach((e, k) => (e.i = streets.length + k));
   const edges = [...streets, ...laid];
   for (const e of edges) e.floor = isFixed(e) ? 0 : floorOf(e.tags);
   const wanted = crossings(edges).filter((c) => (driven(c.up) || driven(c.low)) && (c.up.floor > 0 || driven(c.low)));
-  const net = network(edges), done = blank(net), flat = [];
+  const net = Object.assign(network(edges), { ways: (list) => (list.some(level) ? WAYS.filter(([, deck]) => !deck) : WAYS) }), done = blank(net), flat = [];
   // Two that go up or down side by side without room for a wall between them do it together, or there would be a step between them. Which ones that are shows only afterwards
   const settle = (list) => {
     let best = solve(list, net, isFixed);
@@ -169,7 +170,7 @@ function asStreets(line, l) {
 /** The best way to get all of these apart, if there is one. */
 function solve(list, net, fixed) {
   let best = null;
-  for (const way of WAYS) {
+  for (const way of net.ways(list)) {
     let down = null; // how far it is to the next place where a ramp has to be down
     for (let round = 0; round < 6; round++) {
       const to = apart(list, net, way, down), failed = list.filter((c) => !clears(c, net, to)), lifted = having(net, to).filter((e) => net.of.get(e).ids.some((i) => Math.abs(to[i]) > NONE));

@@ -3,8 +3,8 @@
 import { sql } from 'drizzle-orm';
 import { rows } from './db';
 import type { Why } from './friends';
-import { today } from './guard';
 import { answer } from './money';
+import { period } from './period';
 
 /** By what the codes can stand in order. */
 const BY = { counted: sql`count(f.counted_at)`, came: sql`count(*)`, opened: sql`v.opened`, hours: sql`sum(f.seconds)`, rides: sql`sum(f.rides)`, paid: sql`sum(f.cents)`, last: sql`max(f.at)` };
@@ -49,11 +49,11 @@ export const broughtBy = (code: string, most = 200) => rows<Brought>(sql`
 
 /** What these days have cost and brought, all codes together. cost: of the answers on the passes that were earned in them, in euros, an estimate. bought: friends who paid for a pass in them, and cents how much. */
 export async function worth(days: number): Promise<{ cost: number; bought: number; cents: number }> {
-  const [[{ said }], [paid], each] = await Promise.all([
-    rows<{ said: number }>(sql`select coalesce(sum(${SAID}), 0)::int as said from passes p where kind = 'referral' and (created_at at time zone 'Europe/Athens')::date > ${today} - ${days}::int`),
+  const { inside } = period(days), [[{ said }], [paid], each] = await Promise.all([
+    rows<{ said: number }>(sql`select coalesce(sum(${SAID}), 0)::int as said from passes p where kind = 'referral' and ${inside('created_at')}`),
     rows<{ bought: number; cents: number }>(sql`
       select count(distinct i.player_id)::int as bought, coalesce(sum(p.cents), 0)::int as cents from invited i join passes p on p.player_id = i.player_id
-      where p.kind = 'paid' and p.refunded_at is null and p.created_at > i.at and (p.created_at at time zone 'Europe/Athens')::date > ${today} - ${days}::int`),
+      where p.kind = 'paid' and p.refunded_at is null and p.created_at > i.at and ${inside('p.created_at')}`),
     answer(),
   ]);
   return { cost: said * (each || 0), ...paid };

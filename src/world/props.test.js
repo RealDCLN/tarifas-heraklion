@@ -68,3 +68,14 @@ test('in winter mulberries and planes are lighter than in summer, and all others
   for (const k of [1, 5]) assert.ok(heavy(winter[k]) < heavy(kinds[k]) * 0.75, NAMES[k]);
   for (const k of [0, 2, 3, 4, 6, 7, 8]) assert.deepEqual(winter[k].near.attributes.color.array, kinds[k].near.attributes.color.array, NAMES[k]);
 });
+
+test('from afar a trunk stands where the round one stood, is as tall, and takes less than half of the triangles', () => {
+  for (const t of kinds) {
+    assert.equal(!t.pole, !t.wood);
+    if (!t.wood) continue;
+    const [a, b] = [t.wood, t.pole].map((g) => (g.computeBoundingBox(), g.boundingBox)), of = (g) => g.attributes.position.count / 3;
+    assert.ok(of(t.pole) < of(t.wood) * 0.5);
+    for (const k of ['x', 'y', 'z']) assert.ok(Math.abs(a.max[k] - b.max[k]) + Math.abs(a.min[k] - b.min[k]) < (t === kinds[0] || k !== 'y' ? 1.4 : 0.1), k);
+    assert.deepEqual(Object.keys(t.pole.attributes).sort(), Object.keys(t.wood.attributes).sort());
+  }
+});

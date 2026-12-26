@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Desk } from '@/src/game/desk.js';
 import type { BASE } from '@/src/game/wire.js';
 import { onAsked, plays } from './hears';
+import { useEdits } from './only';
 import { Who } from './player';
 
 type Now = { on: boolean; up: boolean; silent: boolean; opening: boolean; asking: boolean; theirs: number | typeof BASE | null; why?: string; mine: number | false; ears: number; note: string };
@@ -17,7 +18,7 @@ const voice = async () => {
   return r.ok ? r.text() : null;
 };
 
-/** What the drivers of one city say to each other, live, and it goes on from one page of /admin to the next, also where the browser loads that one anew. Nothing of it is kept. Whoever holds the button, or C as in the game, speaks to all of them.
+/** What the drivers of one city say to each other, live, and it goes on from one page of /admin to the next, also where the browser loads that one anew. Nothing of it is kept. An admin who holds the button, or C as in the game, speaks to all of them.
     Every city has a channel of its own. Which one this is on does not follow the page: it is chosen here, and stays. */
 export function Listen({ cities }: { cities: { id: string; name: string }[] }) {
   const [city, be] = useState<string | null>(null), go = useRef(false); // go: it was on in the city before, so it is in this one
@@ -27,7 +28,7 @@ export function Listen({ cities }: { cities: { id: string; name: string }[] }) {
   return city && <Air key={city} city={city} go={go}>{(on) => cities.length > 1 && <select aria-label="Ο ασύρματος ποιας πόλης" value={city} onChange={(e) => move(e.target.value, on)}>{cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}</Air>;
 }
 function Air({ city, go, children }: { city: string; go: { current: boolean }; children: (on: boolean) => React.ReactNode }) {
-  const router = useRouter(), set = useRef<Desk>(null), [now, tell] = useState<Now | null>(null), [last, keep] = useState<number | null>(null), [fell, fall] = useState(false), theirs = now?.theirs;
+  const edits = useEdits(), router = useRouter(), set = useRef<Desk>(null), [now, tell] = useState<Now | null>(null), [last, keep] = useState<number | null>(null), [fell, fall] = useState(false), theirs = now?.theirs;
   useEffect(() => {
     let left = false;
     void import('@/src/game/desk.js').then(({ Desk }) => { // not above: it wants the address of the page, and the server has none
@@ -43,7 +44,7 @@ function Air({ city, go, children }: { city: string; go: { current: boolean }; c
     const let_go = () => ((c = false), void set.current?.release()); // of the button, wherever the finger is by then
     const key = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return void (c && let_go()); // ⌘C copies. And as long as ⌘ is down a Mac does not say that another key was let go
-      if (e.code !== 'KeyC' || (e.target as Element).closest?.(FIELD)) return;
+      if (!edits || e.code !== 'KeyC' || (e.target as Element).closest?.(FIELD)) return;
       e.preventDefault();
       if (!e.repeat) (c = true), void set.current?.press();
     };
@@ -83,11 +84,11 @@ function Air({ city, go, children }: { city: string; go: { current: boolean }; c
       {says && <p role="status">{says}</p>}
       {children(on)}
       <button type="button" disabled={!now} onClick={() => set.current?.turn(!on)}>{on ? 'Σταματήστε' : 'Ακούστε τον ασύρματο'}</button>
-      <button
+      {edits && <button
         type="button" className="hold" disabled={!now} aria-keyshortcuts="C" title="Σας ακούν όλοι οι οδηγοί με ανοιχτό ασύρματο. Στο παιχνίδι γράφει «Κέντρο»."
         onPointerDown={(e) => e.button || (e.currentTarget.setPointerCapture(e.pointerId), press())} onPointerUp={release} onPointerCancel={release} onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), e.repeat || press())} onKeyUp={(e) => (e.key === ' ' || e.key === 'Enter') && release()} onBlur={release}
-      ><kbd>C</kbd>Κρατήστε και μιλήστε</button>
+      ><kbd>C</kbd>Κρατήστε και μιλήστε</button>}
     </div>
   );
 }

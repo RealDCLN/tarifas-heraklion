@@ -9,6 +9,7 @@ import { signed } from '../game/doors.js';
 import { brief } from '../game/onair.js';
 import { locate } from './locate.js';
 import { catalogue, isUnlocked, matchesCode, rememberUnlock, search } from './teleport.js';
+import { SWAP } from '../game/remarks.js';
 import { pageOf } from '../game/updates.js';
 import { APPLE } from '../level.js';
 
@@ -52,7 +53,7 @@ export class Hud {
     this.jb = el('div', 'job'); // the passenger's note: where to, the way out for them, and the button for the lost
     this.ar = el('div', 'arrow', '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 2 86 44H63V98H37V44H14Z"/></svg><b></b>');
     this.note = el('button', 'note');
-    this.new = el('button', 'new', `${cap('up', 'T')}<span><b>Βέλος ως εκεί</b><i>μισή κούρσα</i></span>`);
+    this.new = el('button', 'new', `${cap('up', 'T')}<span><b>Βέλος προς τα εκεί</b><i>μισή κούρσα</i></span>`);
     this.ch = el('div', 'choices');
     this.plate = el('div', 'plate');
     this.fl = el('div', 'flag', '<i>Ταξί!</i>');
@@ -328,8 +329,8 @@ export class Hud {
     const row = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
     const { story } = r, x = (n) => '×' + n.toFixed(1).replace('.', ',');
     this.rc.innerHTML = `<span class="shut"><button aria-label="Κλείσιμο">×</button></span><h2>ΑΠΟΔΕΙΞΗ</h2><p>${esc(r.to)}</p><hr>
-      ${row(r.tour ? 'Κούρσα, χωρίς τις βόλτες' : 'Κούρσα', euro(r.fare))}${r.tip ? row('Τιπ', euro(r.tip)) : ''}${r.extra ? row('Παζάρι', euro(r.extra)) : ''}${story?.sum ? row(`Ιστορίες ${x(story.times)}`, euro(story.sum)) : ''}${r.cut ? row('Ρωτήσατε τον δρόμο', '−' + euro(r.cut)) : ''}${r.bumps ? row('Τρακαρίσματα', '−' + euro(r.bumps)) : ''}${r.half ? row('Το βέλος', '−' + euro(r.half)) : ''}
-      <div class="total"><span>ΣΥΝΟΛΟ</span><span>${euro(r.fare + r.tip + (r.extra || 0) + (story?.sum || 0) - r.cut - (r.bumps || 0) - r.half)}</span></div>
+      ${row(r.tour ? 'Κούρσα, χωρίς τις βόλτες' : 'Κούρσα', euro(r.fare))}${r.tip ? row('Τιπ', euro(r.tip)) : ''}${r.extra ? row('Παζάρι', euro(r.extra)) : ''}${story?.sum ? row(`Ιστορίες ${x(story.times)}`, euro(story.sum)) : ''}${r.cut ? row('Ρωτήσατε τον δρόμο', '−' + euro(r.cut)) : ''}${r.bumps ? row('Τρακαρίσματα', '−' + euro(r.bumps)) : ''}${r.half ? row('Το βέλος', '−' + euro(r.half)) : ''}${r.swap ? row(SWAP.what, '−' + euro(r.swap)) : ''}
+      <div class="total"><span>ΣΥΝΟΛΟ</span><span>${euro(r.fare + r.tip + (r.extra || 0) + (story?.sum || 0) - r.cut - (r.bumps || 0) - r.half - (r.swap || 0))}</span></div>${r.swap ? SWAP.seen.map(([a, b]) => row(a, b)).join('') : ''}
       <p class="stars" aria-label="${r.stars} στα 5">${'★'.repeat(Math.floor(r.stars))}${r.stars % 1 ? '½' : ''}</p>
       ${r.rank ? `<p class="rank"><b>${r.rank.el}</b><br>${r.rank.what}</p>` : ''}${story?.el ? `<div class="tale"><b>«${esc(story.el)}»</b>${story.remark ? `<i>${esc(story.remark)}</i>` : ''}</div>` : r.remark ? `<div class="tale"><b>«${esc(r.remark)}»</b></div>` : ''}
       ${!r.rank && r.next?.fares === 1 ? `<p class="next">Μία καλή κούρσα ακόμη για «${r.next.el}»</p>` : ''}${r.deal ? `<p class="charge deal">Δύο ώρες στο τιμόνι. Πάσο ${r.deal.days} ημερών για εσάς: <b>${r.deal.price}</b> αντί για ${r.deal.was}. <button>${cap('lb', 'Enter')}Δείτε το</button></p>` : r.pass ? `<p class="charge">Η κουβέντα χρεώνεται χωριστά. <button>${cap('lb', 'Enter')}Πάσο από ${r.pass}</button></p>` : ''}${r.sends ? `<button><kbd>P</kbd>${SENDS[r.sends]}</button>` : ''}`;
@@ -923,8 +924,9 @@ export class PaperMap {
     g.fillText(t, a, b + 1);
   }
   /** What a colleague has told of on the wireless, where it is: see server/reports.ts. */
-  tells({ what, licence }, a, b) {
+  tells({ what, licence, n }, a, b) {
     const { g } = this;
+    if (what === 'rank') return rank(g, a, b, this.view.k), this.label(g, `${n > 1 ? `Περιμένουν ${n}` : 'Περιμένει ένας'} · ταξί ${licence}`, a, b - 27, TOLD);
     (g.fillStyle = TOLD), (g.strokeStyle = '#fff'), (g.lineWidth = 3);
     g.beginPath(), g.arc(a, b, 8, 0, 7), g.fill(), g.stroke();
     this.label(g, `${what === 'check' ? 'Μπλόκο' : 'Κίνηση'} · ταξί ${licence}`, a, b - 27, TOLD);

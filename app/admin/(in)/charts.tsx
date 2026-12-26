@@ -92,6 +92,38 @@ export function Flow({ steps, say }: { steps: [name: string, n: number][]; say: 
   );
 }
 
+/** What comes in at the left, runs through one place and goes out at the right, each stream as wide as its sum. Both sides come to the same. What is small gets as much room as its name needs, with a thin stream. */
+export type Stream = { name: string; n: number; color: string };
+const DEEP = 440, LEAST = 28, APART = 5, MIDDLE = 40; // pixels: all of it, the least for a name, between two of them. Where the one place is, in percent of the way
+export function Streams({ from, to, name, say }: { from: Stream[]; to: Stream[]; name: string; say: (v: number) => string }) {
+  const sum = (list: Stream[]) => list.reduce((n, s) => n + s.n, 0), all = sum(from), percent = (n: number) => { const p = (n / all) * 100; return `${plain(p < 1 ? Math.round(p * 10) / 10 : Math.round(p))}%`; };
+  const room = (list: Stream[], small: Stream[] = []): number => { // how many pixels one of them is wide
+    const wide = (DEEP - APART * (list.length - 1) - LEAST * small.length) / sum(list.filter((s) => !small.includes(s))), more = list.filter((s) => s.n * wide < LEAST);
+    return more.length > small.length ? room(list, more) : wide;
+  };
+  const k = Math.min(room(from), room(to)), tall = (s: Stream) => Math.max(s.n * k, LEAST), top = (DEEP - all * k) / 2;
+  const lay = (list: Stream[]) => { let y = (DEEP - list.reduce((n, s) => n + tall(s), 0) - APART * (list.length - 1)) / 2, m = top; return list.map((s) => { const at = { ...s, y: y + (tall(s) - s.n * k) / 2, m, wide: s.n * k }; (y += tall(s) + APART), (m += s.n * k); return at; }); };
+  const run = (x0: number, a: number, x1: number, b: number, wide: number) => { const w = Math.max(wide, 1.2), c = (x0 + x1) / 2; return `M${x0},${a}C${c},${a} ${c},${b} ${x1},${b}V${b + w}C${c},${b + w} ${c},${a + w} ${x0},${a + w}z`; };
+  const Names = ({ of }: { of: Stream[] }) => <ul>{of.map((s) => <li key={s.name} style={{ height: tall(s) }}><span>{s.name}</span> <b>{say(s.n)}</b> <small>{percent(s.n)}</small></li>)}</ul>;
+  const left = lay(from), right = lay(to);
+  return (
+    <div className="streams" style={{ '--deep': `${DEEP}px` } as CSSProperties}>
+      <Names of={from} />
+      <div>
+        <svg viewBox={`0 0 100 ${DEEP}`} preserveAspectRatio="none" aria-hidden="true">
+          {left.map((s) => <path key={s.name} d={run(0, s.y, MIDDLE, s.m, s.wide)} style={{ fill: s.color }}><title>{`${s.name}: ${say(s.n)}`}</title></path>)}
+          {right.map((s) => <path key={s.name} d={run(MIDDLE, s.m, 100, s.y, s.wide)} style={{ fill: s.color }}><title>{`${s.name}: ${say(s.n)}`}</title></path>)}
+        </svg>
+        {left.map((s) => <i key={s.name} style={{ left: 0, top: s.y, height: Math.max(s.wide, 2), background: s.color }} />)}
+        {right.map((s) => <i key={s.name} style={{ right: 0, top: s.y, height: Math.max(s.wide, 2), background: s.color }} />)}
+        <i className="mid" style={{ left: `${MIDDLE}%`, top, height: all * k }} />
+        <p style={{ left: `${MIDDLE}%`, bottom: DEEP - top + 7 }}>{name}<b>{say(all)}</b></p>
+      </div>
+      <Names of={to} />
+    </div>
+  );
+}
+
 /** Every payment as a mark at its time of day, one row for each day, over the hours in which somebody waited in a queue. A mark that would lie on the one before it moves up or down. */
 export type Mark = { t: number; kind: string; say: string };
 const NEAR = 0.45, LANES = [0, -10, 10]; // hours between two marks of a lane, and how far from the middle each lane is

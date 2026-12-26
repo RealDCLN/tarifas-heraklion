@@ -1,24 +1,24 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Fragment } from 'react';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { cityOf } from '@/lib/city';
 import { LONG, STEPS, type Step, friendly, numbers } from '@/lib/friends';
 import { type Brought, ORDERS, type Order, type Referral, broughtBy, referrals, worth } from '@/lib/referrals';
 import { DAILY, settled } from '@/lib/settings';
 import { SIGNS } from '@/src/cities/signs.js';
-import { Head } from '../../head';
+import { Back, Head } from '../../head';
 import { Who } from '../../player';
-import { CLOCK, at, cents, dayName, n1, pick } from '../../say';
+import { CLOCK, SPANS, along, at, cents, n1, pick, span } from '../../say';
 import { tabs } from '../tabs';
 import { Bring } from './form';
 
 export const metadata: Metadata = { title: 'Φέρτε φίλους' };
-const DAYS = [7, 14, 30, 90], ROWS = 50, MOST = 200; // codes on a page, and friends under one
-const NAMES: Record<Step, string> = { page: 'Άνοιξαν τη σελίδα', link: 'Πήραν σύνδεσμο', sent: 'Τον έστειλαν', open: 'Τον άνοιξαν', began: 'Οδήγησαν', counted: 'Μετράνε', 'no:home': 'Όχι, δίκτυο του αποστολέα', 'no:network': 'Όχι, τρίτος στο δίκτυο', pass: 'Πάσα' };
+const ROWS = 50, MOST = 200; // codes on a page, and friends under one
+const NAMES: Record<Step, string> = { page: 'Άνοιξαν τη σελίδα', link: 'Πήραν σύνδεσμο', sent: 'Τον έστειλαν', open: 'Τον άνοιξαν', 'open:old': 'Από αυτούς έπαιζαν ήδη', began: 'Οδήγησαν', counted: 'Μετράνε', 'no:home': 'Όχι, δίκτυο του αποστολέα', 'no:network': 'Όχι, τρίτος στο δίκτυο', pass: 'Πάσα' };
 const HEADS: Record<Order, string> = { opened: 'Άνοιξαν', came: 'Οδήγησαν', counted: 'Μετράνε', hours: 'Ώρες', rides: 'Κούρσες', paid: 'Αγόρασαν', last: 'Τελευταίος ήρθε' };
 const PASS = { new: 'Δεν το ξεκίνησε', good: 'Ισχύει', over: 'Έληξε', gone: 'Τον πήρατε πίσω' };
-const when = (t: number) => at(t, { day: 'numeric', month: 'short', ...CLOCK }), drove = (s: number) => (s < 5400 ? `${n1(Math.floor(s / 60))}′` : `${n1(s / 3600)} ώρες`);
+const when = (t: number) => at(t, { day: 'numeric', month: 'short', ...CLOCK }), drove = (s: number) => (s < 60 ? `${n1(s)}″` : s < 5400 ? `${n1(Math.floor(s / 60))}′` : `${n1(s / 3600)} ώρες`);
 
 /** Whether this friend counts, or why not, or what is missing. */
 function Counts({ f }: { f: Brought }) {
@@ -56,21 +56,21 @@ const Cells = ({ r, lit }: { r: Referral; lit: (o: Order) => string }) => (
 
 /** Three friends for a pass: what came of it in these days, every code that has brought somebody with its friends, then day by day from the page to the pass, and its switch. */
 export default async function Page({ searchParams }: PageProps<'/admin/players/friends'>) {
-  await requireAdmin();
-  const p = await searchParams, days = pick(p.days, DAYS, 14), by = ORDERS.find((o) => o === p.by) || 'counted', page = Math.max(0, Math.floor(Number(p.page)) || 0), open = friendly(String(p.open || ''));
+  await requireReader();
+  const p = await searchParams, days = pick(p.days, SPANS, 14), by = ORDERS.find((o) => o === p.by) || 'counted', page = Math.max(0, Math.floor(Number(p.page)) || 0), open = friendly(String(p.open || ''));
   const [list, s, is, codes, friends, more] = await Promise.all([numbers(days), settled(), worth(days), referrals({ by, page, most: ROWS }), open ? broughtBy(open, MOST) : [], tabs()]), sum = (k: Step | 'fresh') => list.reduce((n, d) => n + d[k], 0), fresh = sum('fresh');
   if (open && !codes.list.some((r) => r.code === open)) codes.list.unshift(...(await referrals({ code: open })).list); // from a player's card: it is on another page of the list, and comes first
-  const to = (o: Record<string, string | number | null>) => `/admin/players/friends?${new URLSearchParams(Object.entries({ days, by, page, open, ...o }).flatMap(([k, v]) => (v ? [[k, String(v)]] : [])))}`, lit = (o: Order) => (o === by ? 'n lit' : 'n');
+  const names = along(list).at, to = (o: Record<string, string | number | null>) => `/admin/players/friends?${new URLSearchParams(Object.entries({ days, by, page, open, ...o }).flatMap(([k, v]) => (v ? [[k, String(v)]] : [])))}`, lit = (o: Order) => (o === by ? 'n lit' : 'n');
   return (
     <>
       <Head title="Παίκτες" more={more}>
         <span className="sign all">Όλες οι πόλεις</span>
-        <nav className="pick" aria-label="Διάστημα">{DAYS.map((d) => <Link key={d} href={to({ days: d })} aria-current={d === days ? 'true' : undefined}>{d} μέρες</Link>)}</nav>
+        <Back days={days} to={(d) => to({ days: d })} />
       </Head>
       <div className="board">
         <div className="tiles t5">
           <div className="tile"><span>Άνοιξαν σύνδεσμο</span><b>{n1(sum('open'))}</b><small>τον πήραν {n1(sum('link'))} παίκτες</small></div>
-          <div className="tile"><span>Φίλοι που οδήγησαν</span><b>{n1(sum('began'))}</b><small>{fresh ? `${n1((sum('began') / fresh) * 100)}% των νέων παικτών` : `σε ${days} μέρες`}</small></div>
+          <div className="tile"><span>Φίλοι που οδήγησαν</span><b>{n1(sum('began'))}</b><small>{fresh ? `${n1((sum('began') / fresh) * 100)}% των νέων παικτών` : `σε ${span(days)}`}</small></div>
           <div className="tile"><span>Φίλοι που μετράνε</span><b>{n1(sum('counted'))}</b><small>όχι {n1(sum('no:home') + sum('no:network'))}, λόγω δικτύου</small></div>
           <Link className="tile" href="/admin/codes?kind=referral"><span>Πάσα που κερδήθηκαν</span><b>{n1(sum('pass'))}</b><small>κόστισαν {cents(is.cost)} ως τώρα</small></Link>
           <div className="tile"><span>Φίλοι που αγόρασαν πάσο</span><b>{n1(is.bought)}</b><small>πλήρωσαν {cents(is.cents / 100)}</small></div>
@@ -92,10 +92,10 @@ export default async function Page({ searchParams }: PageProps<'/admin/players/f
           <p className="under">Πατήστε έναν κωδικό για να δείτε τους φίλους του έναν έναν, και μια στήλη για να μπουν με τη σειρά της. Ώρες και κούρσες είναι όλων των φίλων μαζί. Ο κωδικός είναι ο ίδιος στον σύνδεσμο, στην απόδειξη και στο «Έχω κωδικό».</p>
         </section>
         <section>
-          <header><h2>Ανά ημέρα</h2><span className="soft">από τη σελίδα ως το πάσο</span></header>
+          <header><h2>Ανά {days === 1 ? 'ώρα' : 'ημέρα'}</h2><span className="soft">από τη σελίδα ως το πάσο</span></header>
           {list.length ? <div className="wide"><table>
-            <thead><tr><th>Ημέρα</th>{STEPS.map((k) => <th key={k} className="n">{NAMES[k]}</th>)}<th className="n">Όλοι οι νέοι</th></tr></thead>
-            <tbody>{list.toReversed().map((d) => <tr key={d.day}><td style={{ whiteSpace: 'nowrap' }}>{dayName(d.day)}</td>{[...STEPS, 'fresh' as const].map((k) => <td key={k} className="n">{n1(d[k])}</td>)}</tr>)}</tbody>
+            <thead><tr><th>{days === 1 ? 'Ώρα' : 'Ημέρα'}</th>{STEPS.map((k) => <th key={k} className="n">{NAMES[k]}</th>)}<th className="n">Όλοι οι νέοι</th></tr></thead>
+            <tbody>{list.map((d, i) => <tr key={d.day}><td style={{ whiteSpace: 'nowrap' }}>{names[i]}</td>{[...STEPS, 'fresh' as const].map((k) => <td key={k} className="n">{n1(d[k])}</td>)}</tr>).reverse()}</tbody>
             <tfoot><tr><td>Σύνολο</td>{[...STEPS, 'fresh' as const].map((k) => <td key={k} className="n">{n1(sum(k))}</td>)}</tr></tfoot>
           </table></div> : <p className="soft">Κανείς ακόμα.</p>}
           <p className="under">Σύνδεσμο παίρνει και όποιος στείλει απόδειξη. Μετράει όποιος οδήγησε πάνω από 10 λεπτά και τελείωσε μία κούρσα, όχι από το δίκτυο του αποστολέα, και μέχρι δύο από κάθε άλλο.</p>

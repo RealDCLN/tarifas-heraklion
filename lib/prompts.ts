@@ -8,6 +8,7 @@ import { CITIES } from '../src/cities/all.js';
 import { asks, asksEn, beside } from '../src/game/asks.js';
 import { QUEUE, SAY, VOICES } from '../src/game/breath.js';
 import { HERS } from '../src/game/chat.js';
+import { NAMES, lines as guests } from '../src/game/guests.js';
 import { LINES as TREATS, SAY as ROASTED } from '../src/game/chestnuts.js';
 import { SAY as ROLLED } from '../src/game/cigars.js';
 import { SAY as BREWED } from '../src/game/coffee.js';
@@ -74,6 +75,9 @@ export function own(id: Id): Line[] {
   ];
 }
 
+/** What the rare passengers say. The game brings all of it, so it is not among what `voiced` records with the players' credits. */
+export const rare = (city?: Id): Line[] => NAMES.flatMap((id) => guests(id, city).map((el) => greek(el, [id])));
+
 /** What passengers may bring up now: today's news first, then the questions that are switched on, those for every city and those for these. */
 async function on(cities: Id[]) {
   const list = await (await db()).select().from(prompts).where(and(eq(prompts.status, 'on'), ne(prompts.source, 'news'), or(isNull(prompts.city), inArray(prompts.city, cities))));
@@ -81,7 +85,7 @@ async function on(cities: Id[]) {
 }
 /** The same for the game in one city, the way src/game/tales.js writes them. say: the recordings that the game did not come with. */
 export async function playing(city: Id = FIRST) {
-  const list = await on([city]), more = [...LATER, ...own(city)], all = await recordings([...list, ...more]), said = all.slice(0, list.length);
+  const list = await on([city]), more = [...LATER, ...own(city), ...rare(city)], all = await recordings([...list, ...more]), said = all.slice(0, list.length);
   const as = (f: (p: (typeof list)[number]) => boolean) => list.flatMap((p, i) => (!f(p) ? [] : [{
     id: p.id, el: p.el, en: p.en, ...(p.startEl && { go: [p.startEl, p.startEn] }), ...(p.moment !== 'any' && { when: p.moment }), ...(p.old && { old: true }), ...(Object.keys(said[i]).length && { say: said[i] }),
   }]));

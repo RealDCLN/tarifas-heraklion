@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { KINDS, SPANS, everyCode, link, shown, type Code, type Kind } from '@/lib/codes';
 import { LATELY, answer } from '@/lib/money';
 import { sells, testing } from '@/lib/pay';
@@ -17,6 +17,8 @@ const MANY: Record<Kind, string> = { paid: 'Πληρωμένοι', friend: 'Φί
 const euro = (cents: number) => (cents / 100).toLocaleString('el', { style: 'currency', currency: 'EUR' });
 const time = (d: Date) => d.toLocaleString('el', { timeZone: 'Europe/Athens', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const span = (hours: number) => SPANS[hours as keyof typeof SPANS] || `${hours} ώρες`;
+/** In place of a code, for a reader: whoever sees one can use it. */
+const HIDDEN = '••••-••••';
 /** Euros that came or went, with their sign. whole: without cents, where there is little room. */
 const signed = (v: number, whole = false) => v.toLocaleString('el', { style: 'currency', currency: 'EUR', signDisplay: 'exceptZero', maximumFractionDigits: whole ? 0 : 2 });
 const NEAR = 0.005; // euros: less than that is nothing
@@ -27,35 +29,36 @@ function state(c: Code) {
   return c.is === 'good' ? `Ισχύει ως ${time(c.until!)}` : `Έληξε ${time(c.until!)}`;
 }
 
-function Row({ c }: { c: Code }) {
+/** edits: an admin looks. For anybody else the code does not leave the server, not even in what a button would copy, and neither does the id of a payment, which opens the pass as well (claim in lib/pay.ts): so it is not the key of the row. */
+function Row({ c, edits }: { c: Code; edits: boolean }) {
   const free = c.kind !== 'paid', name = c.name || (free ? '' : euro(c.cents));
   return (
     <tr className={c.is === 'gone' || c.is === 'over' ? 'off' : undefined}>
-      <td><b className="key">{c.code ? shown(c.code) : 'Χωρίς κωδικό'}</b></td>
+      <td><b className="key">{!c.code ? 'Χωρίς κωδικό' : edits ? shown(c.code) : HIDDEN}</b></td>
       <td><span className={`kind ${c.kind}`}>{KINDS[c.kind] || c.kind}</span>{c.fine && <span className="kind fine">{NAME}</span>}</td>
       <td>{name}<span className="soft small">{time(c.at)}</span>{c.player && <span className="small"><Who id={c.player}>Ο παίκτης</Who></span>}</td>
       <td>{state(c)}</td>
       <td className="n">{c.said}</td>
       <td className="n">{c.cost < NEAR ? '–' : (c.cost).toLocaleString('el', { style: 'currency', currency: 'EUR' })}</td>
       <td className={c.profit <= -NEAR ? 'n bad' : 'n'}>{Math.abs(c.profit) < NEAR ? '–' : <b>{signed(c.profit)}</b>}</td>
-      <td><div className="act">
+      <td>{edits && <div className="act">
         {c.code && (c.is === 'new' || c.is === 'good') && <><Copy text={shown(c.code)}>Αντιγραφή</Copy><Copy text={link(c.code)}>Σύνδεσμος</Copy></>}
         {free && c.is !== 'over' && <form action={allowCode}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="to" value={c.is === 'gone' ? 'on' : 'off'} /><button className={c.is === 'gone' ? 'plain' : 'plain danger'}>{c.is === 'gone' ? 'Να ισχύει ξανά' : 'Πάρτε τον πίσω'}</button></form>}
         {free && c.is !== 'new' && (!c.until || +c.until < Date.now()) && <form action={dropCode}><input type="hidden" name="id" value={c.id} /><Sure ask={`Να σβηστεί οριστικά ο κωδικός για «${name}»;`}>Σβήστε τον</Sure></form>}
-      </div></td>
+      </div>}</td>
     </tr>
   );
 }
 
 export default async function Page({ searchParams }: PageProps<'/admin/codes'>) {
-  await requireAdmin();
+  const edits = (await requireReader()).role === 'admin';
   const [all, each, { kind }] = await Promise.all([everyCode(), answer(), searchParams]), kinds = Object.keys(KINDS) as Kind[];
   const only = kinds.find((k) => k === kind), list = only ? all.filter((c) => c.kind === only) : all;
   return (
     <>
       <Head title="Χρήματα" />
       <p className="soft" style={{ maxWidth: '86ch' }}>Όποιος γράψει έναν κωδικό μπαίνει αμέσως στην πόλη, χωρίς ουρά, και μιλάει με τους πελάτες και όταν οι υπόλοιποι δεν μπορούν. Κάθε κωδικός παίζει σε έναν browser τη φορά. Ο κωδικός για {NAME} δουλεύει και όσο δεν πουλιέται.</p>
-      <Give />
+      {edits && <Give />}
       <section>
         <h2>Πάσα και κωδικοί</h2>
         <p className="soft small" style={{ maxWidth: '64ch', margin: '4px 0 14px' }}>{sells() ? `Όσοι πληρώνουν στη Stripe παίρνουν τον δικό τους μόνοι τους${testing() ? '. Τώρα με δοκιμαστικό κλειδί, χωρίς αληθινά χρήματα' : ''}.` : 'Οι πληρωμές είναι κλειστές, επειδή λείπουν τα κλειδιά της Stripe. Οι δωρεάν κωδικοί δουλεύουν κανονικά.'}</p>
@@ -70,7 +73,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/codes'>) 
         {list.length > 0 ? (
           <div className="wide"><table className="codes">
             <thead><tr><th>Κωδικός</th><th>Είδος</th><th>Για ποιον</th><th>Κατάσταση</th><th className="n">Απαντήσεις</th><th className="n">Κόστος</th><th className="n">Κέρδος</th><th /></tr></thead>
-            <tbody>{list.map((c) => <Row key={c.id} c={c} />)}</tbody>
+            <tbody>{list.map((c, i) => <Row key={edits ? c.id : i} c={c} edits={edits} />)}</tbody>
           </table></div>
         ) : <p className="soft">Δεν υπάρχει κανένας ακόμη.</p>}
       </section>

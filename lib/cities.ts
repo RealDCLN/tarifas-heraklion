@@ -1,17 +1,22 @@
 // Which cities there are for whoever asks: the first one (Heraklion, in this fork), and every other one that has its map here (Athens, the city of the original, and Thessaloniki).
-// The original rule of the upstream game (the first one, those that an admin has opened, and for the admin those that are still being built) is kept in `letIn` for whoever wants to hide a city again. In this fork every city with a map is open to everybody, with no database needed (the public solo build has none).
+// In this fork every city with a map is open to everybody, with no database needed (the public solo build has none); a city without a map stays hidden.
+// Upstream's admin scout cookie (letIn, scouts) is kept for /admin and callers of the upstream API, though the list of cities no longer waits on it.
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { COOKIE, FIRST, SIGNS } from '../src/cities/signs.js';
-import { lock } from './admin';
+import { type Me, bearer, lock, pass } from './admin';
 import { IDS, type Id, built, cityOf } from './city';
-import { cookie, seal } from './guard';
+import { cookie } from './guard';
 
-// The admin's own cookie is only for /admin. This one says no more than that its owner may look at a city before it opens.
-const NAME = 'tarifas_scout', DAYS = 30;
-export async function letIn() {
-  (await cookies()).set(NAME, seal(String(Date.now() + DAYS * 86400e3), lock('scout')), { ...cookie, maxAge: DAYS * 86400 });
+// The admin's own cookie is only for /admin. This one says no more than that its owner may look at a city before it opens, for as long as they are an admin.
+const NAME = 'tarifas_scout', DAYS = 30, PATIENCE = 1000; // milliseconds
+/** who: the admin whose request it is, as it was checked. Asked for a second time they could be gone by now, and a cookie without an account is that of the password. */
+export async function letIn(who: Me) {
+  (await cookies()).set(NAME, pass(who.id, { days: DAYS, what: lock('scout') }), { ...cookie, maxAge: DAYS * 86400 });
 }
+/** Whether that cookie is still an admin's. It never throws and waits at most PATIENCE milliseconds: when the database is silent it says false. */
+export const scouts = (cookie: string | undefined, look = bearer): Promise<boolean> =>
+  cookie ? Promise.race([look(cookie, lock('scout')).then((who) => who?.role === 'admin', () => false), new Promise<boolean>((ok) => setTimeout(ok, PATIENCE, false))]) : Promise.resolve(false);
 export async function cities(): Promise<Id[]> {
   // Every city whose map is here is open to everybody. A city without a map stays hidden.
   const have = built();
@@ -19,6 +24,7 @@ export async function cities(): Promise<Id[]> {
 }
 /** Those that everybody may see, besides the first one: search engines hear of them. In this fork every city with a map is open to everybody (no database needed). */
 export async function opened(): Promise<Id[]> {
+  // Every city whose map is here is open to everybody. A city without a map stays hidden.
   return built().filter((id) => id !== FIRST);
 }
 /** The one they last drove in, if they still may. */

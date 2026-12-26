@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Form from 'next/form';
 import Link from 'next/link';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { stories } from '@/lib/panel';
 import { FIRST, SIGNS } from '@/src/cities/signs.js';
 import { erase } from '../../actions';
 import { Head } from '../head';
 import { Who } from '../player';
+import { Only } from '../only';
 import { Sure } from './sure';
 
 export const metadata: Metadata = { title: 'Ιστορίες' };
@@ -15,7 +16,7 @@ const when = (d: Date) => d.toLocaleString('el', { timeZone: 'Europe/Athens', da
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || '';
 
 export default async function Page({ searchParams }: PageProps<'/admin/stories'>) {
-  await requireAdmin();
+  await requireReader();
   const p = await searchParams, best = one(p.sort) === 'best', q = one(p.q).trim().slice(0, 80), prompt = one(p.prompt), asked = one(p.player), player = /^[\da-f-]{36}$/.test(asked) ? asked : '', page = Math.max(0, Math.floor(+one(p.page)) || 0);
   const { list, about, further } = await stories({ best, q, prompt, player, page });
   const to = (o: Record<string, string>) => '/admin/stories?' + new URLSearchParams(Object.entries({ sort: best ? 'best' : '', q, prompt, player, page: '', ...o }).filter(([, v]) => v));
@@ -49,7 +50,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/stories'>
                 {r.outcome === 'paid' ? <span>Πλήρωσε <b>{euro(paid)}</b>, από αυτά <b>{euro(r.story)}</b> για τις ιστορίες</span> : <span>{r.outcome === 'left' ? 'Ο οδηγός έφυγε πριν φτάσουν' : 'Δεν έχει τελειώσει'}</span>}
                 {r.outcome === 'paid' && <span><b>{r.stars && n1(r.stars)}</b> αστέρια</span>}
               </p>
-              <form action={erase}><input type="hidden" name="id" value={r.id} /><Sure ask="Να σβηστεί οριστικά όλη η κούρσα με την κουβέντα της;">Σβήστε την</Sure></form>
+              <Only><form action={erase}><input type="hidden" name="id" value={r.id} /><Sure ask="Να σβηστεί οριστικά όλη η κούρσα με την κουβέντα της;">Σβήστε την</Sure></form></Only>
             </div>
           </details>
         ))}

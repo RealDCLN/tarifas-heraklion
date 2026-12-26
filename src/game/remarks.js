@@ -14,7 +14,13 @@ export const REMARKS = {
   quiet: ['Δεν μου έπιασε κουβέντα. Σπάνιο πράγμα.'],
   poor: ['Έχω μπει και σε χειρότερα. Δεν θυμάμαι πότε.'],
   plain: ['Φτάσαμε. Αυτό ζήτησα, αυτό πήρα.'],
+  // of the rare passengers, each their own (guests.js). The second of hers: she paid with a story
+  frapes: ['Δεν θυμάμαι να πήρα ταξί.'],
+  influencer: ['Πέντε αστέρια. Το πέμπτο ήταν φίλτρο.', 'Πλήρωσα με στόρι. Πέντε αστέρια, το πέμπτο ήταν φίλτρο.'],
+  airbnb: ['Ευρύχωρο πίσω κάθισμα, κοντά σε όλα. Το πρωινό δεν περιλαμβάνεται.'],
 };
+/** What stands on the receipt of a driver who took a story for money: in place of it, and what it was worth. */
+export const SWAP = { what: 'Πληρωμή με στόρι', seen: [['Προβολές', '3'], ['Από αυτές, η μαμά της', '1']] };
 /** The words of one, by its id: «crash1». The rest is what the city has of its own (src/cities/<id>/talk.js).
  *  @param {string} id
  *  @param {Record<string, any>} [talk] */

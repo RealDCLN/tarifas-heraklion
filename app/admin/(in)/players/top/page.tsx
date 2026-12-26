@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { KINDS } from '@/lib/codes';
 import { ORDERS, top, type Order } from '@/lib/player';
 import { Head } from '../../head';
@@ -13,7 +13,7 @@ const MOST = 20, BY: Record<Order, [name: string, most: string]> = { hours: ['Ώ
 
 /** The twenty players with the most hours, rides or days, in all cities together and since the first day: on how many different days each drove, how many rides they brought to their end, how long they were at the wheel and whether they paid. A line opens the player's card. */
 export default async function Page({ searchParams }: PageProps<'/admin/players/top'>) {
-  await requireAdmin();
+  await requireReader();
   const asked = (await searchParams).by, by = ORDERS.find((o) => o === asked) || 'hours', [list, more] = await Promise.all([top(by, MOST), tabs()]);
   const lit = (o: Order) => (o === by ? 'n lit' : 'n');
   return (

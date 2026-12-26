@@ -130,7 +130,7 @@ export class Line {
       this.heard = performance.now();
       this.tries = 0;
       this.shown = !!(this.paid || this.first);
-      this.say({ t: this.what, ticket: this.ticket, paid: this.paid, first: this.first, near: true, stands: true }); // near: we know that a list of cabs may be only those nearby. stands: and what to do at a taxi rank
+      this.say({ t: this.what, ticket: this.ticket, paid: this.paid, first: this.first, near: true, stands: true, top: true }); // near: we know that a list of cabs may be only those nearby. stands: and what to do at a taxi rank. top: and with the leaderboard
       const { kept } = this;
       this.kept = null;
       this.hear({ t: 'up' });

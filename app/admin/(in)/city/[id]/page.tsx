@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { RINGS } from '@/lib/afar';
 import { elsewhere, lately } from '@/lib/box';
 import { type Id, built, state } from '@/lib/city';
@@ -9,7 +9,7 @@ import { KINDS, holders } from '@/lib/codes';
 import { type Range, history } from '@/lib/crowd';
 import { type Doors, doors } from '@/lib/doors';
 import { transcript } from '@/lib/moderate';
-import { named, ranks } from '@/lib/ranks';
+import { ranks } from '@/lib/ranks';
 import { MOST, settled } from '@/lib/settings';
 import { done, guesses } from '@/lib/stats';
 import { day } from '@/lib/towns';
@@ -20,21 +20,23 @@ import { spread } from '../../kept';
 import { CLOCK, DAY, at, n1, pick } from '../../say';
 import { long } from '../../words';
 import { Line } from '../../wireless/lines';
+import { Only } from '../../only';
 import { Fresh, Licences, Opening } from '../forms';
 import { type Cabbie, City } from '../map';
+import { Piatses } from '../ranks';
 
 export async function generateMetadata({ params }: PageProps<'/admin/city/[id]'>): Promise<Metadata> {
   const { id } = await params;
   return { title: isCity(id) ? SIGNS[id as Id].is : 'Πόλη' };
 }
 const STATE: Record<Doors, [look: string, says: string]> = { off: ['pill off', 'Κλειστή'], pass: ['pill pass', 'Μόνο με πάσο'], all: ['pill', 'Ανοιχτή σε όλους'] };
-const WEEK = 7, TOP = 6; // days, and taxi ranks
+const WEEK = 7; // days of the taxi ranks
 const BACK: [Range, string][] = [[1, '24 ώρες'], [7, '7 μέρες'], [30, '30 μέρες']], LINES = 4;
 const km = (v: number) => `${n1(v)} χλμ.`, SPANS = [`ως ${RINGS[0]} χλμ.`, ...RINGS.slice(1).map((r, i) => `${RINGS[i]}–${r} χλμ.`), `πάνω από ${RINGS.at(-1)}`];
 
 /** One city: who gets in and how many are there, the map with everybody who drives, how full it was, its day so far, where they drive, what they say and how its server is doing. The same page for each of them. */
 export default async function Page({ params, searchParams }: PageProps<'/admin/city/[id]'>) {
-  await requireAdmin();
+  await requireReader();
   const said = (await params).id, id = said as Id;
   if (!isCity(said) || !built().includes(id)) notFound();
   const back = pick((await searchParams).back, [1, 7, 30], 1) as Range, name = SIGNS[id].is;
@@ -47,17 +49,16 @@ export default async function Page({ params, searchParams }: PageProps<'/admin/c
   const when = (m: { from: number; to: number }) => `${back > 1 ? at(m.from, DAY) + ', ' : ''}${at(m.from, CLOCK)}–${at(m.to, CLOCK)}`, ticks = [0, 1, 2, 3, 4].map((i) => at(crowd.list[Math.round((i * (crowd.list.length - 1)) / 4)].from, back > 1 ? DAY : CLOCK));
   const most = fullest(crowd.list), rings = away.all.rings, top = Math.max(...rings, 0.01), to = (b: Range) => (b === 1 ? `/admin/city/${id}` : `/admin/city/${id}?back=${b}`);
   const rows = (list: [string, React.ReactNode, boolean?][]) => <dl className="rows">{list.filter(([, , show = true]) => show).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
-  const secs = (v: number | null) => (v === null ? '–' : `${n1(Math.round(v))}″`), week = (what: 'came' | 'found') => stand.days.reduce((n, d) => n + d[what], 0);
   return (
     <>
       <div className="head">
         <h1 className="sign">{name}</h1><span className={pill}><i className={city ? (is === 'all' ? 'dot' : `dot ${is}`) : 'dot bad'} />{says}</span>
-        <div className="right"><a className="plain" href={id === FIRST ? '/' : `/admin/in/${id}?drive`} target="_blank" title="Ανοίγει το παιχνίδι σε άλλη καρτέλα. Χρειάζεστε ελεύθερη άδεια ή κωδικό.">Οδηγήστε εκεί</a></div>
+        <Only><div className="right"><a className="plain" href={id === FIRST ? '/' : `/admin/in/${id}?drive`} target="_blank" title="Ανοίγει το παιχνίδι σε άλλη καρτέλα. Χρειάζεστε ελεύθερη άδεια ή κωδικό.">Οδηγήστε εκεί</a></div></Only>
       </div>
       <div className="board">
         <section className="cap">
           <div><span>Οδηγούν</span><b>{city ? n1(cabs.length) : '–'}</b><div className="split" aria-hidden="true"><i style={{ flex: usual }} /><i style={{ flex: extra }} /></div><small>{!city ? 'δεν ξέρουμε, όσο ο διακομιστής δεν απαντάει' : cabs.length ? `${n1(usual)} με δωρεάν άδεια · ${n1(extra)} με πάσο` : 'κανείς αυτή τη στιγμή'}</small></div>
-          <div><span>Δωρεάν άδειες</span><Licences city={id} now={licences} most={MOST} says={members ? 'δεν δίνει καμία, όσο είναι μόνο με πάσο' : !city ? '\u00a0' : usual >= gives ? 'όλες πιασμένες' : `${n1(gives - usual)} ελεύθερες`} /></div>
+          <div><span>Δωρεάν άδειες</span><Licences city={id} now={licences} most={MOST} says={members ? 'δεν δίνει καμία, όσο είναι μόνο με πάσο' : !city ? '\u00a0' : (gives < licences ? `δίνει ${n1(gives)} τώρα, γιατί είναι πολλοί με πάσο · ` : '') + (usual >= gives ? 'όλες πιασμένες' : `${n1(gives - usual)} ελεύθερες`)} /></div>
           <div><span>Στην ουρά</span><b>{city ? n1(city.waiting) : '–'}</b><small>{today.wait !== null ? `σήμερα περίμεναν γύρω στα ${long(today.wait * 60)}` : members ? 'όποιος έχει πάσο μπαίνει αμέσως' : 'κανείς δεν περίμενε σήμερα'}</small></div>
           <div><span>Μπαίνουν τώρα</span><b>{city ? n1(city.offered) : '–'}</b></div>
           {id === FIRST
@@ -82,25 +83,7 @@ export default async function Page({ params, searchParams }: PageProps<'/admin/c
           ])}
           {eta.n > 0 && <p className="under">Τις τελευταίες 30 μέρες ο χρόνος που είδαν στην ουρά βγήκε σωστός {n1(eta.right)} {eta.right === 1 ? 'φορά' : 'φορές'} στις {n1(eta.n)}.</p>}
         </section>
-        <section className="c8">
-          <header><h2>Πελάτες από πιάτσα</h2><span className="soft">και πόσο περίμεναν οι οδηγοί εκεί</span></header>
-          {stand.since === null ? <p className="soft">Κανείς δεν έχει σταματήσει ακόμα σε πιάτσα εδώ.</p> : <div className="two">
-            <div className="wide"><table>
-              <thead><tr><th /><th className="n">Από πιάτσα</th><th className="n">Από δρόμο</th><th className="n">Αναμονή</th><th className="n">Έφυγαν</th></tr></thead>
-              <tbody>{[...stand.days].reverse().map((d, i) => <tr key={d.day}><td>{i ? at(Date.parse(`${d.day}T12:00Z`), DAY) : 'Σήμερα'}</td><td className="n">{n1(d.got)}{d.all > 0 && <span className="soft"> · {Math.round((d.got / Math.max(d.all, d.got)) * 100)}%</span>}</td><td className="n">{n1(Math.max(d.all - d.got, 0))}</td><td className="n">{secs(d.wait)}</td><td className="n">{n1(d.left)}</td></tr>)}</tbody>
-            </table></div>
-            <div className="wide"><table>
-              <thead><tr><th>Οι πιο πολυσύχναστες</th><th className="n">Πελάτες</th><th className="n">Αναμονή</th><th className="n">Έφυγαν</th></tr></thead>
-              <tbody>{stand.places.slice(0, TOP).map((q) => <tr key={q.name}><td>{q.name}</td><td className="n">{n1(q.got)}</td><td className="n">{secs(q.wait)}</td><td className="n">{n1(q.left)}</td></tr>)}</tbody>
-            </table></div>
-          </div>}
-          {stand.since !== null && <p className="under">Τις τελευταίες {WEEK} μέρες, από {at(stand.since, { ...DAY, ...CLOCK })}. Μπήκαν στη σειρά {n1(week('came'))} φορές, και τις {n1(week('found'))} κάποιος περίμενε ήδη εκεί. Αναμονή: οι μισοί περίμεναν λιγότερο. Έφυγαν: χωρίς πελάτη.</p>}
-        </section>
-        <section className="c4">
-          <header><h2>Στις πιάτσες τώρα</h2></header>
-          {city?.ranks?.length ? rows(city.ranks.map((q) => [named(id, q.key), [q.cabs.length > 0 && `${n1(q.cabs.length)} ταξί`, q.folk > 0 && (q.folk === 1 ? '1 πελάτης' : `${n1(q.folk)} πελάτες`)].filter(Boolean).join(' · ')])) : <p className="soft">{city ? 'Δεν περιμένει κανείς, ούτε ταξί ούτε πελάτης.' : 'Δεν απαντάει.'}</p>}
-          <p className="under">Μόνο όσες έχουν οδηγό κοντά τους. Στις άλλες δεν περιμένει κανείς μέχρι να πλησιάσει κάποιος.</p>
-        </section>
+        <Piatses city={id} stand={stand} now={city && (city.ranks || [])} />
         <section className="c4 half">
           <header><h2>Πού οδηγούν</h2><span className="soft">από {id === FIRST ? 'το Σύνταγμα' : 'το κέντρο'}, {back === 1 ? 'το τελευταίο 24ωρο' : `σε ${back} μέρες`}</span></header>
           {rings.length ? <ul className="rings">{SPANS.map((k, i) => <li key={k}><span>{k}</span><i style={{ width: `${((rings[i] || 0) / top) * 100}%` }} /><span>{Math.round((rings[i] || 0) * 100)}%</span></li>)}</ul> : <p className="soft">Κανείς δεν οδήγησε σε αυτό το διάστημα.</p>}

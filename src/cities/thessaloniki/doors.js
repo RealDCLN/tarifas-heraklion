@@ -5,8 +5,8 @@ export const GUARDED = [];
 export const DOORS = [], SOUTHERN = [];
 /** Added since the map was drawn, as in ../athens/doors.js: on which street it lies and where, then its door. */
 export const PLACES = [['στην μπουγάτσα του Γιάννη', 'Bougatsa Giannis', 'Μητροπόλεως', 725.8, 501.9, 723.9, 506.4]];
-/** Where the whole city ends up at night: [its english name, from this hour, until that one, one ride in how many]. It opens at eight in the evening. */
-export const HAUNTS = [['Bougatsa Giannis', 20, 6, 4]];
+/** Where the whole city ends up at night: [its english name, from this hour, until that one, one ride in how many, if they were not there lately]. It opens at eight in the evening. */
+export const HAUNTS = [['Bougatsa Giannis', 20, 6, 10]];
 /** On the map and good for directions, but nobody asks to be driven to a statue. */
 export const SIGHTS = ['Alexander the Great'];
 /** Which way things lie, the way people here say it: from the east on, clockwise, in eighths. */

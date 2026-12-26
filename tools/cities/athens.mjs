@@ -164,6 +164,14 @@ export default {
   across: { '-2800 3248': 'Ν. Σμύρνη' },
   /** Paved places that the map leaves blank: the marble court behind the gate of the First Cemetery. */
   courts: [[[61, 1216], [48, 1224], [50, 1231], [57.5, 1231], [84, 1301], [88, 1302], [127, 1267], [101, 1232], [106, 1220], [100, 1207], [114, 1201], [110, 1192], [78, 1208]]],
+  /** Where the big streets have their green together and stand in each other's way: tools/swaps.mjs. Of the 45 junctions with the longest waits in the traffic model these sixteen get much better:
+      together 33 % more cars get through, and waits of over a minute fall by 40 %, those of over two minutes by 63 %. */
+  swaps: [
+    [-5356, 2310, 'Πειραιώς'], [-5454, 889, 'Αγίας Άννης'], [-6714, 1328, 'Στρατηγού Μακρυγιάννη'], [1674, 7710, 'Αργυρουπόλεως'], [2068, 10671, 'Ανδρέα Παπανδρέου'],
+    [2067, 10638, 'Ανδρέα Παπανδρέου'], [-5762, 3407, 'Εθνάρχου Μακαρίου'], [826, 4542, 'Βουλιαγμένης'], [-1394, 1577, 'Ν. Π. Δημητρακοπούλου'], [-2113, 4742, 'Λέσβου'],
+    [-2284, -4819, 'Αγίου Φανουρίου'], [-2270, -4850, 'Αγίου Φανουρίου'], [-152, 7574, 'Αλίμου'], [-1778, -972, 'Κωνσταντινουπόλεως'], [3410, -2983, 'Κηφισίας'],
+    [854, 6712, 'Βουλιαγμένης'], [-117, 944, 'Βουλιαγμένης'], [-7680, 3039, 'Αλιπέδου'],
+  ],
   wild: {
     suburbs: -4800, // west of this are Piraeus and its workshops, where a small empty place is a yard
     port: [[-8600, 3300, 1150], [-9700, 3400, 900], [-10500, 2500, 1300]], // here it is all concrete: x, z, how far around

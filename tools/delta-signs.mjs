@@ -29,11 +29,10 @@ const RAIL = 22, OFF = 0.6; // metres of guard rail on both sides of a nose, and
 export const SLIGHT = [8, 9]; // arrows that lean to the left and to the right, by the figures of src/world/avenues.js
 
 export const everything = () => { const w = whole(); return new Nav().read(w.graph, w.places); };
-/** The forks as they are on this map: { ...one of FORKS, node, stem, L, R, nose, rows }. */
-export function forks(nav) {
-  if (CITY.id !== 'athens') return [];
-  const roads = nav.edges.filter((e) => e && e.cls === 0 && e.one), at = roadsAt(roads);
-  return FORKS.map((f) => {
+/** The forks as they are on this map: { ...one of the list, node, stem, L, R, nose, rows }. ok: which streets these roads are. */
+export function forks(nav, list = CITY.id === 'athens' ? FORKS : [], ok = (e) => e.cls === 0) {
+  const roads = nav.edges.filter((e) => e && ok(e) && e.one), at = roadsAt(roads);
+  return list.map((f) => {
     const [node] = [...at].filter(([, v]) => v.in.length === 1 && v.out.length === 2).map(([n]) => n).sort((a, b) => far(a) - far(b));
     function far(n) { return hypot(nav.nodes[n].x - f.at[0], nav.nodes[n].z - f.at[1]); }
     if (far(node) > 25) throw new Error(`no fork at ${f.at}`);
@@ -52,9 +51,9 @@ const dm = (v) => round(v * 10), cm = (v) => round(v * 100);
 
 /** Boards over the lanes: [x, z, the way one drives there (1/1000), metres above the ground in cm, cm from the middle of the road to the post on the left and on the right,
     and what hangs there: [cm to the right of the middle, cm wide, lines [Greek, Latin, 1 if brown], arrows: cm from the middle of the board to every lane, or -1 straight on, 1 to the right]]. x, z in dm. */
-export function gantries(nav) {
+export function gantries(nav, all = forks(nav)) {
   const roads = nav.edges.filter((e) => e && e.cls < 7);
-  return forks(nav).flatMap((f) => f.boards.map((m) => {
+  return all.flatMap((f) => f.boards.map((m) => {
     const { e, s } = f.before(m), [x, z, dx, dz] = nav.at(e, s), up = liftAt(e, s), lanes = e.fwd, [nl, nr] = [f.L, f.R].map((o) => o.fwd.length), wide = lanes[1] - lanes[0] || 3.4;
     const near = roads.filter((o) => o !== e && o.pts.some(([a, b], k) => k && hypot(a - x, b - z) < 260) && abs((onStreet(o, x, z)[0])) < 40);
     const post = (way) => {
@@ -63,15 +62,16 @@ export function gantries(nav) {
       throw new Error(`no room for a post at ${round(x)}, ${round(z)}`);
     };
     const over = (all) => { const mid = (all[0] + all.at(-1)) / 2; return [cm(mid), cm(((all.at(-1) - all[0]) + wide) * SHARE), all.map((l) => cm(l - mid))]; }, panels = [];
-    if (lanes.length === nl + nr) for (const [all, lines] of [[lanes.slice(0, nl), f.left], [lanes.slice(nl), f.right]]) { const [mid, w, on] = over(all); panels.push([mid, w, lines, on]); }
+    if (!f.right) panels.push([0, cm(AHEAD), f.left, -1]);
+    else if (lanes.length === nl + nr) for (const [all, lines] of [[lanes.slice(0, nl), f.left], [lanes.slice(nl), f.right]]) { const [mid, w, on] = over(all); panels.push([mid, w, lines, on]); }
     else panels.push([cm(-e.hw + AHEAD / 2), cm(AHEAD), f.left, -1], [cm(e.hw - EXIT / 2 + 0.9), cm(EXIT), f.right, 1]);
     return [dm(x), dm(z), round(atan2(dz, dx) * 1000), cm(up), cm(post(-1)), cm(post(1)), panels];
   }));
 }
-/** At every nose: [x, z in dm, the way one drives there (1/1000), cm above the ground, 1 if there is room for a cushion, the first line of what lies to the left and to the right]. Not where one of the two roads has gone up by then. */
-export const noses = (nav) => forks(nav).flatMap(({ nose: { x, z, dx, dz, gap }, L, R, left, right }) => {
+/** At every nose: [x, z in dm, the way one drives there (1/1000), cm above the ground, 1 if there is room for a cushion and the board behind it, 2 for the board alone, the first line of what lies to the left and to the right]. Not where one of the two roads has gone up by then. */
+export const noses = (nav, all = forks(nav)) => all.flatMap(({ nose: { x, z, dx, dz, gap }, L, R, left, right, slow }) => {
   const [up, other] = [L, R].map((e) => liftAt(e, onStreet(e, x, z)[1]));
-  return abs(up - other) > 1 ? [] : [[dm(x), dm(z), round(atan2(dz, dx) * 1000), cm(up), gap > 2 ? 1 : 0, left[0], right[0]]];
+  return abs(up - other) > 1 ? [] : [[dm(x), dm(z), round(atan2(dz, dx) * 1000), cm(up), gap > 2 ? (slow ? 2 : 1) : 0, left[0], right[0]]];
 });
 /** Guard rails behind the noses, along both roads: runs as in dividers.mjs. Not where a road is on its way up: it has a wall there. */
 export const rails = (nav) => forks(nav).flatMap(({ L, R, node, nose }) => (nose.gap < 2 ? [] : [[L, 1], [R, -1]].map(([e, way]) => {

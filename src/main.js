@@ -54,7 +54,8 @@ import { Flash } from './game/flash.js';
 import { BOTH } from './game/flow.js';
 import { Last, recall, revive } from './game/last.js';
 import { Tips } from './game/tips.js';
-import { Updates } from './game/updates.js';
+import { Updates, brought } from './game/updates.js';
+import { Top } from './game/top.js';
 import { Shop } from './game/shop.js';
 import { Streets } from './game/streets.js';
 import { Record } from './game/record.js';
@@ -107,7 +108,9 @@ hud.onPress = (fit) => {
   record.note('press', { early: !fit });
 };
 const updates = new Updates(record, (what) => hud.update(what), !!was);
-record.onFriends = () => updates.tell({ id: 'friends', title: 'Οδήγησαν και οι τρεις φίλοι σας. Έχετε πάσο για 3 μέρες.', page: '/filoi' }); // lib/friends.ts
+const top = new Top(record, (text, secs) => hud.toast(text, secs));
+record.onFriends = (news) => updates.tell(brought(news));
+hud.onRead = (ids) => updates.read(ids);
 hud.onUpdate = () => {
   const { late } = updates.on || {};
   updates.open();
@@ -334,7 +337,7 @@ const sound = new Sound();
 sound.report = (what, more) => (what === 'fault' ? record.fault(more.where, more.why) : record.note(what, more));
 const map = new PaperMap(root, nav, pieces, car);
 
-const game = { record, updates, city, nav, pieces, car, traffic, others, people, weather, cabin, sound, hud, clock, map, metro, touch: TOUCH, pad };
+const game = { record, updates, top, city, nav, pieces, car, traffic, others, people, weather, cabin, sound, hud, clock, map, metro, touch: TOUCH, pad };
 const known = (game.streets = map.known = new Streets(game));
 const fares = (game.fares = new Fares(game));
 map.ranks = () => (fares.done ? STANDS : []); // for whoever is new to it the map is full enough
@@ -902,7 +905,7 @@ function frame(now) {
   if (gone) return; // the card may be back before the page has started over, but what we have let go of cannot be sent to it again
   if (film) return licence.update(), readInput(0); // the city still hears where we stand, and whoever steps on the gas wants to drive
   if (!view.due(now) || (!wasReady && (hushed() || now - then < 70))) return; // while it loads the menu comes first
-  const dt = Math.min((now - then) / 1000, 0.06);
+  const real = Math.min((now - then) / 1000, 2), dt = Math.min(real, 0.06); // real: what has gone by for the player. A page that was not looked at gets two seconds of it
   if (!wasReady) watch(now - then);
   stats.ms += (now - then - stats.ms) * 0.05;
   stats.scale = view.scale;
@@ -913,7 +916,7 @@ function frame(now) {
   if (Q.radius > NEAR && view.scale < 0.8) sees(false);
   then = now;
   const from = performance.now();
-  tick(dt, now);
+  tick(dt, now, real);
   stats.page += (performance.now() - from - stats.page) * 0.05;
 }
 /** How far the head has to turn (to the left) for somebody who stands beside the cab to be inside the picture, arms and all: a little on a wide screen, more on an upright phone. */
@@ -971,7 +974,8 @@ function sunlight() {
   csm.update();
   if (NEW && warm) ambient.update(camera.position.x, camera.position.z); // not while the card is busy with the shaders: the sun never stands still, so this never ends
 }
-function tick(dt, now) {
+/** dt: seconds that the city goes on by. A picture that took long would be a jump, so on a slow machine it goes on more slowly. real: by the clock on the wall, for what is counted of the player. */
+function tick(dt, now, real = dt) {
   U.time.value = now / 1000;
   if (clock.tick(dt, now)) weather.snap();
   nav.tell(clock.moment);
@@ -1030,8 +1034,8 @@ function tick(dt, now) {
   glints.update(traffic.time);
   trams.update(dt, car, traffic.time, sound, traffic.shared ? traffic.lag / 1000 : 0);
   metro.trains.update(car.x, car.z, traffic.time);
-  if (playing && !hud.card?.holds) fares.update(dt), map.here || (tips.update(dt), pedals(tips.blocked(dt, input.gas, input.brake)), updates.update(dt, game));
-  if (playing) last.update(dt), known.update(dt), record.tick(dt, Math.abs(car.v) * dt);
+  if (playing && !hud.card?.holds) fares.update(dt), map.here || (tips.update(dt), pedals(tips.blocked(dt, input.gas, input.brake)), updates.update(dt, game), top.update(dt, game, updates.on));
+  if (playing) last.update(dt), known.update(dt), record.tick(real, Math.abs(car.v) * dt);
   if (shop.paying) record.input = performance.now();
   people.update(dt, car, weather.rain);
   flash.update(dt, now, car);
@@ -1061,7 +1065,11 @@ function tick(dt, now) {
   moutza.update(dt, playing);
   sound.update(car, input.gas, weather.felt, weather.wet);
 
-  street.update(dt, playing);
+  try {
+    street.update(dt, playing);
+  } catch (e) { // whatever goes wrong at the kerb, the driver still has to see the road
+    record.fault('street', `${e.message} ${/[\w-]+\.js\S*?:\d+:\d+/.exec(e.stack)?.[0] ?? ''}`);
+  }
   sunlight();
   if (!warm || ((door.open || covered()) && wasReady)) return; // nobody sees it
   renderer.info.reset();
@@ -1085,7 +1093,7 @@ clearInterval(paving); // from now on the pictures do it
 
 if (DEBUG) {
   // Debug handle for testing from the console.
-  window.dbg = { set, took, better, own, bought, shop, others, trams, metro, licence, door, first, updates, last, was, smoke, freddo, dial, moutza, record, tips, THREE, renderer, scene, camera, view, city, nav, car, traffic, people, weather, gleam, sky, cabin, fares, clock, input, keys, stats, U, tick, frame, paints: [TAXI, paintOf(40), paintOf(3)], gaze, sound, map, landmarks, street, pieces, south, start: enter, go };
+  window.dbg = { set, took, better, own, bought, shop, others, trams, metro, licence, door, first, updates, top, last, was, smoke, freddo, dial, moutza, record, tips, THREE, renderer, scene, camera, view, city, nav, car, traffic, people, weather, gleam, sky, cabin, fares, clock, input, keys, stats, U, tick, frame, paints: [TAXI, paintOf(40), paintOf(3)], gaze, sound, map, landmarks, street, pieces, south, start: enter, go };
 }
 
 shaders();

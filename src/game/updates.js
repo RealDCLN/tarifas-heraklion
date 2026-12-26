@@ -2,25 +2,44 @@
 // The city server tells every page the moment it goes out, and again whoever comes in later (licence.js). In the queue it stands on the black screen (ui/door.js).
 // What is for one city only (city) comes just to those whom it concerns, and is said by itself: behind something newer for everybody nobody would hear of it.
 export const SHOWN = 20; // seconds that it stays over the street
-const STORE = 'tarifas-updates', KEPT = 20;
+const STORE = 'tarifas-updates', READ = 'tarifas-read', KEPT = 20;
+/** What this browser has under it. Null: nothing. */
+const had = (key) => {
+  try {
+    return JSON.parse(localStorage.getItem(key)).map(String);
+  } catch {
+    return null;
+  }
+};
+/** The same with these before it. */
+const put = (key, ids, was) => {
+  const all = [...new Set([...ids, ...(was || [])])].slice(0, KEPT);
+  try {
+    localStorage.setItem(key, JSON.stringify(all));
+  } catch {}
+  return all;
+};
 /** Where one reads all about it. /nea shows what is for one city only to those who have driven there, or who ask for it. */
 export const pageOf = ({ id, city, page }) => page || `/nea${city ? `?city=${city}` : ''}#${id}`;
+
+const COUNT = ['Ένας φίλος σας μετράει. Άλλοι δύο και παίρνετε πάσο.', 'Δύο φίλοι σας μετράνε. Άλλος ένας και παίρνετε πάσο.', 'Οδήγησαν και οι τρεις φίλοι σας. Το πάσο έρχεται τις επόμενες μέρες.'];
+/** What has become of the friends whom this driver has sent, as news() in lib/friends.ts has it. counted: so many count. pass: it is theirs. All three and no pass: those of the day are gone. */
+export const brought = ({ counted, pass }) => ({ id: pass ? 'friends' : 'friend', title: pass ? 'Οδήγησαν και οι τρεις φίλοι σας. Έχετε πάσο για 3 μέρες.' : COUNT[Math.min(counted, COUNT.length) - 1], page: '/filoi' });
 
 export class Updates {
   /** show(what): the line over the street, or null. known: they have driven before. age(): for how many milliseconds the page has been open. */
   constructor(record, show, known, age = () => Date.now() - performance.timeOrigin) {
-    Object.assign(this, { record, show, age, list: [], on: null, own: null, left: 0 });
-    try {
-      this.seen = JSON.parse(localStorage.getItem(STORE)).map(String);
-    } catch {
-      this.seen = known ? [] : null; // to somebody new nothing is new
-    }
+    Object.assign(this, { record, show, age, list: [], on: null, own: null, left: 0, had: had(READ) || [] }); // had: those that they have read
+    this.seen = had(STORE) || (known ? [] : null); // to somebody new nothing is new
   }
   /** list: the last one first. ago: milliseconds since it went out. reload: a page that was open before that does not have it yet, which is `late`. */
   hear(list) {
     const age = this.age();
     this.list = list.map((u) => ({ ...u, late: u.reload && u.ago < age }));
-    if (!this.seen) this.keep(this.list.filter((u) => u.ago > age));
+    if (!this.seen) {
+      const old = this.list.filter((u) => u.ago > age);
+      this.keep(old), this.read(old.map((u) => u.id));
+    }
     if (this.on && !this.on.page && !list.some((u) => u.id === this.on.id)) this.hide(); // it was taken back
   }
   /** Something that is for this driver alone, in the same place and before all others: { id, title, page }. page: where they read about it. */
@@ -47,9 +66,19 @@ export class Updates {
     this.show(what);
     this.record.note('update', { id: what.id, ...(what.late && { late: true }) });
   }
+  /** Whether the last one for everybody still waits to be read: the menu says so. */
+  get unread() {
+    const last = this.list.find((u) => !u.city);
+    return !!last && !this.had.includes(last.id);
+  }
+  /** They have the page open that has these. */
+  read(ids) {
+    this.had = put(READ, ids, this.had);
+  }
   /** They have pressed it. */
   open() {
     if (!this.on) return;
+    if (!this.on.page) this.read(this.list.map((u) => u.id)); // where that leads has all of them
     this.record.note('update', { id: this.on.id, ...(this.on.late && { late: true }), opened: true });
     this.hide();
   }
@@ -59,9 +88,6 @@ export class Updates {
   }
   /** Nobody hears of these again. */
   keep(list) {
-    this.seen = [...new Set([...list.map((u) => u.id), ...(this.seen || [])])].slice(0, KEPT);
-    try {
-      localStorage.setItem(STORE, JSON.stringify(this.seen));
-    } catch {}
+    this.seen = put(STORE, list.map((u) => u.id), this.seen);
   }
 }

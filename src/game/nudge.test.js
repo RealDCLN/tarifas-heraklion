@@ -60,6 +60,20 @@ test('a jam is more than a red light, and not the queue of a check', () => {
   assert.deepEqual([d.shown, d.n.lit.where], [['jam'], 'στη λεωφόρο Συγγρού']);
   d.air.marks = [{ id: 'jam 1', what: 'jam', x: 1000, z: 0 }], d.wait(1), assert.deepEqual(d.shown, ['jam', null]);
 });
+test('passengers left at a taxi rank are worth it too, but seldom, and anything else comes first', () => {
+  const by = (more) => { const d = drive(more); d.left = 2, d.checks.clear(), (d.g.street = { piatsa: { get left() { return d.left && Math.abs(d.car.x) < 30 ? { stand: { key: '7 7' }, n: d.left } : null; } } }); return d; };
+  const d = by();
+  d.wait(40, 10), assert.deepEqual([d.shown, d.n.lit.id, d.n.lit.head, d.n.lit.where], [['rank'], 'rank 7 7', 'Κόσμος', 'στην πιάτσα']);
+  d.air.ranks = [{ key: '7 7' }], d.wait(1, 10), assert.deepEqual(d.shown, ['rank', null], 'a colleague was quicker');
+  (d.air.ranks = []), d.pass(25 * MIN), d.again(), assert.equal(d.shown.length, 2);
+  d.left = 1, d.pass(20 * MIN), d.again(), assert.deepEqual([d.shown[2], d.n.kept.at > 0], ['rank', true]);
+  kept.clear();
+  const e = by();
+  e.checks.set(1, { id: 5, name: 'Αθηνάς', x: -60, z: 0 }), e.wait(40, 10), assert.deepEqual(e.shown, ['check']);
+  kept.clear();
+  const f = by({ ranks: [{ key: '7 7' }] });
+  f.wait(60, 10), assert.deepEqual(f.shown, []);
+});
 test('a closed street is one that they have come by', () => {
   const d = drive(), edge = {}, o = { id: 8, kind: 'march', where: 'στην Εγνατία, στα Δικαστήρια', mid: { x: 0, z: 0 }, len: 100, edges: new Set([edge]) };
   d.checks.clear(), d.g.nav.shut.on.push(o), (d.g.nav.nearest = (x, z, far, ok) => (Math.abs(x) < 20 && ok(edge) ? { e: edge } : null));

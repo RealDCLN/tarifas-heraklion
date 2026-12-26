@@ -1,5 +1,5 @@
 'use client';
-// A player, the same wherever they stand in /admin: <Who> is their number plate or name, which opens <Card>, the panel at the side with all there is to know about them, and <Acts> is what an admin can do to them.
+// A player, the same wherever they stand in /admin: <Who> is their number plate or name, which opens <Card>, the panel at the side with all there is to know about them, and <Acts> is what an admin can do to them. A reader only sees what was done.
 import Link from 'next/link';
 import { unstable_isUnrecognizedActionError as gone, useRouter } from 'next/navigation';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -10,6 +10,7 @@ import { EVER, TERMS, type Term, until } from '@/lib/terms';
 import { NAME } from '@/src/game/fine.js';
 import { ban, expel, silence } from '../actions';
 import { Columns, Gauge } from './charts';
+import { useEdits } from './only';
 import { CLOCK, at, cents, dayName, n1 } from './say';
 
 type Asked = { id?: string; licence?: number | null; city?: string; sought?: boolean }; // sought: somebody typed it, so there may never have been such a player
@@ -51,7 +52,7 @@ export function Find({ city }: { city?: string }) {
 type Done = { id: string; licence?: number | null; quiet?: number; banned?: number; only?: 'quiet' | 'banned'; done?: () => void };
 export const Acts = (p: Done) => <Buttons key={p.id} {...p} />;
 function Buttons({ id, licence, only, done, ...said }: Done) {
-  const router = useRouter(), [asks, ask] = useState<Task | null>(null), [over, set] = useState<{ quiet?: number; banned?: number; out?: boolean }>({}), [wrong, tell] = useState('');
+  const edits = useEdits(), router = useRouter(), [asks, ask] = useState<Task | null>(null), [over, set] = useState<{ quiet?: number; banned?: number; out?: boolean }>({}), [wrong, tell] = useState('');
   const server = `${said.quiet || 0} ${said.banned || 0} ${licence}`, [was, see] = useState(server);
   if (was !== server) see(server), set({}); // it knows by now, and better
   const quiet = over.quiet ?? said.quiet ?? 0, banned = over.banned ?? said.banned ?? 0, drives = !!licence && !over.out && !banned;
@@ -68,7 +69,7 @@ function Buttons({ id, licence, only, done, ...said }: Done) {
     <div className="acts">
       {!only && !!quiet && <p className="mute">Δεν μιλάει στον ασύρματο {ends(quiet)}.</p>}
       {!only && !!banned && <p className="mute">Δεν μπαίνει στην πόλη {ends(banned)}.</p>}
-      {asks ? (
+      {edits && (asks ? (
         <fieldset className="act">
           <legend>{ASK[asks]}</legend>
           {asks === 'out' ? <button type="button" className="plain danger" onClick={() => act('out', null)}>Πάρτε την άδεια</button>
@@ -81,7 +82,7 @@ function Buttons({ id, licence, only, done, ...said }: Done) {
           {only !== 'quiet' && (banned ? <button type="button" className="plain" onClick={() => act('banned', null)}>Να ξαναμπαίνει</button> : <button type="button" className="plain danger" onClick={() => ask('banned')}>Αποκλείστε</button>)}
           {!only && drives && <button type="button" className="plain" onClick={() => ask('out')}>Πάρτε την άδεια</button>}
         </div>
-      )}
+      ))}
       <p className="note bad" role="status">{wrong}</p>
     </div>
   );
@@ -96,7 +97,7 @@ export function Card({ many }: { many: boolean }) {
     const turn = ++now.current, r = await fetch(`/admin/player?${id ? `id=${id}` : `taxi=${licence}${city ? `&city=${city}` : ''}`}`, { cache: 'no-store' }).catch(() => null), found = r?.ok ? ((await r.json()) as Player) : null;
     if (turn !== now.current) return; // another one has been opened meanwhile
     if (found) return tell(found), miss(''), id || set({ id: found.id, licence: found.taxi });
-    miss(r?.status === 404 ? (sought ? (id ? 'Δεν βρέθηκε παίκτης με αυτόν τον κωδικό.' : 'Κανείς δεν οδηγεί τώρα αυτό το ταξί.') : id ? 'Δεν υπάρχει πια.' : 'Δεν οδηγεί πια.') : r?.status === 401 ? 'Μπείτε ξανά με τον κωδικό σας.' : 'Δεν απαντάει ο διακομιστής.');
+    miss(r?.status === 404 ? (sought ? (id ? 'Δεν βρέθηκε παίκτης με αυτόν τον κωδικό.' : 'Κανείς δεν οδηγεί τώρα αυτό το ταξί.') : id ? 'Δεν υπάρχει πια.' : 'Δεν οδηγεί πια.') : r?.status === 401 ? 'Μπείτε ξανά στη διαχείριση.' : 'Δεν απαντάει ο διακομιστής.');
   }, []);
   useEffect(() => {
     const open = (e: Event) => {
@@ -167,7 +168,7 @@ function About({ p, many: towns, none, small, again }: { p: Player; many: boolea
       </section>}
       {p.said.length > 0 && <section>
         <h3>Τελευταία στον ασύρματο</h3>
-        <ul>{p.said.map((l) => <li key={l.id} className={l.strike ? 'bad' : undefined}><span className="soft">{at(l.at, CLOCK)}</span> {l.text || 'Δεν γράφτηκε.'}</li>)}</ul>
+        <ul>{p.said.map((l) => <li key={l.id} className={l.strike ? 'bad' : undefined}><span className="soft">{at(l.at, CLOCK)}</span> {l.text || (l.trouble ? 'Δεν γράφτηκε.' : 'Χωρίς λόγια.')}</li>)}</ul>
       </section>}
       {p.known.near.length > 0 && <section>
         <h3>Από την ίδια διεύθυνση ({n1(p.known.of)})</h3>

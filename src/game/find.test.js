@@ -33,7 +33,8 @@ test('few people look for a cab, but many for the first passenger of somebody ne
 test('somebody new soon finds one ahead, everybody else only after a while', () => {
   const next = (done) => { const f = alone(cab(done)); f.addHailer = ((add) => function (min, ...o) { return min === 80 ? add.call(this, min, ...o) : null; })(f.addHailer); return pass(f, 260)[0]; };
   assert.ok(next(0) < 8, 'the first one');
-  for (const r of RANKS) { const t = next(r.from || 1); assert.ok(t > r.quiet && t < r.quiet + 8, `${r.el}: ${t} s`); }
+  for (const r of RANKS) { const t = next(r.from || 1), quiet = r.quiet * (r.from ? 1.25 : 1); assert.ok(t > quiet && t < quiet + 8, `${r.el}: ${t} s`); } // a quarter longer after three rides
+  assert.ok(next(2) < 40 && next(3) > 115, 'and a beginner too');
 });
 test('nor does somebody wait who has driven for long, but never here', () => {
   const first = (o) => { const f = alone(Object.assign(cab(40), o)); f.addHailer = ((add) => function (min, ...o) { return min === 80 ? add.call(this, min, ...o) : null; })(f.addHailer); return pass(f, 30)[0]; };

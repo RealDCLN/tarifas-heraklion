@@ -21,6 +21,14 @@ const CUT = 2.5; // seconds without news, as far as this page has been awake: fr
 const ZEBRA = 60; // metres: our walkers on a crossing, for whom the city's cars should stop
 const STILL = 450; // milliseconds: whoever we have not heard of for so long has been standing there
 
+/** Who is drawn where not everybody can be: less is more. In metres, squared, but whoever is ahead counts as if at a third of the way, for that is where one drives to, and whoever is behind only counts in our own lane, for the mirror.
+    By plain distance those who stood beside us and behind took all the places on a weak phone: in one moment out of six, somebody on our own way and less than 50 m ahead was not drawn, and drivers ran into cars that came out of nothing.
+    u: metres ahead of us, w: to the side. */
+export function matters(u, w) {
+  const along = u > 0 ? u / 3 : w < 4 && u > -25 ? 0.8 * u : 3 * u, side = (u > 0 ? 0.8 : 1.2) * Math.max(0, w - 4);
+  return along * along + side * side;
+}
+
 export class Traffic extends Flow {
   /** count: how many of our own around us at an ordinary hour. most: to draw at once, besides the cabs of the other players. camera: what it does not see need not be drawn. */
   constructor(scene, city, nav, vehicles, clock, count, most, others = 0, camera = null) {
@@ -149,7 +157,7 @@ export class Traffic extends Flow {
     this.draw(dt);
     Object.assign(this, { cars: now, others, playerAt });
   }
-  /** Whoever the camera or a mirror can see, or no more than this computer can draw of them: the nearest. */
+  /** Whoever the camera or a mirror can see, or no more than this computer can draw of them: those who matter most, on the way ahead and where the driver looks. */
   choose(eye) {
     const { camera, cars, most } = this, seen = (this.seenNow ??= []);
     seen.length = 0;
@@ -158,14 +166,13 @@ export class Traffic extends Flow {
     if (camera) camera.getWorldDirection(_d);
     const flat = camera ? Math.hypot(_d.x, _d.z) : 0, fx = _d.x / flat, fz = _d.z / flat;
     for (const c of cars) {
-      const dx = c.x - eye.x, dz = c.z - eye.z;
-      c.far = dx * dx + dz * dz;
-      if (c.far > HERE * HERE && flat > 0.3) {
-        const x = c.x - from.x, z = c.z - from.z, u = x * fx + z * fz, back = -(dx * cs + dz * sn);
-        if (Math.abs(z * fx - x * fz) > u * wide + 12) {
-          if (Math.abs(dz * cs - dx * sn) > back * 0.55 + 6) continue;
-          c.far *= 3; // small, in a mirror
-        }
+      const dx = c.x - eye.x, dz = c.z - eye.z, ahead = dx * cs + dz * sn, side = Math.abs(dz * cs - dx * sn);
+      c.far = matters(ahead, side);
+      if (flat > 0.3) {
+        const x = c.x - from.x, z = c.z - from.z, u = x * fx + z * fz, w = Math.abs(z * fx - x * fz);
+        if (dx * dx + dz * dz > HERE * HERE && w > u * wide + 12) {
+          if (side > -ahead * 0.55 + 6) continue; // in no mirror either
+        } else c.far = Math.min(c.far, matters(u, w));
       }
       seen.push(c);
     }

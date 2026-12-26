@@ -5,7 +5,7 @@ import { test } from 'node:test';
 globalThis.location = new URL('http://localhost/?q=light');
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { kept: {}, getItem(k) { return this.kept[k] ?? null; }, setItem(k, v) { this.kept[k] = v; } };
-const { Fares } = await import('./fares.js'), { ENOUGH, STOP } = await import('./bumps.js'), { HALT, MAYBE, PUTOUT, sends } = await import('./out.js'), { PAYING } = await import('./tales.js'), { Tape } = await import('./tape.js'), { Refusal } = await import('./refuse.js'), { Answers } = await import('./answers.js'), { yesNo } = await import('./workshop.js');
+const { Fares } = await import('./fares.js'), { ENOUGH, STOP } = await import('./bumps.js'), { HALT, MAYBE, PUTOUT, doubts, sends } = await import('./out.js'), { PAYING } = await import('./tales.js'), { Tape } = await import('./tape.js'), { Refusal } = await import('./refuse.js'), { Answers } = await import('./answers.js'), { yesNo } = await import('./workshop.js'), { Talk } = await import('./talk.js');
 
 test('a plain order to get out is understood, a story with the same words is not', () => {
   for (const t of ['Κατέβα!', 'Κατέβα κάτω.', 'Κατεβείτε, παρακαλώ.', 'Άντε, κατέβα τώρα.', 'Εδώ κατεβαίνετε.', 'Βγες έξω!', 'Έξω!', 'Έξω από το ταξί μου.', 'Κατέβα σου λέω!', 'Θέλω να κατέβεις.', 'Get out!', 'Please get out of my cab.', 'Out!', 'This is your stop.']) assert.ok(sends(t) && MAYBE.test(t.replace('Out!', 'get out')), t);
@@ -21,6 +21,12 @@ test('among other sentences it is still an order, unless they are about somebody
 test('«φτάσαμε» is an order only near the destination', () => {
   for (const t of ['Φτάσαμε!', 'Ωραία, φτάσαμε.', 'Εδώ είμαστε.', "We're here."]) assert.deepEqual([sends(t, true), sends(t)], [true, false], t);
   assert.ok(!sends('Δεν φτάσαμε ακόμα.', true));
+});
+test('what may be an order is only worth a question: a kinder one, and what the machine makes of a soft «κατέβα»', () => {
+  for (const t of ['Θα σας αφήσω λίγο εδώ.', 'Καλησπέρα, θα σας αφήσω εδώ. Δεν μπορώ να προχωρήσω.', 'Να σας αφήσω εδώ;', 'Θα σ’ αφήσω εδώ έξω από τον ναό.', 'Εδώ θα σε κατεβάσω.', 'Σας αφήνουμε εδώ πέρα, ε;', 'Μέχρι εδώ.', 'Λοιπόν, ως εδώ ήταν.', 'Δεν πάω άλλο.', 'Τέλος διαδρομής!', 'I will drop you off here.']) assert.ok(doubts(t) && !sends(t), t);
+  for (const t of ['Κατευθείαν εδώ.', 'Κατευθείαν, μπορείς τώρα.', 'Κατευθείαν!', 'Άντε, κατευθείαν ρε.']) assert.deepEqual([doubts(t, true), doubts(t), sends(t)], [true, false, false], t);
+  for (const t of ['Δε θα σε αφήσω εδώ.', 'Δεν σας αφήνω εδώ, μην ανησυχείτε.', 'Πού θέλετε να σας αφήσω εδώ πέρα;', 'Και του λέω, θα σας αφήσω εδώ.', 'Θα σας αφήσω εκεί.', 'Αφήστε την τσάντα εδώ.', 'Μέχρι εδώ καλά τα πήγαμε.', 'Δεν πάει άλλο η κατάσταση.', 'Κατευθείαν;', 'Θα πάμε κατευθείαν.', 'Κατευθείαν στην Ομόνοια.', 'Κατευθείαν μπαμ κι έξω.', 'Ναι.', '', 'They said I will leave you here.']) assert.ok(!doubts(t, true), t);
+  for (const t of ['Αν είναι έτσι, τότε να σας αφήσω εδώ, τώρα που είναι κόκκινο και το φανάρι.', 'Is it all right if I leave you at the corner?']) assert.ok(MAYBE.test(t), 'a longer one is for the server');
 });
 
 /** A ride to a place at 0, 0, and the cab standing or moving somewhere on the way. talk: what the conversation is doing. */
@@ -167,6 +173,17 @@ test('the answer can be spoken, and a story is none', () => {
     f.out = (by) => outs.push(by), f.kick('voice');
     assert.equal(f.answers.hears(text), is !== undefined, text);
     assert.deepEqual(outs, is ? ['voice'] : [], text);
+  }
+});
+test('one that is not plain puts nobody out before the driver has said so', async () => {
+  for (const [x, stopFor, text, asks] of [[700, 0, 'Θα σας αφήσω εδώ.', true], [130, 3, 'Να σας αφήσω εδώ;', true], [700, 3, 'Κατευθείαν τώρα.', true], [700, 0, 'Κατευθείαν τώρα.', false]]) {
+    const { f, notes } = ride({ x }), outs = [], sent = [];
+    Object.assign(f, { stopFor, out: (by) => outs.push(by) });
+    const talk = Object.assign(Object.create(Talk.prototype), { f, g: f.g, state: 'thinking', note() {}, beat: () => 'ask', answer: async () => sent.push(text) });
+    Object.assign(f.tape, { heard: () => 0, done() {} });
+    await talk.turn(text, 0, []);
+    assert.deepEqual([!!f.sure, outs, sent.length, notes.filter(([n]) => n === 'kick').length], [asks, [], +!asks, +asks], text);
+    if (asks) await talk.turn('Κατευθείαν ρε!', 0, []), assert.deepEqual([outs, sent], [['voice'], []], 'said again it is a yes');
   }
 });
 test('whoever wants to get out sells nothing any more, not even to a yes that comes late', async () => {

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { built } from '@/lib/city';
 import { moment } from '@/lib/crowd';
 import { RATE, total, type Day } from '@/lib/money';
@@ -8,13 +8,13 @@ import { testing } from '@/lib/pay';
 import { type Kind, PASS, kind, played, rate, sorts } from '@/lib/sold';
 import { answered } from '@/lib/stats';
 import { Columns, Flow, Key, type Mark, Strip } from '../charts';
-import { Head } from '../head';
+import { Back, Head } from '../head';
 import { arrived, earned, payers, sales, waits } from '../kept';
-import { CLOCK, at, cents, dayName, euro, n1, pick } from '../say';
+import { CLOCK, SPANS, along, at, cents, euro, n1, pick, span } from '../say';
 import { PASSES } from '../words';
 
 export const metadata: Metadata = { title: 'Έσοδα και κέρδος' };
-const DAYS = [7, 14, 30, 90], ROWS = 14, HOUR = 3600e3; // so many days have a row of their own where every payment is a mark
+const ROWS = 14, HOUR = 3600e3; // so many days have a row of their own where every payment is a mark
 const COSTS = [['vat', 'ΦΠΑ'], ['stripe', 'Stripe'], ['claude', 'Claude'], ['voice', 'Φωνή'], ['server', 'Διακομιστής']] as const, TAKES: Record<(typeof COSTS)[number][0], string> = { vat: 'ο ΦΠΑ', stripe: 'η Stripe', claude: 'η Claude', voice: 'η φωνή', server: 'ο διακομιστής' };
 const COLOR: Record<Kind, string> = { short: 'var(--p7)', long: 'var(--p30)', deal: 'var(--p30)', fine: 'var(--pfine)' }, BEFORE = ['Καθόλου', 'Ως 10 λεπτά', '10 λεπτά ως 2 ώρες', 'Πάνω από 2 ώρες'];
 const percent = (v: number) => `${n1(v * 100)}%`, times = (n: number) => (n === 1 ? '1 αγορά' : `${n1(n)} αγορές`), hours = (h: number) => (h < 1 ? `${n1(Math.round(h * 60))} λεπτά` : `${n1(Math.round(h))} ώρες`);
@@ -29,12 +29,12 @@ const Row = ({ d, name }: { d: Day; name: string }) => (
 
 /** What the players paid and what is left of it: where it goes, what sells, when they buy, and whether a queue makes them. */
 export default async function Page({ searchParams }: PageProps<'/admin/money'>) {
-  await requireAdmin();
-  const days = pick((await searchParams).days, DAYS, 14), now = Date.now(), [cash, today, list, spans, who, came] = await Promise.all([earned(days), answered(), sales(days), waits(days), payers(days), arrived(days)]);
+  await requireReader();
+  const days = pick((await searchParams).days, SPANS, 14), now = Date.now(), [cash, today, list, spans, who, came] = await Promise.all([earned(days), answered(), sales(days), waits(days), payers(days), arrived(days)]);
   const sum = total(cash.list), known = cash.list.filter((d) => cash.since && d.day >= cash.since), of = (d: Day, n: number) => (cash.since && d.day >= cash.since ? Math.round(n * 100) / 100 : null), most = [...COSTS].sort((a, b) => sum[b[0]] - sum[a[0]])[0][0];
-  const sold = sorts(list), best = Math.max(...sold.map((s) => s.paid), 0.01), starts = cash.list.map((d) => moment(`${d.day} 00:00`)!), r = rate(list, spans, starts[0], now), bins = played(list), top = Math.max(...bins, 1);
-  const strip = cash.list.slice(-ROWS).map((d, i, shown) => {
-    const from = starts[cash.list.length - shown.length + i], to = Math.min(from + 24 * HOUR, now);
+  const sold = sorts(list), best = Math.max(...sold.map((s) => s.paid), 0.01), hourly = days === 1, names = along(cash.list), starts = [...new Set(cash.list.map((d) => d.day.slice(0, 10)))].map((d) => moment(`${d} 00:00`)!), r = rate(list, spans, hourly ? now - 24 * HOUR : starts[0], now), bins = played(list), top = Math.max(...bins, 1);
+  const strip = starts.slice(-ROWS).map((from, i, shown) => {
+    const to = Math.min(from + 24 * HOUR, now);
     return {
       name: at(from + 12 * HOUR, { weekday: 'short', day: 'numeric' }), today: i === shown.length - 1,
       bands: spans.flatMap(([a, b]): [number, number][] => (a < to && b > from ? [[(Math.max(a, from) - from) / HOUR, (Math.min(b, to) - from) / HOUR]] : [])),
@@ -46,18 +46,18 @@ export default async function Page({ searchParams }: PageProps<'/admin/money'>) 
     <>
       <Head title="Χρήματα">
         {built().length > 1 && <span className="sign all">Όλες οι πόλεις</span>}
-        <nav className="pick" aria-label="Διάστημα">{DAYS.map((d) => <Link key={d} href={`/admin/money?days=${d}`} aria-current={d === days ? 'true' : undefined}>{d} μέρες</Link>)}</nav>
+        <Back days={days} to={(d) => `/admin/money?days=${d}`} />
       </Head>
       {testing() && <p className="note bad">Η Stripe έχει δοκιμαστικό κλειδί: τα έσοδα δεν είναι αληθινά.</p>}
       <div className="board">
         <div className="tiles t4">
           <Link className="tile" href="/admin/money/sales"><span>Έσοδα</span><b>{cents(sum.paid)}</b><small>{sum.sold === 1 ? '1 πληρωμή' : `${n1(sum.sold)} πληρωμές`}{sum.sold > 0 && ` · ${cents(sum.paid / sum.sold)} η καθεμία`}</small></Link>
-          <div className="tile"><span>Κέρδος, περίπου</span><b className={sum.profit < 0 ? 'bad' : 'good'}>{cents(sum.profit)}</b><small>{sum.paid > 0 ? `${percent(sum.profit / sum.paid)} των εσόδων` : `σε ${known.length === 1 ? '1 μέρα' : `${known.length} μέρες`}`}</small></div>
+          <div className="tile"><span>Κέρδος, περίπου</span><b className={sum.profit < 0 ? 'bad' : 'good'}>{cents(sum.profit)}</b><small>{sum.paid > 0 ? `${percent(sum.profit / sum.paid)} των εσόδων` : `σε ${hourly ? span(1) : known.length === 1 ? '1 μέρα' : `${known.length} μέρες`}`}</small></div>
           <div className="tile"><span>Πλήρωσαν</span><b>{came.now.players ? percent(who.players / came.now.players) : '–'}</b><small>{n1(who.players)} από {n1(came.now.players)} παίκτες</small></div>
           <div className="tile"><span>Μια απάντηση πελάτη κοστίζει</span><b>{today.each === null ? '–' : `${n1((today.each * 100) / RATE)} λεπτά`}</b><small>{n1(today.answers)} απαντήσεις σήμερα</small></div>
         </div>
         <section className="c7">
-          <header><h2>Πού πάνε τα χρήματα</h2><span className="soft">{days} μέρες, σε ευρώ</span></header>
+          <header><h2>Πού πάνε τα χρήματα</h2><span className="soft">{span(days)}, σε ευρώ</span></header>
           {sum.paid > 0 ? <>
             <p className="lead">{sum.profit >= 0 ? <>Από κάθε ευρώ που πληρώνουν οι παίκτες μένουν <b>{n1(Math.round((sum.profit / sum.paid) * 100))} λεπτά</b>.</> : <>Για κάθε ευρώ που πληρώνουν οι παίκτες ξοδεύονται <b>{cents(1 - sum.profit / sum.paid)}</b>.</>} Τα πιο πολλά τα παίρνει {TAKES[most]}.</p>
             <Flow steps={[['Έσοδα', sum.paid], ...COSTS.map(([k, name]): [string, number] => [name, sum[k]])]} say={euro} />
@@ -72,10 +72,10 @@ export default async function Page({ searchParams }: PageProps<'/admin/money'>) 
           <p className="under">{who.ever ? `Από τους ${n1(who.ever)} που έχουν πληρώσει ως τώρα, ${who.again === 1 ? 'ένας πλήρωσε' : `${n1(who.again)} πλήρωσαν`} πάνω από μία φορά.` : 'Κανείς δεν έχει πληρώσει ακόμα.'}</p>
         </section>
         <section>
-          <header><h2>Έσοδα και κέρδος την ημέρα</h2><span className="soft">το κέρδος χωρίς ΦΠΑ, Stripe, Claude, φωνή και διακομιστή</span></header>
+          <header><h2>Έσοδα και κέρδος {hourly ? 'ανά ώρα' : 'την ημέρα'}</h2><span className="soft">το κέρδος χωρίς ΦΠΑ, Stripe, Claude, φωνή και διακομιστή</span></header>
           <Key of={[['Έσοδα', 'var(--data)'], ['Κέρδος', 'var(--ok)'], ['Ζημιά', 'var(--bad)']]} />
-          <Columns tall={230} wide={20} side colors={['var(--data)', 'var(--ok)']} unit={euro} top={(v) => n1(Math.round(v))} tops={[cash.list.length - 1]} lines={5} ends={cash.list.map((d) => dayName(d.day).split(' ').slice(0, 2).join(' '))}
-            data={cash.list.map((d) => ({ at: dayName(d.day), n: [of(d, d.paid), of(d, d.profit)], more: cash.since && d.day >= cash.since ? `${d.profit < 0 ? 'Ζημιά' : 'Κέρδος'} ${cents(Math.abs(d.profit))}, ${d.sold === 1 ? '1 πληρωμή' : `${d.sold} πληρωμές`}` : undefined }))} />
+          <Columns tall={230} wide={20} side colors={['var(--data)', 'var(--ok)']} unit={euro} top={(v) => n1(Math.round(v))} tops={[cash.list.length - 1]} lines={5} ends={names.ends}
+            data={cash.list.map((d, i) => ({ at: names.at[i], n: [of(d, d.paid), of(d, d.profit)], more: cash.since && d.day >= cash.since ? `${d.profit < 0 ? 'Ζημιά' : 'Κέρδος'} ${cents(Math.abs(d.profit))}, ${d.sold === 1 ? '1 πληρωμή' : `${d.sold} πληρωμές`}` : undefined }))} />
         </section>
         <section className="c8">
           <header><h2>Πότε αγοράζουν</h2><span className="soft">κάθε σημάδι είναι μία αγορά, στην ώρα της</span></header>
@@ -96,13 +96,13 @@ export default async function Page({ searchParams }: PageProps<'/admin/money'>) 
           <table className="bars"><tbody>{BEFORE.map((name, i) => <tr key={name}><td>{name}</td><td><i className="meter" style={{ width: `${(bins[i] / top) * 100}%` }} /></td><td className="n"><b>{n1(bins[i])}</b></td></tr>)}</tbody></table>
         </section>
         <section>
-          <header><h2>Ανά ημέρα</h2><Link className="onward right" href="/admin/money/prices">Πώς βγαίνει το κέρδος →</Link></header>
+          <header><h2>Ανά {hourly ? 'ώρα' : 'ημέρα'}</h2><Link className="onward right" href="/admin/money/prices">Πώς βγαίνει το κέρδος →</Link></header>
           <div className="wide"><table className="sums">
-            <thead><tr><th>Ημέρα</th><th className="n">Πληρωμές</th><th className="n">Έσοδα</th>{COSTS.map(([k, name]) => <th key={k} className="n">{name}</th>)}<th className="n">Κέρδος</th></tr></thead>
-            <tbody>{[...known].reverse().map((d) => <Row key={d.day} d={d} name={dayName(d.day)} />)}</tbody>
+            <thead><tr><th>{hourly ? 'Ώρα' : 'Ημέρα'}</th><th className="n">Πληρωμές</th><th className="n">Έσοδα</th>{COSTS.map(([k, name]) => <th key={k} className="n">{name}</th>)}<th className="n">Κέρδος</th></tr></thead>
+            <tbody>{cash.list.map((d, i) => known.includes(d) && <Row key={d.day} d={d} name={names.at[i]} />).reverse()}</tbody>
             {known.length > 1 && <tfoot><Row d={sum} name="Σύνολο" /></tfoot>}
           </table></div>
-          <p className="under">Σήμερα οι πελάτες άκουσαν {n1(today.answers)} απαντήσεις.{today.friends > 0 && ` Οι ${n1(today.friends)} ήταν με δωρεάν κωδικό.`}{today.own > 0 && ` Άλλες ${n1(today.own)} άκουσαν με δικά τους κλειδιά, χωρίς κόστος για εμάς.`}</p>
+          <p className="under">{hourly && 'Πόσο κοστίζουν η Claude και η φωνή το ξέρουμε μόνο ανά ημέρα: εδώ μοιράζεται στις ώρες όπως οι απαντήσεις των πελατών. '}Σήμερα οι πελάτες άκουσαν {n1(today.answers)} απαντήσεις.{today.friends > 0 && ` Οι ${n1(today.friends)} ήταν με δωρεάν κωδικό.`}{today.own > 0 && ` Άλλες ${n1(today.own)} άκουσαν με δικά τους κλειδιά, χωρίς κόστος για εμάς.`}</p>
         </section>
       </div>
     </>

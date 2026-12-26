@@ -6,7 +6,8 @@ import { CUTS, KEEP, SPAN } from '@/lib/moderate';
 import { DEAR, PLAIN } from '@/lib/passes';
 import { sells } from '@/lib/pay';
 import { settled } from '@/lib/settings';
-import { MAIL, shared } from '@/lib/site';
+import { MAIL } from '@/lib/site';
+import { shared } from '@/app/shared';
 import * as FINE from '@/src/game/fine.js';
 import { lasts } from '@/src/game/lasts.js';
 import { CHANGED, Us } from '../us';
@@ -19,7 +20,7 @@ const PRICES = PLAIN.map((p) => price(p.cents)).join(' ή ');
 export default async function Page() {
   await connection(); // the keys may have come after the last build
   const shop = sells() || key('SELLER'); // Stripe wants to read about the pass before it lets anybody pay
-  const { fine, radio, moderate, friends } = await settled().catch(() => ({ fine: false, radio: 0, moderate: false, friends: 'on' })); // while an admin has it closed there is not a word about it
+  const { fine, radio, moderate, tape, friends } = await settled().catch(() => ({ fine: false, radio: 0, moderate: false, tape: false, friends: 'on' })); // while an admin has it closed there is not a word about it
   const mail = <a href={`mailto:${MAIL}`}>{MAIL}</a>;
   return (
     <main>
@@ -47,7 +48,7 @@ export default async function Page() {
       <p>Όσα λέτε είναι δικά σας. Μας επιτρέπετε να τα χρησιμοποιούμε για να λειτουργεί και να βελτιώνεται το παιχνίδι, και να δημοσιεύουμε ατάκες ανώνυμα. Αν δείτε δική σας και δεν τη θέλετε, γράψτε μας και την κατεβάζουμε.</p>
       {!!radio && moderate && <>
         <h2>Στον ασύρματο</h2>
-        <p>Όσα λέτε στους άλλους οδηγούς γράφονται σε κείμενο, τα ελέγχει τεχνητή νοημοσύνη και σβήνονται σε {KEEP} ώρες. Για επίθεση ή επανειλημμένες προσβολές σε παίκτη, μίσος ή ακραίες χυδαιότητες, ή αν ζητήσετε ή δώσετε στοιχεία επικοινωνίας, δεν μιλάτε στον ασύρματο για {CUTS[0].is}, τη δεύτερη φορά μέσα σε {SPAN} μέρες για {CUTS[1].is} και κάθε επόμενη για {CUTS[2].is}, και με πάσο. Στους πελάτες μιλάτε όπως πριν.</p>
+        <p>Όσα λέτε στους άλλους οδηγούς γράφονται σε κείμενο, τα ελέγχει τεχνητή νοημοσύνη και σβήνονται σε {KEEP} ώρες.{tape && ` Ο ασύρματος ηχογραφείται για λόγους ασφαλείας, και ο ήχος σβήνεται κι αυτός σε ${KEEP} ώρες.`} Για επίθεση ή επανειλημμένες προσβολές σε παίκτη, μίσος ή ακραίες χυδαιότητες, ή αν ζητήσετε ή δώσετε στοιχεία επικοινωνίας, δεν μιλάτε στον ασύρματο για {CUTS[0].is}, τη δεύτερη φορά μέσα σε {SPAN} μέρες για {CUTS[1].is} και κάθε επόμενη για {CUTS[2].is}, και με πάσο. Στους πελάτες μιλάτε όπως πριν.</p>
         <p>Κάποιες ώρες μπορεί να μιλάνε μόνο όσοι έχουν αγοράσει πάσο, ή κανείς.</p>
       </>}
       {shop && <>

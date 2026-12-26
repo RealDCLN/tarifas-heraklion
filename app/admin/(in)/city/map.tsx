@@ -10,6 +10,7 @@ import { NAME } from '@/src/game/fine.js';
 import { FIRST, remember } from '@/src/cities/signs.js';
 import { send, stand } from '@/src/game/sent.js';
 import type { Overview } from '@/src/ui/overview.js';
+import { Only, useEdits } from '../only';
 import { Acts, Who } from '../player';
 import { at, euro, n1 } from '../say';
 
@@ -37,7 +38,7 @@ const Plate = ({ t }: { t: Driver }) => <i className={'plate' + (t.idle || t.awa
 
 /** From here an admin drives, in another tab. The place goes along in the browser, not in the address: a link that starts somewhere else would soon be everybody's. */
 const Go = ({ city, spot, children, plain }: { city: Id; spot: Spot | null; children: string; plain?: boolean }) =>
-  spot ? <a className={plain ? 'plain' : 'go'} href={city === FIRST ? '/' : `/admin/in/${city}?drive`} target="_blank" title="Ανοίγει το παιχνίδι σε άλλη καρτέλα. Χρειάζεστε ελεύθερη άδεια ή κωδικό, όπως όλοι." onClick={() => (send(spot, city), remember(city))}>{children}</a> : <p className="soft">Εδώ κοντά δεν υπάρχει ανοιχτός δρόμος για να ξεκινήσετε.</p>;
+  !useEdits() ? null : spot ? <a className={plain ? 'plain' : 'go'} href={city === FIRST ? '/' : `/admin/in/${city}?drive`} target="_blank" title="Ανοίγει το παιχνίδι σε άλλη καρτέλα. Χρειάζεστε ελεύθερη άδεια ή κωδικό, όπως όλοι." onClick={() => (send(spot, city), remember(city))}>{children}</a> : <p className="soft">Εδώ κοντά δεν υπάρχει ανοιχτός δρόμος για να ξεκινήσετε.</p>;
 
 /** Whether they have paid. Who drives for nothing and never has gets no sign. */
 const Signs = ({ d: { bought, pass } }: { d: Cabbie }) => (
@@ -246,7 +247,7 @@ export function City({ city, drivers, radio }: { city: Id; drivers: Cabbie[]; ra
           <li><i className="crowd" />Πορεία</li>
           <li><i className="tram" />Τραμ</li>
           {checks > 0 && <li><i className="check" />Αλκοτέστ, {checks} τώρα</li>}
-          {m && <li className="soft">Στην πόλη είναι {clock(m.hour)}{m.rains && ' και βρέχει'}. Πατήστε όπου θέλετε στον χάρτη για να οδηγήσετε από εκεί.</li>}
+          {m && <li className="soft">Στην πόλη είναι {clock(m.hour)}{m.rains && ' και βρέχει'}.<Only> Πατήστε όπου θέλετε στον χάρτη για να οδηγήσετε από εκεί.</Only></li>}
         </ul>
       </footer>
     </section>

@@ -43,11 +43,21 @@ export function where(headers: Headers) {
   return sign('ip' + new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' }) + home(ip)).slice(0, 16);
 }
 
-/** Adds to today's counts. */
+const HOURLY = /^(open$|friends:)/;
+/** Adds to today's counts. What nothing else in the database has the time of is counted by the hour as well, as hour:19:open, for the last 24 hours in /admin (lib/period.ts). */
 export async function count(entries: Record<string, number>) {
-  const values = Object.entries(entries).filter(([, n]) => n > 0).map(([k, n]) => ({ day: today as never, key: k, n: Math.round(n) }));
+  const some = Object.entries(entries).filter(([, n]) => n > 0).map(([key, n]) => ({ day: today as never, key, n: Math.round(n) }));
+  const values = [...some, ...some.filter((v) => HOURLY.test(v.key)).map((v) => ({ ...v, key: sql`'hour:' || to_char(now() at time zone 'Europe/Athens', 'HH24:') || ${v.key}::text` as never }))];
   if (values.length) await (await db()).insert(usage).values(values).onConflictDoUpdate({ target: [usage.day, usage.key], set: { n: sql`${usage.n} + excluded.n` } });
 }
+
+/** Counts one more. How many there are now. */
+export async function tally(name: string) {
+  const [r] = await rows<{ n: number }>(sql`insert into usage (day, key, n) values (${today}, ${name}, 1) on conflict (day, key) do update set n = usage.n + 1 returning n`);
+  return r.n;
+}
+/** The same, and whether that is too many. */
+export const enough = async (name: string, most: number) => (await tally(name)) > most;
 
 // per day: one player, and one address (a family, a café, and on mobile networks a few hundred strangers)
 const LIMITS = {
@@ -129,4 +139,4 @@ export async function crowded(headers: Headers, what: keyof typeof CROWD = 'star
   return r.n > CROWD[what];
 }
 /** Drops what was only counted for the limits. */
-export const sweep = () => rows(sql`delete from usage where day < ${today} - 2 and (key like 'player:%' or key like 'ip:%' or key like 'login:%')`).then(() => {}, () => {});
+export const sweep = () => rows(sql`delete from usage where day < ${today} - 2 and (key like 'player:%' or key like 'ip:%' or key like 'login:%' or key like 'hour:%')`).then(() => {}, () => {});

@@ -3,7 +3,7 @@
 //   quick  Jev: which recorded reaction fits, and is a full answer due?
 //   think  Claude: the passenger's own words
 //   judge  Claude Haiku: marks for the whole conversation
-//   words, doubt, referee, appeal, insults  ElevenLabs, Jev, Claude Haiku and Claude: what drivers say to each other on the wireless (lib/moderate.ts)
+//   words, doubt, referee, appeal, insults, young, pack  ElevenLabs, Jev, Claude Haiku and Claude: what drivers say to each other on the wireless (lib/moderate.ts)
 //   voice  ElevenLabs: those words, spoken
 import type Anthropic from '@anthropic-ai/sdk';
 import { existsSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { MAYBE } from '../../src/game/out.js';
 import { MARKS, WHICH, court, judge, noAsk, outAsk, passenger, quickAsk, scene, type Local, type Person, type Question, type Said } from './ask';
-import { DOUBTS, INSULTS, ROLE, RULING, appeal, asked, game, insults, often, sieve, talked, type Air, type Heard, type Ruling } from './referee';
+import { DOUBTS, INSULTS, PACKED, ROLE, RULING, YOUNG, appeal, asked, game, insults, numbered, often, pack, sieve, talked, young, type Air, type Heard, type Ruling } from './referee';
 import { RATE, VOICE } from './voices';
 
 export const MODEL = 'claude-opus-5-6';
@@ -185,12 +185,16 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     /** Whether it could be a strike. before: what was said just before it. */
     referee: (said: Heard, before: Heard[]) => small<Ruling>({ rules: sieve(there()), content: asked(said, before), schema: RULING, what: 'ruling' }),
     /** Whether it is one: the large one has the last word. again: the same recording, written down once more. If the large one does not answer the small one has to do. */
-    appeal(said: Heard, again: string, before: Heard[]) {
-      const f = { rules: appeal(there()), content: asked(said, before, again), schema: RULING, what: 'ruling' };
+    appeal(said: Heard, again: string, before: Heard[], hunted = false) {
+      const f = { rules: appeal(there()), content: asked(said, before, again, hunted), schema: RULING, what: 'ruling' };
       return large<Ruling>(f).catch(() => small<Ruling>(f));
     },
     /** In which of their last lines somebody insults another driver: the large one only. talk, again: see `talked`. */
     insults: (talk: Parameters<typeof talked>[0], again: string) => large<{ lines: number[]; why: string }>({ rules: insults(there()), content: talked(talk, again), schema: INSULTS, what: 'list' }),
+    /** Whether somebody has said that they are a child. Only asked when the words look like it (lib/shield.ts). */
+    young: (said: Heard, again: string, before: Heard[]) => large<{ young: boolean; why: string }>({ rules: young(there()), content: asked(said, before, again), schema: YOUNG, what: 'age' }),
+    /** Whether several go for one: whom, and in which of these lines. */
+    pack: (talk: Heard[]) => large<{ target: number; lines: number[]; why: string }>({ rules: pack(there()), content: numbered(talk), schema: PACKED, what: 'pack' }),
     /** A live voice. It connects at once, while the words are still being written. */
     voice(who: string, english: boolean, format = `pcm_${RATE}`) {
       const id = VOICE[who], ws = new WebSocket(`wss://api.elevenlabs.io/v1/text-to-dialogue/stream-input?model_id=eleven_v4_turbo&output_format=${format}&language_code=${english ? 'en' : 'el'}`);

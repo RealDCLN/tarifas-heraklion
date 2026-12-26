@@ -211,7 +211,7 @@ export default {
     ['Μαρίνα Θεσ/νίκης', '', 'στην Αρετσού', 'Aretsou', at(700, 6480)],
     ['Νέα Κρήνη', 'station', 'στη Νέα Κρήνη', 'Nea Krini', at(1500, 6950)],
     ['Παλατάκι (Κυβερνείο)', '', 'στο Παλατάκι, στο Καραμπουρνάκι', 'the Palataki'],
-    ['Αερολιμένας Μακεδονία', '', 'στο αεροδρόμιο', 'the airport', at(2950, 11920), at(2947, 11904)],
+    ['Αερολιμένας Μακεδονία', '', 'στο αεροδρόμιο', 'the airport', at(3018, 12030), at(3049, 12000)], // the doors of the arrivals: the way there is the one that the boards show
   ],
   tall: /^(Λεωφόρος Στρατού|Στρατού|Εθνικής Αμύνης|Βασιλέως Γεωργίου Α΄?|Βασιλίσσης Όλγας|Μεγάλου Αλεξάνδρου|Δεσπεραί|Ανθέων|Αγγελάκη|Τρίτης Σεπτεμβρίου|Γ' Σεπτεμβρίου)$/,
   /** Colder winters than in Athens: of the 45,000 trees in the streets most lose their leaves, and only 1,350 are bitter oranges. slim: where a crown has no room before the balconies, a privet (kind 8 here).
@@ -306,6 +306,10 @@ export default {
   /** The airport's terminal: its outline has the roofs over both roads to the departures in it. */
   walled: { r18101730: ['w1317852977', 'w1319271186', 'w1319271187', 'w1317852976'] },
   passable: true,
+  /** The road to the departures is a bridge along the whole terminal: it stays one floor up from its first door to its last, and does not come down between the lanes that run under it. */
+  level: ({ x, z }) => Math.hypot(x - 2990, z - 11930) < 260,
+  /** What the map calls a bridge and is the way down from one: from the last door of the departures. */
+  ramps: [[3173, 12145]],
   /** Εγνατία at Παναγίας Δεξιάς: OpenStreetMap has lights for people on the side street, and none on the avenue; drivers say that there are none. */
   unlit: [[1004, 96.8]],
   /** All the big streets had their green together there and stood in each other's way: tools/swaps.mjs. Of 270 junctions tried in the traffic model these eight get much better:
@@ -315,6 +319,7 @@ export default {
     [225, -894, 'Καραολή και Δημητρίου των Κυπρίων'], [-325, -1266, 'Αγίου Δημητρίου'], [-293, -1244, 'Αγίου Δημητρίου'], [698, 5514, 'Χηλής'],
     [-1804, -3172, 'Δενδροποτάμου'], [-1778, -3186, 'Δενδροποτάμου'],
     [2871, 3866, 'Νικάνορος'], [2867, 3845, 'Νικάνορος'],
+    [-786, -788, ''], [-848, -771, ''], // the two slip roads by Politechniou and 26is Oktovriou, in four hours of the day: waits of over two minutes 104 -> 17, 24 % more cars
   ],
   landmarks: LANDMARKS,
 };

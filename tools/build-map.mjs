@@ -550,7 +550,8 @@ if (SOUTH) railLines.push(...railway(rails, { ...alongside, on: (x, z) => !onCen
 trams = CITY.id === 'athens' ? tram(SOUTH ? JSON.parse(fs.readFileSync(path.join(RAW, 'rail.json'), 'utf8')).elements : rails, alongside) : null;
 if (trams && !SOUTH) lay(trams.data, nav), log('tram', trams.data.lines.map((l) => `${l.to} ${l.stops.length} stops`).join(', '), 'tracks moved by up to', trams.moved.toFixed(1), 'm');
 /** Where one road runs over another, or over the tram. The streets of the centre of Athens stay as they are. */
-const raise = (tracks) => { for (const [e, up] of lift(edges, { fixed: (e) => SOUTH && e.i < base.edges.length, tracks, names, log })) e.up = nav.edges[e.i].up = up; };
+const raise = (tracks) => { for (const [e, up] of lift(edges, { fixed: (e) => SOUTH && e.i < base.edges.length, tracks, names, level: PLACE.level, log })) e.up = nav.edges[e.i].up = up; };
+for (const [x, z] of (!SOUTH && PLACE.ramps) || []) { const { e } = nearestEdge(x, z, 8, (o) => o.cls < 6); e.tags = { ...e.tags, bridge: undefined, layer: undefined }; }
 if (SEA && !SOUTH) raise([]);
 if (SOUTH) {
   // the centre's as players have it, and what goes on from there

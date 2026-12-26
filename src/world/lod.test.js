@@ -52,6 +52,21 @@ test('all that is in the picture is drawn, once and where it stands, and most of
   }
   assert.ok(most < t.all.length * 0.45, `${most} of ${t.all.length}`);
 });
+test('where shadows are short, only what stands near the picture throws one, and nobody misses those that would have been in it', () => {
+  const t = town(), throws = 1.5, sight = new Sight([t.lod], () => throws), mirror = { fov: 17, aspect: 3.3, far: 240 };
+  let most = 0;
+  for (let k = 0; k < 160; k++) {
+    const x = Math.sin(k / 9) * 60, z = k * 1.3 - 100, yaw = k * 0.05 + Math.sin(k / 5), front = eye(x, z, yaw), rear = eye(x, z, yaw + Math.PI, mirror);
+    t.lod.update(x, z), sight.look(front, rear), sight.shadows();
+    const now = drawn(t, shade), ids = new Set(now.map((o) => o.id));
+    assert.equal(ids.size, now.length, 'one of them twice');
+    for (const o of now) assert.ok(Math.abs(o.x - t.all[o.id].x) + Math.abs(o.z - t.all[o.id].z) < 1e-3, 'somebody else’s colour');
+    // the sun can stand anywhere: a thing is three metres high, and the tip of its shadow that far away on any side
+    for (const o of t.all) for (let a = 0; a < 6; a++) assert.ok(!seen(front, { x: o.x + Math.cos(a) * 3 * throws, z: o.z + Math.sin(a) * 3 * throws }) || ids.has(o.id), `the shadow of ${o.id} is missing at ${k}`);
+    most = Math.max(most, now.length);
+  }
+  assert.ok(most < t.all.length * 0.75, `${most} of ${t.all.length}`);
+});
 test('nothing is sent to the card while the cab stands, and a chunk that goes takes its own away', () => {
   const t = town(), a = eye(0, 0, 0), b = eye(0, 0, Math.PI), sent = () => [...t.chunks.map((c) => c.mesh), t.lod.steps[0].mesh].reduce((n, q) => n + q.instanceMatrix.version, 0);
   t.lod.update(0, 0), t.sight.look(a, b);

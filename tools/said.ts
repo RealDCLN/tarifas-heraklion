@@ -2,10 +2,11 @@
 // The lines are those of `own` in lib/prompts.ts and the city's questions, without what Athens says as well: that has its recording. Nothing here spends credits: record what is missing elsewhere, one file for each, named after its id. Whatever is not in the list the server records by itself, for the players' credits.
 // usage: npx tsx tools/said.ts thessaloniki            what is missing, as [{ id, who, text }]: text is what the voice is given to read
 //        npx tsx tools/said.ts thessaloniki <folder>   takes <id>.mp3 out of it
+// «guests» in place of a city: what the rare passengers say, in every city (src/game/guests.js), with the seconds in src/game/guests-said.json. The server never records any of that.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { Id } from '../lib/city';
-import { LATER, own } from '../lib/prompts';
+import { LATER, own, rare } from '../lib/prompts';
 import { type Line, ways } from '../lib/spoken';
 import { CITIES } from '../src/cities/all.js';
 import { FIRST } from '../src/cities/signs.js';
@@ -19,17 +20,27 @@ const TONES: Record<string, string[]> = {
   sighs: ['Μία ώρα έψαχνα να παρκάρω χθες στο κέντρο.', 'Το γόνατο το πληρώνεις μετά.', 'Με ανέβασαν πάλι το ενοίκιο.', 'Τριάντα χρόνια το περίμενα το μετρό.', 'Με πήρε ο Βαρδάρης την ομπρέλα.'],
   surprised: ['Μη με το λέτε!'], nervous: ['Μη με το κάνετε αυτό. Βάζω τρία ευρώ παραπάνω.', '…Μη με το λέτε έτσι. Έχω πάρει δάνειο.'],
 };
+/** The rare passengers play more: how each of their lines is read, where not as it stands. */
+const PLAYED = [
+  '[deadpan] Αυτό που κρατάω; Φρέντο είναι. Φραπέ δεν ξέρω κανέναν.', 'Από πού έρχομαι; [deadpan] Επικαλούμαι το δικαίωμα της σιωπής.', 'Πρόβατα έχω, ναι. Πόσα; [deadpan] Επικαλούμαι το δικαίωμα της σιωπής.', '[curious] Πού; Πείτε μου, τα ψάχνω.', '[deadpan] Δεν είδα τίποτα. Ούτε εσείς.', '[whispers] Δεν το είπα εγώ.', '[deadpan] Επικαλούμαι το δικαίωμα της σιωπής.',
+  '[excited] Γεια σας, αγάπες μου! [deadpan] Όχι εσείς.', '[excited] Παιδιά, είμαι σε αυθεντικό ταξί. Μυρίζει κανονικά!', '[softly] Μη μιλάτε για λίγο. Κάνω στιγμή χαλάρωσης.', '[excited] Το πήρα! Το ξανακάνουμε λίγο πιο αργά;', '[excited] Φτάσαμε! Σταματήστε όπου έχει καλό φως.', '[disappointed] Εντάξει. Αλλά θα σας κόψω από το βίντεο.', '[cheerfully] Σας έβαλα. Το είδαν τρεις. Ο ένας είναι η μαμά μου.',
+  '[hurried] Έχω τσεκ ιν σε δέκα λεπτά και δεν έχω βάλει κρεβάτι.', '[cheerfully] Υπόγειο δεν το λέμε. Το λέμε φωτεινό ημιυπόγειο με χαρακτήρα. Ο χαρακτήρας είναι η υγρασία.', '[curious] Αυτό το ταξί πόσα άτομα κοιμίζει;', '[cheerfully] Αυθεντική γειτονιά. Παλιά έμενε και κόσμος.', '[deadpan] Μικροφθορά. Θα το γράψω ρουστίκ.', '[cheerfully] Πέντε αστέρια εσείς, πέντε κι εγώ. Έτσι δουλεύει.',
+];
+const played = new Map(PLAYED.map((l) => [l.replace(/\[[a-z ]+\] /g, ''), l]));
 const tone = new Map(Object.entries(TONES).flatMap(([how, lines]) => lines.map((l) => [l, how])));
-const read = (text: string) => (tone.has(text) ? `[${tone.get(text)}] ` : '') + READ.reduce((t, [from, to]) => t.replace(from, to), text[0].toUpperCase() + text.slice(1));
+const SLOW = 'frapes'; // left alone, his voice is faster than any other in the game
+const read = (text: string, who?: string) => (who === SLOW ? '[slowly] ' : '') + (played.get(text) ?? plain(text));
+const plain = (text: string) => (tone.has(text) ? `[${tone.get(text)}] ` : '') + READ.reduce((t, [from, to]) => t.replace(from, to), text[0].toUpperCase() + text.slice(1));
 
-const [id, from] = process.argv.slice(2) as [Id, string?], { talk } = CITIES[id], path = (p: string) => fileURLToPath(new URL('../' + p, import.meta.url)), list = path(`src/cities/${id}/said.json`);
+const [id, from] = process.argv.slice(2) as [Id | 'guests', string?], path = (p: string) => fileURLToPath(new URL('../' + p, import.meta.url)), list = path(id === 'guests' ? 'src/game/guests-said.json' : `src/cities/${id}/said.json`);
 const made: Record<string, number> = existsSync(list) ? JSON.parse(readFileSync(list, 'utf8')) : {}, line = (o: { el: string; en: string; old?: boolean }, tourist: boolean): Line => ({ el: o.el, en: o.en, tourist, old: !!o.old });
-const lines = [...own(id), ...talk.openers.map((o) => line(o, false)), ...talk.openersEn.map((o) => line(o, true))].flatMap(ways);
+const said = (city: Id) => { const { talk } = CITIES[city]; return [...own(city), ...talk.openers.map((o) => line(o, false)), ...talk.openersEn.map((o) => line(o, true))]; };
+const lines = (id === 'guests' ? rare() : said(id)).flatMap(ways);
 const theirs = new Set([...LATER, ...own(FIRST)].flatMap(ways).map((w) => w.id)), wanted = new Map(lines.filter((w) => (!w.file || made[w.id]) && !theirs.has(w.id)).map((w) => [w.id, w]));
 if (from) {
   await packAll([...wanted.keys()].filter((w) => existsSync(`${from}/${w}.mp3`)), from, path('public/spoken/'), made);
   writeFileSync(list, JSON.stringify(Object.fromEntries(Object.entries(made).sort()), null, 1) + '\n');
 }
 const missing = [...wanted.values()].filter((w) => !made[w.id]), over = Object.keys(made).filter((w) => !wanted.has(w));
-if (!from) console.log(JSON.stringify(missing.map(({ id, who, text }) => ({ id, who, text: read(text) })), null, 1));
-console.error(`${missing.length} of ${wanted.size} recordings are missing, ${missing.reduce((s, w) => s + read(w.text).length, 0)} letters. Not said any more: ${over.length}`);
+if (!from) console.log(JSON.stringify(missing.map(({ id, who, text }) => ({ id, who, text: read(text, who) })), null, 1));
+console.error(`${missing.length} of ${wanted.size} recordings are missing, ${missing.reduce((s, w) => s + read(w.text, w.who).length, 0)} letters. Not said any more: ${over.length}`);

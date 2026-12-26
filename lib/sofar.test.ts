@@ -15,7 +15,7 @@ before(async () => {
   // A: first came three days ago, and again yesterday and today. B: new yesterday, back today, in Thessaloniki too. C: new today. D: new yesterday, a minute after this time of day, and not since
   await d.insert(s.players).values([[A, 3 * DAY], [B, DAY + 5 * MIN], [C, MIN], [D, DAY - MIN]].map(([p, t]) => ({ id: p as string, createdAt: ago(t as number) })));
   await d.insert(s.sessions).values(([[10, A, 3 * DAY, 600], [11, A, DAY + 5 * MIN, 120], [12, A, MIN, 30], [13, B, DAY + 5 * MIN, 9000], [14, B, 2 * MIN, 60, 'thessaloniki'], [15, B, MIN, 60], [16, C, MIN, 60], [17, D, DAY - MIN, 60]] as [number, string, number, number, string?][])
-    .map(([n, p, t, seconds, city = 'athens']) => ({ id: id(n), playerId: p, seconds, city, visit: id(500 + n), startedAt: ago(t) })));
+    .map(([n, p, t, seconds, city = 'athens']) => ({ id: id(n), playerId: p, seconds, city, visit: id(500 + n), startedAt: ago(t), seenAt: new Date(+ago(t) + seconds * 1000) })));
   await d.insert(s.rides).values(([[11, A, DAY + 5 * MIN, 'paid', null], [12, A, MIN, 'paid', 3], [13, B, DAY + 5 * MIN, 'paid', null], [16, C, MIN, 'left', 3]] as const).map(([n, p, t, outcome, score], i) => ({ id: id(100 + i), sessionId: id(n), playerId: p, outcome, score, title: score ? 'Η Καρυάτιδα στο πλυσταριό' : null, startedAt: ago(t) })));
   await d.insert(s.passes).values([{ id: 'a', playerId: A, cents: sold.PASS.short.cents, hours: 168, createdAt: ago(DAY + 4 * MIN) }, { id: 'b', playerId: B, cents: sold.PASS.deal.cents, hours: 720, createdAt: ago(30e3) }, { id: 'c', playerId: null, cents: sold.PASS.fine.cents, hours: 720, fine: true, createdAt: ago(20e3) },
     { id: 'd', playerId: A, cents: 100, hours: 24, createdAt: ago(10e3) }, { id: 'gone', playerId: C, cents: 430, hours: 720, createdAt: ago(10e3), refundedAt: new Date() }, { id: 'gift', playerId: C, kind: 'gift', cents: 0, createdAt: ago(10e3) }]);
@@ -49,11 +49,11 @@ test('who is new and who had played before, day by day and first day by first da
   assert.deepEqual(await cohorts(3), [{ day: athens(now - 3 * DAY), came: 1, back: [0, 1, 1] }, { day: athens(now - DAY), came: 2, back: [0.5] }]);
   assert.deepEqual(await cohorts(3, 'thessaloniki'), []); // nobody's first day was there
   const hours = await week(3);
-  assert.deepEqual([hours.length, hours[0].length, hours.flat().reduce((a, b) => a + b)], [7, 24, 7]);
+  assert.deepEqual([hours.length, hours[0].length, hours.flat().reduce((a, b) => a + b)], [7, 24, 6]); // B's two of a minute ago are one
 });
 test('how far the shifts got, and what else their players did', async () => {
   const r = await reach(2);
-  assert.deepEqual([r.opened, r.started, r.boarded, r.paid, r.players, r.air, r.back, r.spoke, r.bought, r.aired, r.others], [40, 7, 4, 3, 4, 2, 2, 0, 2, 0.5, 0.5]);
+  assert.deepEqual([r.opened, r.started, r.boarded, r.paid, r.players, r.air, r.back, r.spoke, r.bought, r.aired, r.others], [40, 6, 4, 3, 4, 2, 2, 0, 2, 0.5, 0.5]);
   assert.deepEqual([(await reach(2, 'thessaloniki')).started, (await reach(2, 'thessaloniki')).players], [1, 1]);
 });
 test('what sells, and whether a queue sells', async () => {

@@ -31,9 +31,9 @@ const COLOURS = {
 export const shine = (col) => (parseInt(COLOURS[col][0].slice(3, 5), 16) > 175 ? 0.42 : 1.05);
 
 // words | second line | colours | fronts it suits | how common | what hangs out over the pavement | letters, see letters.js
-/** What a second line says elsewhere: GROUND.says of the city. */
+/** What a second line says elsewhere: GROUND.says of the city. Asked only when a board is made: the bundler may run this file before there is a city (on 26 Dec 2026 no street came up because of that). */
 const here = (sub) => GROUND.says[sub] ?? sub;
-const trades = (list) => list.map(([words, sub, cols, on, often, out, faces, menu]) => ({ words: words.split('|'), sub: here(sub), cols: cols.split(' '), on, often, out, faces: faces.split(' '), menu }));
+const trades = (list) => list.map(([words, sub, cols, on, often, out, faces, menu]) => ({ words: words.split('|'), sub, cols: cols.split(' '), on, often, out, faces: faces.split(' '), menu }));
 const TRADES = trades([
   ['ΦΑΡΜΑΚΕΙΟ', 'φάρμακα · καλλυντικά', 'green green leaf', 'wb', 5, 'cross', 'plain soft tight'],
   ['ΦΟΥΡΝΟΣ|ΑΡΤΟΠΟΙΕΙΟ|ΑΡΤΟΖΑΧΑΡΟΠΛΑΣΤΕΙΟ', 'ψωμί · κουλούρια · πίτες', 'brown cream yellow orange', 'wt', 6, 'loaf', 'brush soft slab didot lady'],
@@ -175,7 +175,7 @@ export function trade(on, r, not, part) {
   let q = r(1) * fit.reduce((s, t) => s + t.often, 0);
   const t = fit.find((t) => (q -= t.often) < 0) || fit[0], who = pick(FAMILIES, r(2)), a = pick(LETTERS, r(3));
   const word = pick(t.words, r(4)), firm = r(5) < 0.3 ? `Αφοί ${who.slice(0, -1)}` : r(5) < 0.45 ? `${a}. ${who} & Υιοί` : `${a}. ${who}`;
-  const sub = t.sub === '*' ? pick(GIRLS, r(6)) : r(6) < 0.4 ? t.sub : r(6) < 0.85 ? firm : '';
+  const sub = t.sub === '*' ? pick(GIRLS, r(6)) : r(6) < 0.4 ? here(t.sub) : r(6) < 0.85 ? firm : '';
   return { t, word, sub, col: pick(t.cols, r(7)), face: pick(t.faces, r(8)), out: t.out, room: roomOf(word) };
 }
 

@@ -138,7 +138,7 @@ export class Night {
     for (let k = 0; k < D.length; k += 6) {
       const [x, y, z, nx, nz, old] = D.subarray(k, k + 6), l = lampOver(x, z, old, night);
       if (!l) continue;
-      const { glass, light } = l.red ? RED : PLAIN, it = this.st.things.put('doorLamp', x, y + LAMP.high[old], z, Math.atan2(nz, nx), { tint: glass, lit: 0, far: 150 });
+      const { glass, light } = l.red ? RED : PLAIN, it = this.st.things.spare('doorLamp', x, y + LAMP.high[old], z, Math.atan2(nz, nx), { tint: glass, lit: 0, far: 150 });
       if (!it) break;
       glows.push(x + nx * LAMP.out, y, z + nz * LAMP.out, LAMP.reach, 0, 0, 0);
       out.push({ ...l, it, light, at: glows.length - 3, lit: false });

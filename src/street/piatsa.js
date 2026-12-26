@@ -15,6 +15,7 @@ const WALK = 1.4, HURRY = 2.2, RUN = 4.4; // metres a second: along the pavement
 const OUT = [0, -2, 2, -4, 4, -6, -8], DEEP = 15, OPEN = 24, BEHIND = 30; // where they come out of a house, in metres along the street from where they will wait; how far from the kerb it may be; across a square; and along the pavement where there is neither
 const TELL = 120; // metres from which the driver is told of somebody who waits there
 const BESIDE = 90, SLOW = 5, FAST = 9; // metres from a rank within which an empty cab is told where to stand; how slow it has to be for that, in metres a second, and how fast for the sign to go away
+const PASSED = 38; // metres from a rank at which one has seen who waits there: a little less than in server/city.ts
 const ROOM = 70; // metres from a rank within which nobody hails a cab in the street
 const EVERY = 0.5; // seconds between two looks at a rank without a city
 const PAINT = 0xd9a514, BLUE = 0x1b4f9c;
@@ -69,6 +70,15 @@ export class Piatsa {
   get nearest() {
     const { car } = this.g;
     return STANDS.map((s) => ({ stand: s, metres: off(s, car) })).sort((a, b) => a.metres - b.metres)[0];
+  }
+  /** The rank right here, if somebody waits there for whom there is no cab, not even ours: { stand, n }. */
+  get left() {
+    const { car, clock, fares } = this.g, ours = fares.state === 'free' && !this.mine ? 1 : 0;
+    for (const [key, cabs, folk] of this.at) {
+      const stand = STANDS.find((s) => s.key === key), n = folk.filter(([, , at]) => at <= clock.frame).length - cabs.length - ours;
+      if (stand && n > 0 && off(stand, car) < PASSED) return { stand, n };
+    }
+    return null;
   }
   /** Does our cab stand where this one would come over to it? */
   reaches(p) { return within(p.stand, this.g.car); }

@@ -1,4 +1,5 @@
 // What the workers lay over the map of Thessaloniki. See ../athens/ground.js.
+import * as airport from './airport.js';
 import * as castle from './castle.js';
 import * as folk from './upper.js';
 import { ARROWS, CINEMAS, ENDS, GUIDES, OVER, WAYS } from './avenues-map.js';
@@ -40,5 +41,6 @@ export default {
     yannis, // the bougatsa shop
     kalamaria,
     castle, // fountains, the tomb and the terrace of the Άνω Πόλη
+    airport, // boards over its roads
   ],
 };

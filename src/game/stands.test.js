@@ -5,7 +5,7 @@ import { whole } from '../../tools/whole.mjs';
 import { SPOTS } from './check.js';
 import { Nav } from './nav.js';
 import { kept } from './bays.js';
-import { NEAR, STANDS, Stands, T, THERE, within } from './stands.js';
+import { MANY, NEAR, STANDS, Stands, T, THERE, within } from './stands.js';
 
 const HERE = STANDS.find((s) => s.places.length > 2);
 /** A rank with a clock we turn by hand. lucky: what chance says each time, or a list of it. */
@@ -33,7 +33,7 @@ test('whoever was there first gets the next passenger, wherever they stand', () 
   for (let k = 0; k < 3; k++) { const [who] = c.next(); order.push(who), (c.cabs.get(who).ride = true), c.wait(0.5); }
   assert.deepEqual(order, ['a', 'b', 'c']);
 });
-test('nobody waits long: at most three quarters of a minute for the first in line, and for the third not two minutes', () => {
+test('nobody waits long: about a minute at most for the first in line, and half of that on average; for the third not much over two', () => {
   for (const busy of [0, 1, 2]) {
     const s = STANDS.find((o) => o.busy === busy && o.places.length > 2), waits = [[], [], []];
     if (!s) continue;
@@ -46,12 +46,37 @@ test('nobody waits long: at most three quarters of a minute for the first in lin
       for (let n = 0; n < 3; n++) { const [who] = c.next(200); waits[n].push((c.t - from) / 1000), (c.cabs.get(who).ride = true); }
     }
     const most = waits.map((w) => Math.max(...w)), mean = waits.map((w) => w.reduce((a, b) => a + b, 0) / w.length);
-    assert.ok(most[0] < 48 && mean[0] < 26 && most[2] < 110 && mean[2] < 62, `busy ${busy}: at most ${most}, on average ${mean.map(Math.round)}`);
+    assert.ok(most[0] < 66 && mean[0] > 9 && mean[0] < 32 && most[2] < 150 && mean[2] < 85, `busy ${busy}: at most ${most}, on average ${mean.map(Math.round)}`);
   }
 });
 test('now and then somebody stands there before the cab, and more often where much goes on', () => {
   const s = STANDS.filter((o) => o.places.length > 2), there = [0, 1, 2].map((busy) => { let n = 0; for (let k = 0; k < 600; k++) { const c = rank(0, [s.find((o) => o.busy === busy) || HERE]); c.q.chance = Math.random; c.put('far', null), c.wait(1); n += c.see.folk; } return n / 600; });
   there.forEach((n, busy) => s.some((o) => o.busy === busy) && assert.ok(Math.abs(n - THERE[busy]) < 0.08, `${busy}: ${n}`));
+});
+test('whoever waits in vain gives up, so that a rank in a busy neighbourhood is not always a sure thing, but nobody vanishes before the eyes of a driver', () => {
+  let n = 0;
+  for (let k = 0; k < 120; k++) { const c = rank(); c.q.chance = Math.random; c.put('far', null), c.wait(300 + k); n += c.see.folk; }
+  assert.ok(n > 15 && n < 80, `${n} of 120`);
+  const c = rank(0); // somebody is there
+  c.put('by', null, { x: HERE.x + 80, v: 5 }), c.wait(400);
+  assert.equal(c.see.folk, 1);
+  c.put('by', null), c.wait(1);
+  assert.equal(c.see.folk, 0);
+});
+test('now and then three or four turn up together, only where no cab waits, and one cab after the other gets them', () => {
+  const c = rank(0.99); // nobody is there
+  c.put('far', null), c.wait(1), (c.q.chance = () => 0);
+  for (let k = 0; k < 600 && !c.see.folk; k++) c.wait(1);
+  c.wait(6);
+  assert.equal(c.see.folk, MANY[1]);
+  for (const n of [0, 1, 2]) c.put(n, n);
+  for (const n of [0, 1, 2]) { const [who, secs] = c.next(); assert.equal(who, n), assert.ok(secs < 5, `${secs}`), (c.cabs.get(who).ride = true), c.wait(0.5); }
+  let crowds = 0, times = 0;
+  for (let k = 0; k < 60; k++) { const d = rank(); d.q.chance = Math.random; d.put('far', null); for (let was = 0, t = 0; t < 4500; t += 5) { const n = d.wait(5).folk; if (n > was && !was) times++; if (n >= MANY[1] && was < MANY[1]) crowds++; was = n; } }
+  assert.ok(crowds / times > 0.02 && crowds / times < 0.12, `${crowds} of ${times}`);
+  const e = rank();
+  e.put('a', 0), e.wait(1), (e.q.chance = () => 0), e.wait(T.next[1] / 1000 + 1);
+  assert.ok(e.see.comes + e.see.given.length <= 1, 'not for a cab that waits');
 });
 test('who drives off, or lets them wait too long, is out of line, and the next one gets them', () => {
   const c = rank(0); // somebody is there
@@ -109,6 +134,19 @@ test('who was first in the lane beside keeps the place when somebody drives into
   c.put('a', 1, { x: p.x + Math.sin(p.h) * 4.3, z: p.z - Math.cos(p.h) * 4.3 }), c.wait(1), c.put('b', 0), c.wait(1);
   assert.deepEqual(c.see.line, ['a', 'b']);
   assert.equal(c.next()[0], 'a');
+});
+test('whoever somebody has told of stays, also with no driver around', () => {
+  const see = (hold) => {
+    const c = rank([0, 0.5]), { key } = HERE, spare = [];
+    c.put('a', 'by'), c.wait(1), spare.push(c.q.spare(key));
+    if (hold) c.q.hold(key, c.t + 300_000);
+    c.cabs.clear();
+    for (const secs of [200, 90, 200]) c.wait(secs), spare.push(c.q.spare(key));
+    return spare;
+  };
+  assert.deepEqual([see(true), see(false)], [[1, 1, 1, 0], [1, 0, 0, 0]]);
+  const c = rank([0, 0.5]);
+  c.put('a', 0), c.q.step([...c.cabs.values()]), assert.deepEqual([c.q.live.get(HERE.key).cabs.length, c.q.spare(HERE.key), c.q.spare('nowhere')], [1, 0, 0]); // a cab is there for them
 });
 
 // ---- the places themselves

@@ -79,3 +79,11 @@ test('Olympus stands over the gulf in the south-west, and phones can draw it', a
   assert.ok(far > 28000 && far < 38000 && Math.abs(way(k) - 215) < 6 && p[k + 1] > 900, `${Math.round(p[k + 1])} m high, ${Math.round(far)} m away, at ${Math.round(way(k))} degrees`);
   assert.ok(Math.max(...sides.map((t) => t.length / 3)) < 13000 && sides.reduce((n, t) => n + t.length / 3, 0) < 36000, `${sides.map((t) => t.length / 3)} triangles`);
 });
+test('no big street ends for the other cars where it goes straight on, as Tsimiski did at Agias Sofias', only, async () => {
+  const [{ Flow }, nav] = [await import('../../game/flow.js'), everything()], flow = new Flow(nav, 0), lost = [];
+  for (const e of nav.edges) if (e?.main && e.cls < 3) for (const dir of e.one ? [1] : [1, -1]) {
+    const [, , dx, dz] = nav.at(e, e.len - Math.min(5, e.len / 2), dir), on = nav.nodes[dir > 0 ? e.b : e.a].out.filter((o) => o.e !== e && o.e.main && o.e.cls <= 4 && (([, , x, z]) => dx * x + dz * z)(nav.at(o.e, Math.min(5, o.e.len / 2), o.dir)) > 0.8);
+    if (on.length && !flow.goes(e, dir).length) lost.push(`${nav.names[e.name]?.[0]} #${e.i}`);
+  }
+  assert.deepEqual(lost, []);
+});

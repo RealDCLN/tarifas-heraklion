@@ -45,6 +45,13 @@ test('the sign says that one waits, and the number in the queue', () => {
   say(20);
   assert.equal(q.line, null);
 });
+test('who comes by sees whether anybody is left there without a cab', () => {
+  const { q, say } = queue(), { x, z } = STANDS[0], left = (state, ...at) => ((q.g.fares.state = state), say(5, ...at), q.left?.n ?? 0), [one, two, late] = [[1, 5, 0], [2, 6, 0], [3, 7, 9000]];
+  Object.assign(q.g.car, { x: x + 20, z });
+  assert.deepEqual([left('ride', [], [one, late], []), left('ride', [3], [one], []), left('ride', [], [], [[3, 1, 5]])], [1, 0, 0], 'a cab is there for them, or they are still on the way');
+  assert.deepEqual([left('free', [], [one], []), left('free', [], [one, two], []), left('free', [ME], [one, two], [])], [0, 1, 1], 'the first one is for us');
+  q.g.car.x += 40, assert.equal(left('ride', [], [one, two], []), 0);
+});
 test('an empty cab near a rank is told where to stand, one that drives by is not', () => {
   const { q } = queue(), { car } = q.g, p = STANDS[0].places[0], where = () => 'πίσω σας', at = (u, v, h, speed = 0) => (Object.assign(car, { x: p.x + Math.cos(p.h) * u - Math.sin(p.h) * v, z: p.z + Math.sin(p.h) * u + Math.cos(p.h) * v, h: p.h + h, v: speed }), q.tip(where));
   assert.equal(at(40, 0, 0), 'Η πιάτσα είναι πίσω σας, 40 μέτρα. Σταματήστε στις κίτρινες θέσεις');

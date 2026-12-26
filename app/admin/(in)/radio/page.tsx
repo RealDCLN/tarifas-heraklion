@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { built, onAir, type OnAir } from '@/lib/city';
 import { aired, daily, KEPT, radioAdverts, type RadioAd } from '@/lib/radio';
 import { brief } from '@/src/game/onair.js';
@@ -8,6 +8,7 @@ import { SIGNS } from '@/src/cities/signs.js';
 import { dropRadio } from '../../actions';
 import { Fresh } from '../city/forms';
 import { Head } from '../head';
+import { Only } from '../only';
 import { Sure } from '../stories/sure';
 import { Breaks, Listen, Now, Switch, Upload } from './forms';
 
@@ -32,17 +33,17 @@ const Item = ({ a }: { a: RadioAd }) => (
       <p className="soft small">{a.secs.toLocaleString('el', { maximumFractionDigits: 1 })} δευτερόλεπτα{a.last ? `. Τελευταία φορά ${when(a.last)}` : '. Δεν έχει βγει ακόμα'}</p>
       {a.times > 0 && <p>Βγήκε {times(a.times)}. Ακούστηκε ολόκληρη <b>{times(a.heard)}</b>, από {drivers(a.people)}.{(!!a.link || a.opened > 0) && <> Ο σύνδεσμος άνοιξε <b>{times(a.opened)}</b>{a.opened > 0 && `, από ${drivers(a.openers)}`}.</>}</p>}
     </div>
-    <div className="act"><Listen hash={a.hash} gain={a.gain} /><Now id={a.id} /><Switch id={a.id} name={a.name} on={a.on} /></div>
-    <details>
+    <div className="act"><Listen hash={a.hash} gain={a.gain} /><Only><Now id={a.id} /></Only><Switch id={a.id} name={a.name} on={a.on} /></div>
+    <Only><details>
       <summary>Αλλάξτε την</summary>
       <Upload key={a.hash + a.name + a.link} ad={a} />
       <form action={dropRadio}><input type="hidden" name="id" value={a.id} /><Sure ask={`Να σβηστεί η «${a.name}», μαζί με όσα έχουν μετρηθεί για αυτή;`}>Σβήστε την</Sure></form>
-    </details>
+    </details></Only>
   </li>
 );
 
 export default async function Page() {
-  await requireAdmin();
+  await requireReader();
   const ids = built(), [all, last, days, airs, { breaks }] = await Promise.all([radioAdverts(), aired(), daily(), Promise.all(ids.map(onAir)), settled()]), on = all.filter((a) => a.on), secs = Math.round(on.reduce((n, a) => n + a.secs + 0.5, 0)), name = (id: string) => all.find((a) => a.id === id)?.name;
   return (
     <>
@@ -53,7 +54,7 @@ export default async function Page() {
         <div role="status" style={{ marginTop: 10 }}>{ids.map((id, i) => { const now = airs[i]; return <p key={id}>{ids.length > 1 && <b>{SIGNS[id].is}: </b>}{!now ? 'Ο διακομιστής της πόλης δεν απαντάει.' : <>{now.radios === 1 ? '1 ταξί έχει ανοιχτό το ραδιόφωνο' : `${now.radios || 'Κανένα'} ταξί ${now.radios ? 'έχουν' : 'δεν έχει'} ανοιχτό το ραδιόφωνο`}.{all.length > 0 && ` ${status(now, name)}`}</>}</p>; })}</div>
         {all.length > 0 && <ul className="list" style={{ marginTop: 18 }}>{all.map((a) => <Item key={a.id} a={a} />)}</ul>}
       </section>
-      <div className="forms">{all.length < KEPT && <Upload />}<Breaks now={breaks} /></div>
+      <div className="forms">{all.length < KEPT && <Only><Upload /></Only>}<Breaks now={breaks} /></div>
       {last.length > 0 && (
         <div className="two">
           <section>

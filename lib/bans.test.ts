@@ -71,6 +71,8 @@ test('the pass of somebody who is kept out is good for nobody, until they may co
   assert.deepEqual([await claim(code, A), await claim(code, B)], ['ok', 'ok']);
   await ban(B, EVER);
   assert.deepEqual([await claim(code, C), !!(await held(C)), !!(await held(B)), await claim(code, B)], ['over', false, true, 'ok']);
+  await (await import('./play')).forget(B);
+  assert.equal(await claim(code, C), 'over', 'nor when they have had everything about them deleted');
   await ban(B, 0);
   assert.deepEqual([await claim(code, C), !!(await held(C))], ['ok', true]);
 });

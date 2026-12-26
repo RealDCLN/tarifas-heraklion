@@ -7,7 +7,7 @@ import { SMALL } from '../level.js';
 import { sure, whole } from '../files.js';
 import { inSteps } from '../breathe.js';
 import { CLEAR } from './sky.js';
-import { brim, brimmed, ENDS, HALF, settle, unfold } from './hills-shape.js';
+import { brim, brimmed, ENDS, HALF, settle, squares, unfold } from './hills-shape.js';
 import { spent } from './photo.js';
 
 const on = ({ x0, z0, nx, nz }) => (x, z) => x >= x0 && x <= x0 + (nx - 1) * CELL && z >= z0 && z <= z0 + (nz - 1) * CELL, FIRST = on(CENTRE), SECOND = SOUTH && on(SOUTH);
@@ -55,7 +55,7 @@ export class Hills {
     const position = new THREE.BufferAttribute(points, 3), normal = new THREE.BufferAttribute(new Int8Array((points.length / 3) * 4).fill(127), 4, true); // the pictures know better
     this.scene.remove(...this.meshes);
     this.geometry.dispose();
-    this.meshes = sides.map((s) => {
+    this.meshes = (SMALL ? squares(points, sides) : sides).map((s) => {
       const g = new THREE.BufferGeometry().setAttribute('position', position).setAttribute('normal', normal).setIndex(new THREE.BufferAttribute(s, 1)), box = new THREE.Box3(), v = new THREE.Vector3();
       for (const i of s) box.expandByPoint(v.fromBufferAttribute(position, i));
       g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { ails, copied, elsewhere, full, lately, look, past, weight } from '@/lib/box';
 import { built, everywhere } from '@/lib/city';
 import { counted, left, short } from '@/lib/credits';
@@ -21,7 +21,7 @@ const lastly = (t: number, now: number) => { const days = Math.round((Date.parse
 
 /** How the machine and what the game leans on are doing: the credits behind the passengers' voices and where they lead, processors, memory, disk, the database and its nightly copy, payments, and the server of each city. */
 export default async function Page({ searchParams }: PageProps<'/admin/system'>) {
-  await requireAdmin();
+  await requireReader();
   const back = pick((await searchParams).back, BACK.map(([b]) => b), 1) as Range, now = Date.now(), ids = built();
   const [b, last, others, list, db, copy, c, used, run] = await Promise.all([look(), lately(), elsewhere(), past(back), weight(), copied(), left(), counted(), everywhere()]);
   const wrong = ails(b, last, copy), dry = short(c).length > 0, down = ids.filter((id) => !run.some((r) => r.city === id)), heed = Object.keys(wrong).length + +dry + down.length + +!sells();

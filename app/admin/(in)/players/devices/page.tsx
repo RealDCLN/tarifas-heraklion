@@ -1,14 +1,13 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import type { Level } from '@/lib/levels';
-import { Head } from '../../head';
+import { PAUSE } from '@/lib/shifts';
+import { Back, Head } from '../../head';
 import { sums } from '../../kept';
-import { n1, pick } from '../../say';
+import { SPANS, n1, pick } from '../../say';
 import { tabs } from '../tabs';
 
 export const metadata: Metadata = { title: 'Συσκευές και εικόνα' };
-const DAYS = [7, 14, 30, 90];
 /** The levels of detail of src/level.js, and who gets them. */
 const LEVEL: Record<Level, [string, string]> = {
   ultra: ['Πολύ υψηλή', 'δυνατές κάρτες γραφικών'], high: ['Υψηλή', 'Mac και ξεχωριστές κάρτες γραφικών'], medium: ['Μεσαία', 'καινούργια γραφικά Intel'], low: ['Χαμηλή', 'παλιά ή ενσωματωμένα γραφικά'],
@@ -18,13 +17,13 @@ const part = (v: number | null) => (v ? (v < 0.005 ? '<1%' : Math.round(v * 100)
 
 /** On what they play and how it runs there: computers beside phones, and how much of the time was played on each level of detail. */
 export default async function Page({ searchParams }: PageProps<'/admin/players/devices'>) {
-  await requireAdmin();
-  const days = pick((await searchParams).days, DAYS, 14), [s, more] = await Promise.all([sums(days), tabs()]), { levels, fell, hours } = s.quality, most = Math.max(...levels.map((l) => l.of[0] || 0), 0.01), all = s.machines.reduce((n, m) => n + m.shifts, 0);
+  await requireReader();
+  const days = pick((await searchParams).days, SPANS, 14), [s, more] = await Promise.all([sums(days), tabs()]), { levels, fell, hours } = s.quality, most = Math.max(...levels.map((l) => l.of[0] || 0), 0.01), all = s.machines.reduce((n, m) => n + m.shifts, 0);
   return (
     <>
       <Head title="Παίκτες" more={more}>
         <span className="sign all">Όλες οι πόλεις</span>
-        <nav className="pick" aria-label="Διάστημα">{DAYS.map((d) => <Link key={d} href={`/admin/players/devices?days=${d}`} aria-current={d === days ? 'true' : undefined}>{d} μέρες</Link>)}</nav>
+        <Back days={days} to={(d) => `/admin/players/devices?days=${d}`} />
       </Head>
       <div className="board">
         <section className="c5">
@@ -33,7 +32,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/players/d
             <thead><tr><th /><th className="n">Βάρδιες</th><th className="n">Λεπτά</th><th className="n">Φόρτωση</th><th className="n">Καρέ το δευτ.</th></tr></thead>
             <tbody>{s.machines.map((m) => <tr key={String(m.touch)}><td>{m.touch ? 'Κινητό ή τάμπλετ' : 'Υπολογιστής'}{all > 0 && <><br /><span className="soft small">{part(m.shifts / all)} των βαρδιών</span></>}</td><td className="n">{n1(m.shifts)}</td><td className="n">{n1(m.minutes)}</td><td className="n">{m.load ? n1(m.load) + '″' : '–'}</td><td className="n">{m.ms ? Math.round(1000 / m.ms) : '–'}</td></tr>)}</tbody>
           </table></div>
-          <p className="under">Φόρτωση: δευτερόλεπτα ώσπου να μπορεί να παίξει. Καρέ: πόσες εικόνες το δευτερόλεπτο ζωγραφίζει η συσκευή όσο οδηγεί.</p>
+          <p className="under">Όποιος ξαναφορτώσει τη σελίδα μέσα σε {PAUSE} λεπτά συνεχίζει την ίδια βάρδια. Φόρτωση: δευτερόλεπτα ώσπου να μπορεί να παίξει. Καρέ: πόσες εικόνες το δευτερόλεπτο ζωγραφίζει η συσκευή όσο οδηγεί.</p>
         </section>
         <section className="c7" id="quality">
           <header><h2>Ποιότητα εικόνας</h2><span className="soft">μέρος του χρόνου που παίχτηκε σε κάθε επίπεδο</span></header>

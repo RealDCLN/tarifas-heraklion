@@ -9,7 +9,7 @@ const LAST = 'tarifas-last', STORE = kept(LAST);
 const EVERY = 5, SHORT = 30; // seconds: how often it is written down, and what is too short to go back to
 const COLOURS = ['top', 'legs', 'hair', 'skin'];
 // what the fare, the tip and the conversation of a ride depend on
-const RIDE = ['t', 'held', 'km', 'way', 'wait', 'dist', 'best', 'expect', 'hits', 'hurt', 'anger', 'notice', 'asks', 'help', 'lost', 'mood', 'arrow', 'extra', 'quits', 'worth', 'turns', 'person', 'rumour', 'topic', 'start', 'chats', 'missed', 'warned', 'shy', 'seen', 'sane', 'baited', 'recalled', 'repair', 'nut', 'fed', 'smells', 'smelled', 'looked', 'admired'];
+const RIDE = ['t', 'held', 'km', 'way', 'wait', 'dist', 'best', 'expect', 'hits', 'hurt', 'anger', 'notice', 'asks', 'help', 'lost', 'mood', 'arrow', 'extra', 'quits', 'worth', 'turns', 'person', 'rumour', 'topic', 'start', 'chats', 'missed', 'warned', 'shy', 'seen', 'sane', 'baited', 'recalled', 'repair', 'nut', 'fed', 'smells', 'smelled', 'looked', 'admired', 'rare'];
 
 function read(key) {
   try {
@@ -66,7 +66,7 @@ export class Last {
   }
   ride(R) {
     if (!R) return null;
-    const { look, voice, tourist, woman, old } = R.p, { e, s, ...dest } = R.dest;
-    return { p: { look, voice, tourist, woman, old }, dest, talk: R.talk.slice(-60), ...Object.fromEntries(RIDE.map((k) => [k, R[k]])) };
+    const { look, voice, tourist, woman, old, guest } = R.p, { e, s, ...dest } = R.dest;
+    return { p: { look, voice, tourist, woman, old, guest }, dest, talk: R.talk.slice(-60), ...Object.fromEntries(RIDE.map((k) => [k, R[k]])) };
   }
 }

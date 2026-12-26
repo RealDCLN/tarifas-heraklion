@@ -26,9 +26,9 @@ export function inside(o, x, z) {
   return Math.min(ahead * o.sin - Math.abs(w * o.fx - u * o.fz) * o.cos, o.far - Math.hypot(u, w));
 }
 
-// In what order the instances of a mesh lie: those in the picture, then those in the mirror, then those that only throw a shadow into it, and last those that a better model stands in for.
-// So each of these pictures needs only as many of them, from the first one on.
-const FRONT = 0, REST = 2, OUT = 3;
+// In what order the instances of a mesh lie: those in the picture, then those in the mirror, then those that only throw a shadow into it, then those too far off even for that, and last those that
+// a better model stands in for. So each of these pictures needs only as many of them, from the first one on.
+const FRONT = 0, REST = 2, AWAY = 3, OUT = 4;
 export const REAR = 1;
 let picture = FRONT;
 function drawn() { this.count = this.upTo[picture]; }
@@ -44,15 +44,15 @@ const wide = (g) => (g.boundingSphere || g.computeBoundingSphere(), g.boundingSp
 
 /** All the Lods of the city, as the pictures of one moment want them. */
 export class Sight {
-  constructor(lods) {
-    this.lods = lods;
-    this.was = [];
+  /** throws: how many metres of shadow a metre of height throws, asked before each picture. Without it everything out there throws one that may be seen. */
+  constructor(lods, throws = () => Infinity) {
+    Object.assign(this, { lods, throws, was: [] });
   }
   /** Before each picture. front, rear: the cameras of the driver and of the mirror. */
   look(front, rear) {
     const now = [view(front), view(rear)], moved = !this.was.length || now.some((o, k) => !holds(this.was[k], o));
     if (moved) this.was = now;
-    for (const l of this.lods) l.sort?.(this.was, moved);
+    for (const l of this.lods) l.sort?.(this.was, moved, this.throws());
     this.show(FRONT);
   }
   /** Which picture is next. An empty mesh would cost a call. */
@@ -88,7 +88,7 @@ export class Lod {
       mesh.customDepthMaterial = shade;
       mesh.visible = false;
       scene.add(mesh);
-      return { mesh, more, cap, fits, of, R2: radius * radius, n: 0, at: [0, 0, 0] };
+      return { mesh, more, cap, fits, of, R2: radius * radius, n: 0, at: [0, 0, 0, 0] };
     });
     this.wide = Math.max(0, ...this.steps.map((s) => wide(s.mesh.geometry)));
     this.sorts = [];
@@ -129,21 +129,21 @@ export class Lod {
     }
   }
 
-  /** Puts them in order for what the driver and the mirror have in view. moved: they see something else than the last time. */
-  sort(eyes, moved) {
+  /** Puts them in order for what the driver and the mirror have in view. moved: they see something else than the last time. throws: see Sight. */
+  sort(eyes, moved, throws = Infinity) {
     if (!moved && !this.stale) return;
     this.stale = false;
     for (const s of this.steps) s.at.fill(0);
     for (const g of this.groups) {
-      const { src: S, in: where, ball, r } = g, n = where.length;
+      const { src: S, in: where, ball, r } = g, n = where.length, shade = r * (1 + throws); // as if it were as high as it is wide
       let all = -1, news = g.stale;
       if (moved || news) {
         if (ball) { // mostly the whole chunk is in a picture, or none of it
           const [a, b] = eyes.map((o) => inside(o, ball.center.x + g.ox, ball.center.z + g.oz));
-          all = a > ball.radius ? FRONT : a > -ball.radius - r ? -1 : b > ball.radius ? REAR : b > -ball.radius - r ? -1 : REST;
+          all = a > ball.radius ? FRONT : a > -ball.radius - r ? -1 : b > ball.radius ? REAR : b > -ball.radius - r ? -1 : throws === Infinity ? REST : Math.max(a, b) > -ball.radius - shade ? -1 : AWAY;
         }
         if (all < 0) for (let k = 0; k < n; k++) {
-          const x = S[k * 16 + 12] + g.ox, z = S[k * 16 + 14] + g.oz, to = inside(eyes[0], x, z) > -r ? FRONT : inside(eyes[1], x, z) > -r ? REAR : REST;
+          const x = S[k * 16 + 12] + g.ox, z = S[k * 16 + 14] + g.oz, a = inside(eyes[0], x, z), b = a > -r ? 0 : inside(eyes[1], x, z), to = a > -r ? FRONT : b > -r ? REAR : Math.max(a, b) > -shade ? REST : AWAY;
           if (to !== where[k]) (where[k] = to), (news = true);
         }
         else if (all !== g.all) where.fill(all), (news = true);
@@ -155,7 +155,7 @@ export class Lod {
     for (const { mesh, at } of this.steps) {
       const [a, b, c] = at;
       mesh.upTo = [a, a + b, a + b + c];
-      (at[0] = 0), (at[1] = a), (at[2] = a + b); // where the next one of each goes
+      (at[0] = 0), (at[1] = a), (at[2] = a + b), (at[3] = a + b + c); // where the next one of each goes
     }
     for (const g of this.groups) if (g.hid) for (let k = 0; k < g.to.length; k++) if (g.to[k]) {
       const { mesh, more, at } = this.steps[g.to[k] - 1], n = at[g.in[k]]++, out = mesh.instanceMatrix.array, i = k * 16;
@@ -167,11 +167,11 @@ export class Lod {
   }
   /** The instances of one chunk, those of each picture together. */
   lay(g) {
-    const { mesh, src, more, to, in: where } = g, out = mesh.instanceMatrix.array, at = [0, 0, 0, 0];
+    const { mesh, src, more, to, in: where } = g, out = mesh.instanceMatrix.array, at = [0, 0, 0, 0, 0];
     g.stale = false;
     for (let k = 0; k < to.length; k++) at[to[k] ? OUT : where[k]]++;
-    for (let n = 0, q = 0; q < 4; q++) [at[q], n] = [n, n + at[q]];
-    mesh.upTo = [at[REAR], at[REST], at[OUT]];
+    for (let n = 0, q = 0; q < at.length; q++) [at[q], n] = [n, n + at[q]];
+    mesh.upTo = [at[REAR], at[REST], at[AWAY]];
     for (let k = 0; k < to.length; k++) {
       const n = at[to[k] ? OUT : where[k]]++;
       for (let q = 0; q < 16; q++) out[n * 16 + q] = src[k * 16 + q];

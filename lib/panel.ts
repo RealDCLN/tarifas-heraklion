@@ -120,6 +120,12 @@ export async function license(n: number, city: string = FIRST): Promise<Told> {
   await settle({ licences: n }, city);
   return { ok: n === 1 ? 'Η πόλη έχει τώρα 1 άδεια.' : `Η πόλη έχει τώρα ${n} άδειες.` };
 }
+/** How many drive in a city at the most before those with a pass take from the free licences, and how many of these are left in any case (server/city.ts). */
+export async function roomFor({ full, least }: Partial<Pick<Settings, 'full' | 'least'>>, city: string = FIRST): Promise<Told> {
+  await settle({ ...(full !== undefined && { full }), ...(least !== undefined && { least }) }, city);
+  const s = await settled(city);
+  return { ok: `Πάνω από ${s.full} οδηγούς μαζί, όσοι έχουν πάσο παίρνουν από τις δωρεάν άδειες, αλλά μένουν τουλάχιστον ${Math.min(s.least, s.licences)}.` };
+}
 /** Not before there is a server for it: nobody would get a licence. */
 export async function openCity(id: Id, to: Doors): Promise<Told> {
   const { open } = await settled(), { is } = SIGNS[id];
@@ -135,8 +141,8 @@ export async function speaks(to: Mode, city: string = FIRST): Promise<Told> {
   await settle({ speak: to }, city);
   return { ok: `${SIGNS[cityOf(city)].is}: ${{ open: 'στον ασύρματο μιλάει όποιος οδηγεί', paid: 'στον ασύρματο μιλάει μόνο όποιος έχει πάσο που αγόρασε', closed: 'στον ασύρματο δεν μιλάει κανένας οδηγός' }[to]}. Τον ακούν όλοι.` };
 }
-/** fine: whether the finer of the two passes is for sale; those that are out there stay good. radio: the one between drivers, for the whole city. moderate: whether what is said there is written down and checked (lib/moderate.ts). thanks: whether those who talk like cabbies there are thanked (lib/thanks.ts). friends, rewards: whether players can bring three friends for a pass, and how many of these there are in a day (lib/friends.ts). */
-export async function change({ radio, ...rest }: { fine?: boolean; radio?: boolean; moderate?: boolean } & Partial<Pick<Settings, 'thanks' | 'friends' | 'rewards'>>) {
+/** fine: whether the finer of the two passes is for sale; those that are out there stay good. radio: the one between drivers, for the whole city. moderate: whether what is said there is written down and checked (lib/moderate.ts). tape: whether its sound is kept as long as the words (lib/tapes.ts). thanks: whether those who talk like cabbies there are thanked (lib/thanks.ts). guard: whether it looks after children and after one whom several go for (lib/shield.ts). friends, rewards: whether players can bring three friends for a pass, and how many of these there are in a day (lib/friends.ts). */
+export async function change({ radio, ...rest }: { fine?: boolean; radio?: boolean; moderate?: boolean; tape?: boolean } & Partial<Pick<Settings, 'thanks' | 'guard' | 'friends' | 'rewards'>>) {
   const set: Partial<Settings> = rest;
   if (radio !== undefined && radio !== !!(await settled()).radio) set.radio = radio ? Date.now() : 0; // the time says since when: another one, and everybody is asked again
   if (Object.keys(set).length) await settle(set);

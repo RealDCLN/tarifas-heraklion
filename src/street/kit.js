@@ -246,6 +246,9 @@ export function streetMaterial(mats, sheet) {
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _t = new THREE.Quaternion(), _p = V(), _s = V(), _e = new THREE.Euler(0, 0, 0, 'YZX'), _c = new THREE.Vector4(), _n = V();
 const WHITE = new THREE.Color(1, 1, 1);
 
+const MORE = 64; // places at a time
+
+/** max: how much may stand about only because it looks good. */
 export class Things {
   constructor(scene, mat, models, max, blobMat, city) {
     const list = Object.entries(models), sum = (f) => list.reduce((s, [, g]) => s + f(g), 0);
@@ -257,7 +260,7 @@ export class Things {
     casts(this.mesh, CLOSE | MIDDLE);
     if (LEAN) void lighterBatch(this.mesh, models, this.ids, 0.003);
     this.items = new Set();
-    this.max = max;
+    this.max = this.room = max;
     this.city = city;
     // soft contact shadows under whatever stands on the ground
     this.blob = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blobMat, 220);
@@ -269,7 +272,8 @@ export class Things {
   }
   /** o: tint, lit (how strongly it glows), s size, p pitch (nose up), r roll, far (seen up to), blob [length, width], lean (follow the slope). */
   put(name, x, y, z, h = 0, o) {
-    if (this.items.size >= this.max) return null;
+    // Whoever has something to do gets a place, whatever hangs on the balconies. Round Omonia on 26 Dec 2026 satellite dishes, washing and cats had taken all of them, the policeman got no cap, and his cap stopped the picture for good
+    if (this.items.size >= this.room) this.mesh.setInstanceCount((this.room += MORE));
     const it = { name, x, y, z, h, s: 1, p: 0, r: 0, far: 90, lit: 1, tint: WHITE, blob: null, on: true, ...o };
     it.id = this.mesh.addInstance(this.ids[name]);
     this.items.add(it);
@@ -277,6 +281,8 @@ export class Things {
     this.paint(it);
     return it;
   }
+  /** The same for what nobody would miss: null once there is enough about. */
+  spare(...a) { return this.items.size < this.max ? this.put(...a) : null; }
   set(it) {
     _q.setFromEuler(_e.set(it.r, -it.h, it.p));
     if (it.lean) _q.premultiply(_t.setFromUnitVectors(UP, this.city.normal(it.x, it.z, _n)));

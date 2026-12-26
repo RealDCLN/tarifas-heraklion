@@ -1,7 +1,7 @@
 // The taxi seen from the driver's seat. Car space: x forward, y up, z right; origin on the road under the car.
 import * as THREE from 'three';
 import { LOOK } from '#look';
-import { SMALL } from '../level.js';
+import { LIGHT, SMALL } from '../level.js';
 import { spent } from '../world/photo.js';
 import { thrifty } from '../world/rings.js';
 import { U } from '../world/materials.js';
@@ -26,6 +26,8 @@ const FLESH = { buildHands, clothe, Fingers, Sleeve, Watch };
 export const EYE = new THREE.Vector3(-0.24, 1.2, -0.37);
 export const WING = 0.18; // where the outside mirrors look: so far outwards from straight behind (radians), the middle of what mirrorMaterial cuts out for them
 const DZ = -0.37; // the driver's centre line
+/** One stitch. At the resolution of a weak phone it is thinner than a dot, so three sides will do: a sixth of the triangles, of which the seams had more than the dashboard. */
+const stitch = (r, l) => (LIGHT ? new THREE.CylinderGeometry(r * 1.2, r * 1.2, l + r, 3, 1, true) : new THREE.CapsuleGeometry(r, l, 1, 5));
 
 // ---------------------------------------------------------------- shapes that dress.js needs as well
 const ends = (z) => 0.1 * sm(0.56, 0.78, Math.abs(z)) ** 1.5;
@@ -329,7 +331,7 @@ export class Cabin {
       q0.setFromEuler(new THREE.Euler(s ? 0.95 : -0.95, 0, a, 'ZYX')).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), 0));
       stitches.push(new THREE.Matrix4().compose(V(Math.cos(a) * r, Math.sin(a) * r, s ? 0.0016 : -0.0016), q0, V(1, 1, 1)));
     }
-    wheel.add(new THREE.Mesh(sown(new THREE.CapsuleGeometry(0.00055, 0.0042, 1, 5), stitches), M.thread));
+    wheel.add(new THREE.Mesh(sown(stitch(0.00055, 0.0042), stitches), M.thread));
     // spokes: a broad pair at the sides and a split one below
     const spoke = (a, w0, w1, r0 = 0.055, r1 = RIM - 0.008) => skin(Array.from({ length: 22 }, (_, i) => {
       const t = i / 21, r = lerp(r0, r1, t), w = lerp(w0, w1, sm(0, 1, t)) + 0.012 * sm(0.75, 1, t), dip = Math.sin(t * Math.PI) * 0.007;
@@ -599,7 +601,7 @@ export class Cabin {
     for (let i = 0; i < n; i++) (this.thread ??= []).push(new THREE.Matrix4().compose(c.getPointAt((i + 0.5) / n), q.setFromUnitVectors(up, c.getTangentAt((i + 0.5) / n)), V(1, 1, 1)));
   }
   sew(M) {
-    const m = new THREE.Mesh(sown(new THREE.CapsuleGeometry(0.0007, 0.00425, 1, 5), this.thread), M.thread);
+    const m = new THREE.Mesh(sown(stitch(0.0007, 0.00425), this.thread), M.thread);
     m.receiveShadow = true;
     this.scene.add(m);
   }

@@ -1,5 +1,6 @@
 // What lies over the pictures of a film: the words, the address of the game, the map with the way, the receipt and the yellow card at the end. Everything is painted once and then only laid on top.
 // Sizes are those of a picture 1080 across. What must be read stays clear of what TikTok puts there: 130 at the top, 370 at the bottom, 140 on the right.
+import { SWAP } from '../game/remarks.js';
 import { euro } from '../ui/bits.js';
 import { Route } from './route.js';
 
@@ -79,7 +80,7 @@ export class Paint {
     });
   }
   receipt(r) {
-    const rows = [['Κούρσα', euro(r.fare)], r.tip && ['Τιπ', euro(r.tip)], r.extra && ['Παζάρι', euro(r.extra)], r.story?.sum && [`Ιστορίες ×${r.story.times.toFixed(1).replace('.', ',')}`, euro(r.story.sum)], r.cut && ['Ρωτήσατε', '−' + euro(r.cut)], r.bumps && ['Τρακαρίσματα', '−' + euro(r.bumps)], r.half && ['Το βέλος', '−' + euro(r.half)]].filter(Boolean);
+    const rows = [['Κούρσα', euro(r.fare)], r.tip && ['Τιπ', euro(r.tip)], r.extra && ['Παζάρι', euro(r.extra)], r.story?.sum && [`Ιστορίες ×${r.story.times.toFixed(1).replace('.', ',')}`, euro(r.story.sum)], r.cut && ['Ρωτήσατε', '−' + euro(r.cut)], r.bumps && ['Τρακαρίσματα', '−' + euro(r.bumps)], r.half && ['Το βέλος', '−' + euro(r.half)], r.swap && [SWAP.what, '−' + euro(r.swap)]].filter(Boolean);
     const says = r.story?.el ? [r.story.el, r.story.remark] : [r.remark], W = 640, L = 44;
     let high = 0;
     const draw = (g) => {
@@ -93,7 +94,9 @@ export class Paint {
       rule((y += 30));
       y += 4;
       for (const r of rows) row(r, (y += 48));
-      g.font = `700 38px ${PRINT}`, row(['ΣΥΝΟΛΟ', euro(r.fare + r.tip + (r.extra || 0) + (r.story?.sum || 0) - r.cut - (r.bumps || 0) - r.half)], (y += 58));
+      g.font = `700 38px ${PRINT}`, row(['ΣΥΝΟΛΟ', euro(r.fare + r.tip + (r.extra || 0) + (r.story?.sum || 0) - r.cut - (r.bumps || 0) - r.half - (r.swap || 0))], (y += 58));
+      g.font = `400 31px ${PRINT}`;
+      if (r.swap) for (const seen of SWAP.seen) row(seen, (y += 44));
       g.fillStyle = '#a87400', (g.font = `400 46px ${TEXT}`), middle('★'.repeat(Math.floor(r.stars)) + (r.stars % 1 ? '½' : ''), (y += 68));
       rule((y += 32));
       g.fillStyle = INK, (g.textAlign = 'left');

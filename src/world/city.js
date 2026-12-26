@@ -54,6 +54,7 @@ const spot = (i, j) => (j - WHOLE.j0) * WHOLE.ni + i - WHOLE.i0;
 const IN = `- vec2(${WHOLE.x0}., ${WHOLE.z0}.)) / vec2(${WHOLE.ni * CHUNK}., ${WHOLE.nj * CHUNK}.)`;
 const OPEN_SEA = 7; // in cover.bin
 const LATE = 30; // metres: so much nearer than the pieces come are the first trees seen. At 30 m/s a piece takes that long to be built
+const ROUND = 45; // metres: up to there one sees on a phone that a trunk is round
 const TRUNKS = LEAN ? 380 : 560; // metres: further away a trunk is thinner than a pixel
 const COMES = 0.8; // seconds: how long the details of a piece take to appear
 const AFAR = [null, 0x0b0c0e, 0x2b2e32, 0x5f6568, 0x16281f, 0x33503a].map((c) => c && new THREE.Color(c)), WHITE = new THREE.Color(0xffffff); // cars have their own paint; then windows, scooters, posts, traffic lights, big bins
@@ -82,9 +83,10 @@ export class City {
     this.scooterLod = new Lod(scene, [false, true].flatMap((lite) => kinds.map(([kind, fits]) => [scooterGeometry({ kind, lite }), lite ? near * 2.2 : near + 6, lite ? 260 : 160, fits])), this.m.gloss, { color: 3 });
     this.tombs = [0, 1, 2, 3].map((k) => tombGeometry(k, true));
     this.tombLods = [0, 1].map((k) => new Lod(scene, [[tombGeometry(k), near + 6, 260]], this.m.stone));
-    this.wood = new Lod(scene, [], this.m.bark);
-    this.lods = [...this.treeLods, this.wood, this.scooterLod, ...this.tombLods];
-    this.eyes = new Sight(this.lods); // which of all these are in the picture
+    this.wood = this.trees.map((t) => new Lod(scene, LIGHT && t.wood ? [[t.wood, ROUND, 120]] : [], this.m.bark)); // trunks. A weak card gets round ones only near the cab
+    this.lods = [...this.treeLods, ...this.wood, this.scooterLod, ...this.tombLods];
+    // which of all these are in the picture. On a weak card the others throw a shadow only if it may fall into it, and in the hills the ground may drop away below it
+    this.eyes = new Sight(this.lods, LIGHT ? () => 1.5 * Math.hypot(U.sun.value.x, U.sun.value.z) / U.sun.value.y : undefined);
     beforeRings(() => this.eyes.shadows());
     this.built = 0; // pieces put in their place so far
     this.pieces = 0; // bumped whenever one comes or goes
@@ -567,16 +569,16 @@ export class City {
       r.trees.forEach((mat, kind) => {
         if (!mat.length) return;
         const t = this.trees[kind], n = mat.length / 16;
-        for (const [geo, material] of [[t.far, this.m.leaves[t.leaf]], [t.wood, this.m.bark]]) {
+        for (const [geo, material] of [[t.far, this.m.leaves[t.leaf]], [LIGHT ? t.pole : t.wood, this.m.bark]]) {
           if (!geo) continue;
           const mesh = new THREE.InstancedMesh(geo, material, 0);
           mesh.instanceMatrix = new THREE.InstancedBufferAttribute(geo === t.far ? mat : mat.slice(), 16);
           mesh.count = n;
           mesh.computeBoundingSphere();
-          casts(mesh, geo === t.far ? (t.wood ? MIDDLE | WIDE : 0) : CLOSE | MIDDLE).receiveShadow = true;
+          casts(mesh, geo === t.far ? (t.wood ? MIDDLE | WIDE : 0) : LIGHT ? MIDDLE : CLOSE | MIDDLE).receiveShadow = true;
           if (geo === t.far) mesh.customDepthMaterial = this.m.leafShades[t.leaf];
           c.group.add(mesh);
-          c.lod.push((geo === t.far ? this.treeLods[kind] : this.wood).add(mesh, ox, oz));
+          c.lod.push((geo === t.far ? this.treeLods[kind] : this.wood[kind]).add(mesh, ox, oz));
           if (geo !== t.far) (c.trunks ??= []).push(mesh);
         }
       });

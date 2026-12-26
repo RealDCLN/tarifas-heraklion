@@ -4,7 +4,7 @@
 import { CITY } from '#here';
 import { allowed, onAllow } from '../allow.js';
 import { killed, LEVEL, OPEN } from '../level.js';
-import { APP, arrived, came } from '../ui/where.js';
+import { APP, arrived, came, friend } from '../ui/where.js';
 
 const uuid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16));
 const send = async (what, data) => {
@@ -76,7 +76,7 @@ export class Record {
     onAllow((yes) => yes || this.clear());
     const by = came();
     if (!before) quiet(send('open', by));
-    this.note('open', { build: process.env.BUILD, ...browser(), ...(by.sent && { sent: true }), ...(by.via && { via: by.via }), ...(by.left && { left: by.app }), ...(prior && { prior }) });
+    this.note('open', { build: process.env.BUILD, ...browser(), ...(by.sent && { sent: true }), ...(by.via && { via: by.via }), ...(by.friend && { friend: true }), ...(by.left && { left: by.app }), ...(prior && { prior }) });
     if (killed) this.note('killed', killed);
     this.alive();
     addEventListener('error', (e) => this.fault('page', `${e.message} ${e.filename?.split('?')[0].split('/').pop() || ''}:${e.lineno}:${e.colno}`));
@@ -153,8 +153,8 @@ export class Record {
   /** Something went wrong. */
   fault(where, e) {
     const why = String(e?.message || e);
-    if (where !== 'page') console.warn(`[${where}]`, why);
     if (this.known.has(why)) return this.use('again: ' + why.slice(0, 60)); // sixty times a second is still one thing
+    if (where !== 'page') console.warn(`[${where}]`, why);
     this.known.add(why);
     if (this.known.size <= 40) this.note('fault', { where, why: why.slice(0, 200) });
   }
@@ -196,7 +196,7 @@ export class Record {
     this.session = again ? before?.session : undefined;
     for (const pause of this.session ? [] : [1000, 3000, 0]) {
       try {
-        this.session = (await send('start', { ...data, ...(!allowed() && { quality: '', loadMs: 0 }), ...this.place, city: CITY.id, visit: this.visit, by: came() })).session;
+        this.session = (await send('start', { ...data, ...(!allowed() && { quality: '', loadMs: 0 }), ...this.place, city: CITY.id, visit: this.visit, by: { ...came(), friend: friend() || undefined } })).session;
         arrived();
         break;
       } catch (e) {
@@ -212,7 +212,7 @@ export class Record {
   get there() {
     return performance.now() - this.input <= 180e3;
   }
-  /** Every frame of a shift. Only time that somebody is really there counts. */
+  /** Every frame of a shift. Only time that somebody is really there counts, and that by the clock on the wall: what a friend has driven is counted by it (lib/friends.ts), also with three pictures a second. */
   tick(dt, metres) {
     const now = performance.now();
     if (!this.there) return;
@@ -233,11 +233,11 @@ export class Record {
     const log = this.pack();
     if (!this.session) return void (log && this.pass('log', log, last)); // somebody who never got to play
     if (last && this.secs < 1 && !log) return;
-    const data = { session: this.session, seconds: this.secs, km: this.km, frameMs: allowed() ? this.stats.ms : 0, ...(allowed() && this.level && { thinned: this.thinned }), ...this.place, log };
+    const data = { session: this.session, seconds: this.secs, km: this.km, frameMs: allowed() ? this.stats.ms : 0, ...(allowed() && this.level && { thinned: this.thinned }), ...this.place, log, ...(!last && { hear: true }) };
     this.total += this.secs;
     this.secs = this.km = 0;
     this.thinned = {};
-    this.pass('beat', data, last, (r) => r.friends && this.onFriends?.());
+    this.pass('beat', data, last, (r) => r.friends && this.onFriends?.(r.friends));
   }
   get place() {
     return { x: this.car.x, z: this.car.z };

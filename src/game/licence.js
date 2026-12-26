@@ -169,7 +169,7 @@ export class Licence {
       if (g.traffic.shared) trams()?.told(m.trams, m.now / 1000); // as long as the cars are our own, so are the trams
       return g.clock.heard(m.now), g.others.hear(m), door.cabs(m.cabs);
     }
-    if (m.t === 'set') return (this.ears = m.ears ?? this.ears), (this.only = m.listen), this.more(m.radio || 0), this.extra?.show(), m.marks !== undefined && this.extra?.mark(m.marks), m.thanks && this.extra?.thanks(), m.told && this.extra?.told(m.told); // in here, not as word of its own: a page from before would take that for somebody who speaks
+    if (m.t === 'set') return (this.ears = m.ears ?? this.ears), (this.only = m.listen), this.more(m.radio || 0), this.extra?.show(), m.marks !== undefined && this.extra?.mark(m.marks, m.ranks), m.thanks && this.extra?.thanks(), m.told && this.extra?.told(m.told); // in here, not as word of its own: a page from before would take that for somebody who speaks
     if (m.t === 'up') return clearTimeout(this.cutT), clearTimeout(this.lateT), this.state === 'calling' && door.calling(), g.hud.cut(false), this.paying && this.line.say({ t: 'pay', on: true }), this.extra?.again();
     if (m.t === 'down') return this.down();
     if (m.t === 'warn') return g.hud.warn(m.secs);
@@ -187,7 +187,8 @@ export class Licence {
     if (m.t === 'ad') return g.onair.hear(m);
     if (m.t === 'new') return g.updates.hear(m.list), this.queued();
     if (m.t === 'seat' || m.t === 'back') {
-      (this.dial = false), (this.goal = null); // whoever has just let us in knows nothing of our radio, nor of our passenger
+      (this.dial = false), (this.goal = this.rated = null); // whoever has just let us in knows nothing of our radio, nor of our passenger and our stars
+      if (m.t === 'seat') g.top?.begin();
       if (g.fares.talk.can.paid) g.fares.talk.changed(); // or what they have
       if (m.t === 'back' && this.state !== 'drive' && !this.moved) this.go(this.at || (m.at ? { x: m.at[0], z: m.at[1], h: m.at[2] } : null)); // the page was loaded again meanwhile
       return this.drive(m.licence, m.t === 'back');
@@ -201,6 +202,7 @@ export class Licence {
     }
     if (m.t === 'tail') return g.street.wheels.hear(m);
     if (m.t === 'stands') return g.street.piatsa.hear(m);
+    if (m.t === 'top') return g.top.hear(m);
     if (m.t === 'bump') return this.bumped(m);
     this.extra?.hear(m);
   }
@@ -336,6 +338,8 @@ export class Licence {
     if (this.goal !== (dest || null)) (this.goal = dest || null), this.line.say({ t: 'ride', ...(dest && { from: [start.x, start.z], to: [dest.px, dest.pz], name: dest.el }) }); // for the map in /admin. Another one, too, when its street has closed
     if (now - this.said < EVERY) return;
     this.said = now;
+    const n = Math.min(30, fares.stars.length), mean = +fares.rating.toFixed(2), rated = `${n} ${mean}`;
+    if (rated !== this.rated) (this.rated = rated), this.line.say({ t: 'stars', n, mean }); // for the leaderboard: the books know only what passengers left who paid
     const turn = this.g.flash.side || (Math.abs(car.steer) > 0.2 && Math.abs(car.v) < 9 ? Math.sign(car.steer) : 0); // who does not touch the stalk still shows where they turn
     this.line.say([+car.x.toFixed(2), +car.z.toFixed(2), +car.h.toFixed(3), +car.v.toFixed(2), (fares.ride && FLAG.ride) | (car.braking && FLAG.brake) | ((turn < 0 || turn === BOTH) && FLAG.left) | (turn > 0 && FLAG.right) | (this.horn && FLAG.horn) | (this.palm && FLAG.palm), Math.round(clock.frame), ...(Math.abs(car.gaze - car.h) > 0.3 ? [+car.gaze.toFixed(2)] : [])]);
     this.horn = this.palm = false;

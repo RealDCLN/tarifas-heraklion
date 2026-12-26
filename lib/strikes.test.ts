@@ -20,7 +20,7 @@ const seen = async (days = 14) => (await given(days)).days.filter((d) => d.n || 
 test('by day: for what, how many drivers, and those that do not count apart', async () => {
   assert.deepEqual([(await given(14)).since, await seen(), (await given(14)).days.length], [null, [], 14]);
   await put(A, 1, 0, 'attack'), await put(A, 1, 1, 'hate'), await put(A, 1, 2, 'hate', false), await put(B, 1, 3, 'filth'), await put(B, 1, 4, null), await put(B, 3, 0, 'attack');
-  assert.deepEqual(await seen(), [{ n: 1, drivers: 1, void: 0, of: { attack: 1, hate: 0, filth: 0, contact: 0 } }, { n: 3, drivers: 2, void: 1, of: { attack: 1, hate: 1, filth: 1, contact: 0 } }]);
+  assert.deepEqual(await seen(), [{ n: 1, drivers: 1, void: 0, of: { attack: 1, hate: 0, filth: 0, contact: 0, young: 0 } }, { n: 3, drivers: 2, void: 1, of: { attack: 1, hate: 1, filth: 1, contact: 0, young: 0 } }]);
   const { since, days } = await given(7);
   assert.deepEqual([since, days.length, days.at(-4)!.n, days.at(-2)!.n], [days.at(-4)!.day, 7, 1, 3], 'the days without any are there too');
 });

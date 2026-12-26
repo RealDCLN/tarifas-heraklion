@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { COPIES, FEE, PLAN, RATE, SERVER, VAT } from '@/lib/money';
 import { DRIVEN } from '@/lib/passes';
 import { sells, testing } from '@/lib/pay';
@@ -9,6 +9,7 @@ import { CENTS, HOURS, MORE, NAME } from '@/src/game/fine.js';
 import { lasts } from '@/src/game/lasts.js';
 import { finer } from '../../../actions';
 import { Head } from '../../head';
+import { Only } from '../../only';
 import { cents, euro, n1 } from '../../say';
 import { PASSES } from '../../words';
 
@@ -17,7 +18,7 @@ const percent = (v: number) => `${n1(v * 100)}%`;
 
 /** What a pass costs now, whether the dear one is on sale, and how the profit of a day is worked out. */
 export default async function Page() {
-  await requireAdmin();
+  await requireReader();
   const { fine } = await settled(), left = (c: number) => c / 100 - (c / 100) * (VAT / (1 + VAT)) - FEE.each - (c / 100) * FEE.part;
   return (
     <>
@@ -35,7 +36,7 @@ export default async function Page() {
           <h2>{NAME} <span className="soft">{fine ? `πουλιέται, ${euro(CENTS / 100)}` : 'δεν πουλιέται'}</span></h2>
           <p className="soft">Το ακριβό πάσο: ό,τι έχει το απλό, για {lasts(HOURS)}. {MORE} {fine ? 'Αν το αποσύρετε, χάνεται αμέσως από το μενού, την ουρά και τους όρους. Όσοι το έχουν το κρατούν.' : 'Τώρα δεν φαίνεται πουθενά. Όσοι το έχουν το κρατούν, και οι κωδικοί που δίνετε εσείς δουλεύουν.'}</p>
           <input type="hidden" name="to" value={fine ? 'off' : 'on'} />
-          <button className={fine ? 'plain' : 'go'}>{fine ? 'Αποσύρετέ το' : 'Βάλτε το σε πώληση'}</button>
+          <Only><button className={fine ? 'plain' : 'go'}>{fine ? 'Αποσύρετέ το' : 'Βάλτε το σε πώληση'}</button></Only>
         </form>
         <section>
           <header><h2>Πώς βγαίνει το κέρδος</h2><span className="soft">υπολογισμός, όχι λογιστήριο</span></header>

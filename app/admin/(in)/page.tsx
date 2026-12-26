@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import Link from 'next/link';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { full, lately, look } from '@/lib/box';
 import { type Id, built, everywhere } from '@/lib/city';
 import { type Left, left } from '@/lib/credits';
@@ -69,7 +69,7 @@ function Happened({ i }: { i: Item }) {
 
 /** Today and this moment, of the whole game: how things are, what wants to be looked at, the day beside yesterday, what happened last, and the cities side by side. */
 export default async function Page({ searchParams }: PageProps<'/admin'>) {
-  await requireAdmin();
+  await requireReader();
   const ids = built(), { feed: asked } = await searchParams, chip = CHIPS.find(([key]) => key === asked) || CHIPS[0], run = await everywhere(), all = await towns(run);
   const [today, cash, feed, things, box, last, credits, sets, ...crowds] = await Promise.all([soon(), earned(14), latest(run, ids, 24), heed(all), look(), lately(), left(), Promise.all(ids.map((id) => settled(id))), ...ids.map((id) => history(1, id))]);
   const { radio } = sets[0], held = sets.flatMap((s, i) => (radio && s.speak !== 'open' ? [`${SIGNS[ids[i]].is}: ${MODE[s.speak].toLowerCase()}`] : [])); // where not everybody may speak on the wireless

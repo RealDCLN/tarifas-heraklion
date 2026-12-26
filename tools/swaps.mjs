@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { Nav } from '../src/game/nav.js';
 import { PLACE } from './cities/index.mjs';
-import { inPublic, sheet } from './whole.mjs';
+import { inPublic, sheet, whole } from './whole.mjs';
 
 /** list: [x, z, name of the street], where its first car waits. Gives [number of the street, direction] of each. */
 export function swaps({ graph, places }, list) {
@@ -18,7 +18,7 @@ export function swaps({ graph, places }, list) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const it = sheet('map'), swap = swaps(it, PLACE.swaps || []);
-  if (swap.length || it.graph.swap) fs.writeFileSync(inPublic('map/graph.json'), JSON.stringify({ ...it.graph, swap }));
+  const { graph } = sheet('map'), swap = swaps(whole(), PLACE.swaps || []); // in Athens half of them are in the south, by the numbers that src/game/sheets.js gives its streets
+  if (swap.length || graph.swap) fs.writeFileSync(inPublic('map/graph.json'), JSON.stringify({ ...graph, swap }));
   console.log(`${swap.length} lights get the other green`);
 }

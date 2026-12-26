@@ -55,17 +55,26 @@ test('a code from a friend can be typed in there, and with a good one the page i
 });
 test('the menu holds the cab and is no look at the pass; the ticket in it is one', async () => {
   const notes = [], page = { style: {}, focus() {} }, seen = {}, hud = { options: { show: (sheets, from, street) => (Object.assign(seen, street), Object.assign(sheets, { e: page, kind: 'options' }), page) } };
-  const shop = new Shop({ hud, fares: { talk: { price: '1,20 €' } }, record: { note: (...n) => notes.push(n) } }, { children: [] });
+  const read = [], updates = { unread: true, read: (ids) => read.push(...ids) }, top = { last: null }, shop = new Shop({ hud, updates, top, fares: { talk: { price: '1,20 €' } }, record: { note: (...n) => notes.push(n) } }, { children: [] });
   shop.sheets.back = () => (Object.assign(shop.sheets, { e: null, kind: null }), shop.shut());
   const menu = () => (shop.menu({}, { can: {}, home() {} }), hud.card);
   assert.equal(menu().holds, true);
   hud.card.close();
   assert.deepEqual([hud.card, notes], [null, []]);
+  assert.equal(seen.top, null, 'no leaderboard as long as the city has said nothing about it');
+  top.last = {};
   const first = menu();
+  assert.equal(typeof seen.top, 'function');
   seen.shop({});
   assert.notEqual(hud.card, first);
   hud.card.close();
   assert.deepEqual([hud.card, notes.map(([what, { at, shut }]) => [what, at || shut])], [null, [['shop', 'menu'], ['shop', 'back']]]);
+  const third = menu(), box = { children: [], nextSibling: {}, querySelectorAll: () => [] }, back = { lastChild: {} };
+  assert.equal(seen.unread, true);
+  Object.assign(page, { isConnected: true, querySelector: (s) => (s === '.back' ? back : box) }), (shop.sheets.show = () => page), (globalThis.fetch = async () => ({ json: async () => [{ id: 'b', title: 'b', day: '', html: '' }] })), (box.children = [{ append() {} }]), (globalThis.document.createElement = () => ({ append() {}, setAttribute() {} }));
+  seen.news({}), await new Promise(setImmediate);
+  assert.deepEqual([hud.card, back.lastChild.textContent, read], [third, 'Πίσω στο ταξί', ['b']], 'the ride waits for the news too, and they are read');
+  hud.card.close(), assert.equal(hud.card, null);
 });
 test('whoever has paid hears the street again, and that the passenger hears them', async () => {
   const done = [], shop = new Shop({ sound: { start: () => done.push('sound') }, fares: { ride: {}, talk: { asks: async (what) => void done.push(what) } } }, { children: [] });

@@ -54,3 +54,17 @@ test('the log knows when the rules of the wireless came up, what they chose and 
   assert.deepEqual(noted.map(([what, m]) => [what, m?.yes, typeof m?.secs]), [['rules', true, 'number'], ['rules', undefined, 'undefined'], ['rules', false, 'number']]);
   assert.deepEqual([heard, uses], [[true, false], ['air rules', 'air agreed', 'air rules']]);
 });
+test('the city hears of our stars when they change, and once more when it has just let us in', () => {
+  const said = [], g = { traffic: {}, hud: { warn() {} }, others: { start() {} }, flash: {}, sound: {}, clock: { frame: 1 }, car: { x: 0, z: 0, h: 0, v: 0, gaze: 0, steer: 0 }, record: { input: 0, note() {} }, fares: { stars: [5, 4], rating: 4.5, talk: { can: {} } }, top: { begin: () => said.push('begin'), hear: (m) => said.push(m.t) } };
+  const l = new Licence(g, {}, {}), beat = () => ((l.said = -1e9), l.update());
+  l.line.say = (m) => m.t === 'stars' && said.push([m.n, m.mean]);
+  Object.assign(l, { state: 'drive', started: true, moved: true }), (l.line.up = true);
+  beat(), beat();
+  assert.deepEqual(said.splice(0), [[2, 4.5]]);
+  Object.assign(g.fares, { stars: Array(33).fill(3), rating: 3 }), beat();
+  assert.deepEqual(said.splice(0), [[30, 3]]);
+  l.hear({ t: 'back', licence: 7 }), beat();
+  assert.deepEqual(said.splice(0), [[30, 3]]);
+  l.hear({ t: 'seat', licence: 7 }), beat(), l.hear({ t: 'top' });
+  assert.deepEqual(said, ['begin', [30, 3], 'top']);
+});

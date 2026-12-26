@@ -19,9 +19,9 @@ export async function prune(now = Date.now()) {
   await rows(sql`delete from invited i where at < ${before(GONE)} and counted_at is null and not exists (select 1 from players where id = i.player_id)`);
 }
 
-/** Everything about one player. Without the code of a pass and the key of the page with their friends, so that nobody gives them away with the file: they stand in the menu and on that page. */
+/** Everything about one player. Without the code of a pass and the key of the page with their friends, so that nobody gives them away with the file: they stand in the menu and on that page. Of the wireless it says which lines were recorded; the sound we send to whoever writes to us, as /aporrito says. */
 export async function copy(player: string) {
-  const d = await db(), { kind, cents, hours, createdAt, until, refundedAt } = passes;
+  const d = await db(), { kind, cents, hours, createdAt, until, refundedAt } = passes, { carried, ...words } = getTableColumns(talks); // carried: with the id of a pass one could take it
   const visits = d.select({ visit: sql<string>`${sessions.visit}` }).from(sessions).where(and(eq(sessions.playerId, player), isNotNull(sessions.visit)));
   const [who, shifts, trips, said, receipts, heard, opened, wireless, liked, ips, paid, link, friend, notes] = await Promise.all([
     d.select().from(players).where(eq(players.id, player)),
@@ -31,7 +31,7 @@ export async function copy(player: string) {
     d.select(getTableColumns(shares)).from(shares).innerJoin(rides, eq(rides.id, shares.rideId)).where(eq(rides.playerId, player)),
     d.select().from(hearings).where(eq(hearings.playerId, player)),
     d.select().from(openings).where(eq(openings.playerId, player)),
-    d.select().from(talks).where(eq(talks.playerId, player)).orderBy(asc(talks.at)),
+    d.select({ ...words, recorded: sql<boolean>`exists (select 1 from tapes where tapes.talk_id = talks.id)` }).from(talks).where(eq(talks.playerId, player)).orderBy(asc(talks.at)),
     d.select({ news: likes.updateId, at: likes.at }).from(likes).where(eq(likes.playerId, player)).orderBy(asc(likes.at)),
     d.select().from(addresses).where(eq(addresses.playerId, player)),
     d.select({ kind, cents, hours, createdAt, until, refundedAt }).from(passes).where(eq(passes.playerId, player)),

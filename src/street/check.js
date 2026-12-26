@@ -239,6 +239,7 @@ export class Police {
   /** The passenger sees it too. Where they can be answered it is part of the conversation: see `saw` in talk.js. */
   passenger() {
     const { fares } = this.g, [el, en] = pick(QUEUE, this.said), time = performance.now();
+    if (fares.ride.p.guest) return; // they have their own things to say
     if (fares.talk.on) this.st.sights.push({ el, en, theme: 'check', time });
     else fares.tell([[el, en]]);
   }

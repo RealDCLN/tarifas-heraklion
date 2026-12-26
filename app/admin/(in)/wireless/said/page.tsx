@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Fragment } from 'react';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { built, cityOf, state } from '@/lib/city';
 import { KEEP, ONLY, type Look as Asked, QUARTER, chatter, quarters, transcript, wireless } from '@/lib/moderate';
 import { SIGNS } from '@/src/cities/signs.js';
 import { Fresh } from '../../fresh';
 import { Head } from '../../head';
+import { Only } from '../../only';
 import { at, n1 } from '../../say';
 import { Line, when } from '../lines';
 import { Airs, Live, Stream, type Town, Up } from '../live';
@@ -14,12 +15,12 @@ import { one, to } from '../to';
 import { Look, Tape } from './look';
 
 export const metadata: Metadata = { title: 'Τι ειπώθηκε στον ασύρματο' };
-const WHICH: Record<NonNullable<Asked['only']>, string> = { strikes: 'Με προειδοποίηση', unchecked: 'Χωρίς έλεγχο', thanked: 'Με ευχαριστώ', in_role: 'Σαν ταρίφες', not_in_role: 'Όχι σαν ταρίφες', marked_wrong: 'Σημειωμένα λάθος' };
+const WHICH: Record<NonNullable<Asked['only']>, string> = { strikes: 'Με προειδοποίηση', guarded: 'Παιδιά, και πολλοί εναντίον ενός', unchecked: 'Χωρίς έλεγχο', thanked: 'Με ευχαριστώ', in_role: 'Σαν ταρίφες', not_in_role: 'Όχι σαν ταρίφες', marked_wrong: 'Σημειωμένα λάθος' };
 const day = (t: number) => at(t, { weekday: 'long', day: 'numeric', month: 'long' }), PAUSE = 5 * 60e3; // after so long it is another conversation
 
 /** All that the drivers said in the last 48 hours, in every city or in one, as they say it: by word, by kind, by player, from a moment on (at), or around a line (at and on). */
 export default async function Page({ searchParams }: PageProps<'/admin/wireless/said'>) {
-  await requireAdmin();
+  await requireReader();
   const p = await searchParams, from = Date.now(), asked = one(p.player), player = /^[\da-f-]{36}$/.test(asked) ? asked : '', page = Math.max(0, Math.floor(+one(p.page)) || 0), q = one(p.q).trim().slice(0, 80), on = one(p.on);
   const ids = built(), many = ids.length > 1, city = many && one(p.city) && ids.includes(cityOf(one(p.city))) ? cityOf(one(p.city)) : '', only = ONLY.find((o) => o === one(p.only)), look = { q, only: only || '', player, city };
   const then = +one(p.at) > 0 && +one(p.at) < 1e14 ? +one(p.at) : undefined, gone = then !== undefined && then < from - KEEP * 3600e3, those = { city: city || undefined, player, text: q, only };
@@ -36,7 +37,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/wireless/
         <header>
           <h2>Τι ειπώθηκε</h2>{city && <span className="sign">{SIGNS[city].is}</span>}
           <span className="soft" role="status">{then ? `${on ? 'γύρω από' : 'από'} ${when(then)}${on ? '' : ' και μετά'}, με τη σειρά που ειπώθηκαν` : log.of === 1 ? 'μία γραμμή' : <>{n1(log.of!)} γραμμές<i>, οι τελευταίες πρώτες</i></>}{player && `, μόνο ${taxi ? `το ταξί ${taxi}` : 'ένας παίκτης'}`}</span>
-          <span className="right">{(looking || !latest) && <Link className="plain" href={to({ city })} scroll={false}>{latest ? 'Δείξτε τα όλα' : 'Πίσω στο τώρα'}</Link>}{live && w.radio && <Up />}</span>
+          <span className="right">{(looking || !latest) && <Link className="plain" href={to({ city })} scroll={false}>{latest ? 'Δείξτε τα όλα' : 'Πίσω στο τώρα'}</Link>}{then && !gone && <Only><Link className="plain" href={`/admin/wireless/held?${new URLSearchParams({ at: String(then), ...(city && { city }) })}`}>Φυλάξτε αυτό το κομμάτι</Link></Only>}{live && w.radio && <Up />}</span>
         </header>
         <Tape since={tape.since} each={QUARTER} lines={tape.lines} look={{ ...look, at: then || 0 }} />
         <Look look={{ ...look, at: then || 0 }} kinds={ONLY.map((o) => [o, WHICH[o]])} />

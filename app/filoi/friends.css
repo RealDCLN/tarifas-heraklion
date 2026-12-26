@@ -11,6 +11,8 @@ p { margin: 0; text-wrap: pretty; }
 a { color: inherit; }
 button { cursor: pointer; }
 a:focus-visible, button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.fresh { margin-top: 16px; padding: 13px 16px; background: var(--red); color: #fff; }
+.fresh b { font-weight: 900; }
 .seats { margin-top: 18px; }
 .seats svg { display: block; width: 100%; height: auto; }
 .seats text { font-family: Commissioner, sans-serif; font-weight: 900; text-anchor: middle; }
@@ -50,6 +52,7 @@ p + .send { margin-top: 12px; }
   .rules { grid-row: 4; }
   .name { margin-bottom: 22px; font-size: 46px; }
   h1 { margin-bottom: 14px; font-size: 46px; }
+  .fresh { margin-top: 20px; padding: 16px 20px; }
   .seats { grid-area: 1 / 2 / -1 / 2; align-self: center; margin: 46px 0 0; color: var(--cab); }
   .seats svg { overflow: visible; }
   .roof { display: inline; }

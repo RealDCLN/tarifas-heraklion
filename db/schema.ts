@@ -143,6 +143,7 @@ export const events = pgTable('events', {
   how: text().notNull(),
   secs: integer(), // that it took, if that matters
   place: text(), // where, if that matters: of a taxi rank its x and z
+  euros: real(), // of the game, that it cost the driver, if it did
   at: now('at'),
 }, (t) => [primaryKey({ columns: [t.visit, t.what, t.how, t.t] }), index('events_at').on(t.at)]);
 
@@ -329,14 +330,43 @@ export const talks = pgTable('talks', {
   at: timestamp({ withTimezone: true }).notNull(),
   secs: real().notNull(),
   text: text().notNull().default(''),
-  strike: text({ enum: ['attack', 'hate', 'filth', 'contact'] }), // null: nothing wrong with it
-  why: text().notNull().default(''), // for the admin, in Greek
+  strike: text({ enum: ['attack', 'hate', 'filth', 'contact', 'young'] }), // null: nothing wrong with it. young: none either, and it never counts, but they said that they are a child, and are off the air for it
+  why: text().notNull().default(''), // for the admin, in Greek. Without a strike: what lib/shield.ts would have done, while it only watches
   counts: boolean().notNull().default(true), // of a strike. Not one for what was said before they were cut off for the one before, and not one that an admin has taken back
+  carried: text().array().notNull().default([]), // of a strike: the passes that have gone to another browser since then, by their ids. It counts there as well: see follow() in lib/strikes.ts
   trouble: text(), // why it was not written down, or not checked
   role: real(), // how much it sounds like a real cabbie, from 0 to 1: see lib/thanks.ts. null: nobody asked
   thanks: text({ enum: ['sent', 'soon', 'most', 'told'] }), // what came of it. null: it did not sound like one
   amiss: boolean().notNull().default(false), // an admin says that this was wrong
 }, (t) => [index('talks_at').on(t.at), index('talks_player').on(t.playerId, t.at)]);
+/** How such a line sounded, while an admin has it recorded (lib/tapes.ts, which also deletes it after 48 hours). It goes with its line, and with the player. Only of drivers who have agreed to it. */
+export const tapes = pgTable('tapes', {
+  talkId: uuid('talk_id').primaryKey().references(() => talks.id, { onDelete: 'cascade' }),
+  at: timestamp({ withTimezone: true }).notNull(), // that of the line
+  agreed: smallint().notNull(), // to which rules of the wireless they had said yes (RULES in src/game/wire.js)
+  sound: bytes().notNull(),
+}, (t) => [index('tapes_at').on(t.at)]);
+/** A stretch of the wireless that an admin keeps for longer, because the police may want it, until an admin deletes it. */
+export const held = pgTable('held', {
+  id: text().primaryKey(),
+  city: city(),
+  since: timestamp({ withTimezone: true }).notNull(),
+  till: timestamp({ withTimezone: true }).notNull(),
+  why: text().notNull(),
+  createdAt: now('created_at'),
+});
+/** What was said in it, copied from `talks` and `tapes`. Tied to neither, nor to `players`: it stays when those are deleted. */
+export const heldLines = pgTable('held_lines', {
+  heldId: text('held_id').notNull().references(() => held.id, { onDelete: 'cascade' }),
+  talkId: uuid('talk_id').notNull(),
+  playerId: uuid('player_id'), // null: an admin, from the base
+  licence: integer(),
+  at: timestamp({ withTimezone: true }).notNull(),
+  secs: real().notNull(),
+  text: text().notNull(),
+  strike: text(),
+  sound: bytes(), // null: it was not recorded
+}, (t) => [primaryKey({ columns: [t.heldId, t.talkId] })]);
 
 /** From which addresses each player came to the city, and when: see lib/bans.ts, which also deletes them. Not tied to `players`: somebody who is kept out and has everything about them deleted is still kept out. */
 export const addresses = pgTable('addresses', {
@@ -353,9 +383,10 @@ export const invites = pgTable('invites', {
   key: text().notNull().unique(), // of the address with which they find their friends again in another browser. Only they see it
   device: text(), // what kind of browser they have, as a short word that nobody can read back. null: we made the code without them, for a receipt that they had sent
   createdAt: now('created_at'),
-  opened: integer().notNull().default(0), // how many times somebody came to the game by it
+  opened: integer().notNull().default(0), // how many times somebody came to the game by it, the sender not counted since 26 Dec 2026, 21:00
+  knew: integer().notNull().default(0), // and of these somebody who had finished a ride before, and so cannot count. Since then
   passId: text('pass_id').unique(), // what they got for it, one of `passes`
-  toldAt: timestamp('told_at', { withTimezone: true }), // when they heard of that in the cab
+  toldAt: timestamp('told_at', { withTimezone: true }), // when the last thing happened that they have heard of in the cab: a friend counts, or the pass is there
 });
 
 /** And whoever came by it, before their first ride was over. A row stays with its sender, under a number that is nobody's, when a friend who has counted has everything about them deleted. */
@@ -378,9 +409,26 @@ export const connectors = pgTable('connectors', {
   usedAt: timestamp('used_at', { withTimezone: true }), // when the admin last let it in
 });
 
-/** What the admin has let in: whoever holds its token can do all that the panel can. It ends with its row. */
+/** Who may come into /admin with a letter to their address, and what they may do there: see lib/accounts.ts. */
+export const accounts = pgTable('accounts', {
+  id: text().primaryKey(),
+  email: text().notNull().unique(), // in small letters
+  role: text({ enum: ['admin', 'reader'] }).notNull(),
+  createdAt: now('created_at'),
+  seenAt: timestamp('seen_at', { withTimezone: true }), // when they last came in with a link
+});
+
+/** The links that were sent to them, only as hashes. Each goes with its first use. */
+export const links = pgTable('links', {
+  hash: text().primaryKey(),
+  accountId: text('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  until: timestamp({ withTimezone: true }).notNull(),
+}, (t) => [index('links_account').on(t.accountId)]);
+
+/** What was let in to /mcp: whoever holds its token can do what the one can who let it in. It ends with its row. */
 export const connections = pgTable('connections', {
   id: text().primaryKey(),
+  accountId: text('account_id').references(() => accounts.id, { onDelete: 'cascade' }), // who let it in. Null: somebody with the password, who may do everything
   client: text().notNull(), // the program: an id from `connectors`, or the address of its own description
   name: text().notNull(),
   host: text().notNull(), // where the answer was sent

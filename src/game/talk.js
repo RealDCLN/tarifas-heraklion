@@ -8,7 +8,7 @@ import { sight } from './admire.js';
 import { NOTHING, hears } from './aloud.js';
 import { told } from './local.js';
 import { MOMENTS } from './moments.js';
-import { sends } from './out.js';
+import { doubts, sends } from './out.js';
 import { scribe, terms } from './scribe.js';
 import { Ears } from '../ui/ears.js';
 import { euros, fetchPass } from '../ui/pay.js';
@@ -27,6 +27,7 @@ const NEWS = 1 / 3, FRESH = 600e3, KEEP = 60; // how many questions are about to
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const all = (o) => Object.values(o).flat();
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const mute = (text) => text.replace(/\[[a-z ]+\]\s*/gi, ''); // without how the voice is to say it
 let ready = Promise.resolve(); // the shift has been written down, see record.js
 const post = (path, data, signal) => ready.then(() => fetch('talk/' + path, { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }));
 const json = async (path, data) => {
@@ -496,7 +497,7 @@ export class Talk {
   board(R, was) {
     this.leave();
     if (this.can.soon && performance.now() - this.looked > this.can.soon * 1000) void this.look(true); // by the end of this ride they may have driven long enough for it
-    const who = pick(({ gps: TALK.dealers, brakes: OWNERS, tyres: OWNERS }[R.repair?.part] || TALK.people).filter((p) => p.is === R.p.voice));
+    const who = R.p.guest ? this.f.rare.person(R) : pick(({ gps: TALK.dealers, brakes: OWNERS, tyres: OWNERS }[R.repair?.part] || TALK.people).filter((p) => p.is === R.p.voice));
     R.person = { ...who, woman: R.p.woman, facts: [...who.facts].sort(() => Math.random() - 0.5).slice(0, 2) };
     Object.assign(R, { talk: [], asked: [], used: new Set(), worth: 0, turns: 0, openAt: this.tales.length ? 14 + Math.random() * 7 : 11, still: 0, run: 0, shy: 0 });
     if (was) {
@@ -571,12 +572,12 @@ export class Talk {
       R.openAt = R.t + (this.tales.length ? 50 + ++R.shy * 40 : ++R.shy * 20); // somebody new may not have known what to do
       this.g.hud.advice(null);
       if (this.can.speak && !R.tourist && R.shy < SHY) this.muse(R);
-    } else if (R.t > R.openAt && R.still > 6 && R.shy < SHY) this.open(R);
+    } else if (!R.p.guest && R.t > R.openAt && R.still > 6 && R.shy < SHY) this.open(R);
   }
   /** Something odd has just shown itself in the street, and the passenger saw it too. */
   saw(R, d) {
     const s = this.g.street?.sights.at(-1), age = s && (performance.now() - s.time) / 1000;
-    if (!s || s.said || age > 8 || age > R.t || d < 90 || this.f.turning) return false;
+    if (!s || s.said || R.p.guest || age > 8 || age > R.t || d < 90 || this.f.turning) return false;
     s.said = true;
     if (R.used.has(s.el)) return false; // the same thing again further on: they have said so
     R.used.add(s.el);
@@ -690,7 +691,7 @@ export class Talk {
     if (text.length < 2) {
       this.state = 'idle';
       if (held < 0.35) return this.g.hud.toast(this.finger ? 'Πείτε και κάτι' : `Κρατήστε το ${this.g.pad?.on ? this.g.pad.names.lb : 'Space'} όσο μιλάτε`);
-      if (!dead && (this.most > 0.02 || ear.error)) return this.f.answers.now?.window ? this.f.answers.now.again() : this.f.say(...pick(PARDON));
+      if (!dead && (this.most > 0.02 || ear.error)) return this.f.answers.now?.window ? this.f.answers.now.again() : this.f.say(...(R.p.guest ? this.f.rare.mum(R) : pick(PARDON)));
       this.g.record.note('mic', 'silent');
       if (dead && (await this.another())) return;
       return this.check(this.g.hud.deaf(() => this.check(null), elsewhere(this.can.paid?.code)), () => setTimeout(() => (this.check(null), this.g.hud.deaf(null)), 1800));
@@ -716,7 +717,7 @@ export class Talk {
     const paying = this.f.state === 'paying';
     if (R.turns > 2 && !R.recalled && !asks && !told && (paying || R.left < Math.max(NEAR, R.dist / 3))) return 'back';
     if (paying || (R.run > 4 && !asks)) return 'rest';
-    if (R.sane > 1 && !R.baited && !asks && !told) return 'odd';
+    if (R.sane > 1 && !R.p?.guest && !R.baited && !asks && !told) return 'odd';
     return R.questioned ? 'give' : 'ask';
   }
   /** sound: what the microphone heard of it, for the tape. */
@@ -728,6 +729,7 @@ export class Talk {
     if (now?.window) return now.again();
     answers.gone = null; // from here on a yes may be one to something else
     if (sends(text, this.f.here)) return this.f.out('voice');
+    if (doubts(text, this.f.stopFor > 0) && !this.f.refusal.on && this.f.kick('voice')) return;
     const my = (this.abort = new AbortController());
     this.state = 'thinking';
     R.turns++;
@@ -757,7 +759,7 @@ export class Talk {
     const astray = R.tourist && rhythm !== 'alone' && isGreek(R.talk.at(-1)?.text || ''); // spoken to in Greek, they have nothing to react to
     const show = () => {
       if (my.signal.aborted || !line) return;
-      const l = line.replace(/\[[a-z ]+\]\s*/gi, '').trim();
+      const l = mute(line).trim();
       this.f.show(R.tourist ? other : l, undefined, R.tourist && l);
     };
     const react = (set, ask) => {
@@ -804,6 +806,7 @@ export class Talk {
           if (rhythm === 'alone') continue;
           if (m.marks) (R.sane = m.marks.absurd < 2 && m.mood !== 'cold' && m.mood !== 'shame' ? (R.sane || 0) + 1 : 0), this.mark(m.marks);
           else this.weigh();
+          if (R.p.guest) continue; // they have a word of their own for everything, and it is on its way
           // a recorded word at once, but only one that fits. When in doubt a small «μμμ», and the answer itself does the rest.
           const fits = m.firm || !HEAVY.includes(m.mood) ? REACT[m.mood] : REACT.plain;
           const spent = m.mood === 'cold' && REACT.cold.every((l) => R.used.has(l[0])); // «τι μαθαίνει κανείς…» is no answer to an insult: only the live line, then
@@ -836,7 +839,7 @@ export class Talk {
     }
     if (my.signal.aborted) return;
     if (line) {
-      this.note('p', line.replace(/\[[a-z ]+\]\s*/gi, ''));
+      this.note('p', mute(line));
       log.unheard = sound.deaf;
       if (voice?.done) voice.end(), await voice.done, (log.unheard ||= voice.lost && 'cut');
       else {
@@ -845,8 +848,9 @@ export class Talk {
         show();
         await wait(1200 + line.length * 55);
       }
-      if (!my.signal.aborted && !log.unheard) this.f.tape.put({ who: 'p', text: ((R.tourist && other) || line).replace(/\[[a-z ]+\]\s*/gi, '').trim(), sound: kept, gap: 0, read: true });
-    } else if (!spoke && rhythm !== 'alone') react(astray ? ABROAD : REACT.plain); // never leave the driver hanging
+      if (!my.signal.aborted && !log.unheard) this.f.tape.put({ who: 'p', text: mute((R.tourist && other) || line).trim(), sound: kept, gap: 0, read: true });
+    } else if (R.p.guest) this.f.say(...this.f.rare.mum(R));
+    else if (!spoke && rhythm !== 'alone') react(astray ? ABROAD : REACT.plain); // never leave the driver hanging
     if (my.signal.aborted) return;
     this.abort = null;
     this.state = 'idle';
@@ -872,7 +876,7 @@ export class Talk {
     let voice = null;
     const captions = (at) => {
       for (const l of lines) {
-        setTimeout(() => my.signal.aborted || this.f.show(l[0], undefined, R.tourist && l[1]), at * 1000);
+        setTimeout(() => my.signal.aborted || this.f.show(mute(l[0]), undefined, R.tourist && l[1]), at * 1000);
         at += l[i].length / 14;
       }
     };
@@ -898,8 +902,8 @@ export class Talk {
     this.abort = null;
     this.state = 'idle';
     this.f.hush = 0.4;
-    if (voice) this.note('p', lines.map((l) => l[i]).join(' '), lines[0][2]), lines[0][2] && this.f.tape.put({ who: 'p', text: lines.map((l) => l[0]).join(' '), sound: kept, gap: 0 }, true);
-    else this.f.queue.unshift(...lines.map(([el, en, id]) => [el, en, undefined, !id, id]));
+    if (voice) this.note('p', mute(lines.map((l) => l[i]).join(' ')), lines[0][2]), lines[0][2] && this.f.tape.put({ who: 'p', text: lines.map((l) => l[0]).join(' '), sound: kept, gap: 0 }, true);
+    else this.f.queue.unshift(...lines.map(([el, en, id]) => [mute(el), en, undefined, !id, id]));
   }
 
   // ---- what it is worth

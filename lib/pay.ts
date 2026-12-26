@@ -16,6 +16,7 @@ import { post, type Bought } from './mail';
 import { DEAL, DEALS, DRIVEN, OLD, type Pass } from './passes';
 import { settled } from './settings';
 import { NAME, SITE } from './site';
+import { follow } from './strikes';
 
 const WHAT = 'tarifas-24h'; // the same account at Stripe may sell other things. The name is from when there was one pass, for a day: for how long it is stands beside it
 const PASS = 'excellence'; // stands beside it when it is the finer one. A version from before there were two reads only the first, and gives a plain pass
@@ -127,7 +128,7 @@ export async function claim(what: string, player: string): Promise<'ok' | 'wait'
     if (s?.metadata?.what !== WHAT) return 'unknown';
     if (!(await grant(s))) return 'wait';
   }
-  const { banned } = await settled();
+  const { banned, quiet } = await settled();
   return alone(async (t, now) => {
     const [p] = await t.select({ ...getTableColumns(passes), fine: FINER }).from(passes).where(which);
     if (!p) return 'unknown';
@@ -141,6 +142,7 @@ export async function claim(what: string, player: string): Promise<'ok' | 'wait'
     const has = await row(t, player, now), theirs = p.until ? await row(t, p.playerId, now) : [], it = theirs.find((o) => o.id === p.id);
     // the hours of a code that was given begin with the first who types it in. One without a player is from somebody who had everything about them deleted, before those stayed together
     const come = !it ? [own(p, p.until ? +p.until - now : p.hours * HOUR)] : main(theirs) === it ? theirs : [it];
+    if (p.until && p.playerId) await follow(come.map((o) => o.id), p.playerId, quiet[p.playerId] || 0, t); // who was off the air there is so here
     await lay(t, p.playerId, theirs.filter((o) => !come.includes(o)), now);
     await lay(t, player, come.reduce(put, has), now, has);
     return 'ok';
