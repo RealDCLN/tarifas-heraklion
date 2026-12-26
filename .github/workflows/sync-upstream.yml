@@ -1,8 +1,8 @@
 name: sync upstream
 
 # Keeps this fork close to christosporios/tarifas. Every six hours it tries to merge upstream/main into main.
-# A clean merge that still builds is pushed (Vercel then redeploys); conflicts or a failed build open or update
-# an issue labelled upstream-sync with what needs a hand. Run it by hand from the Actions tab too.
+# A clean merge that still passes the tests and builds is pushed (Vercel then redeploys); conflicts or a failed
+# check open or update an issue labelled upstream-sync with what needs a hand. Run it by hand from the Actions tab too.
 on:
   schedule:
     - cron: '17 */6 * * *'
@@ -76,7 +76,7 @@ jobs:
             echo "state=conflict" >> "$GITHUB_OUTPUT"
             echo "Merge conflicts; the report is in /tmp/report.md."
           fi
-      - name: Build the merged tree
+      - name: Test and build the merged tree
         if: steps.merge.outputs.state == 'merged'
         env:
           NEXT_PUBLIC_SOLO: '1'
@@ -86,6 +86,7 @@ jobs:
           set -o pipefail
           node tools/check-public.mjs 2>&1 | tee -a /tmp/build.log
           npm ci --no-audit --no-fund 2>&1 | tee -a /tmp/build.log
+          npm test 2>&1 | tee -a /tmp/build.log
           npm run build 2>&1 | tee -a /tmp/build.log
       - name: Push to main and heraklion
         if: success() && steps.merge.outputs.state == 'merged'
@@ -106,7 +107,7 @@ jobs:
             if [ "${{ steps.merge.outputs.state }}" = "conflict" ]; then
               cat /tmp/report.md
             else
-              echo "The merge was clean, but building the fork failed. Nothing was pushed or deployed."
+              echo "The merge was clean, but the tests or the build of the fork failed. Nothing was pushed or deployed."
               echo
               echo '```'
               tail -n 80 /tmp/build.log 2>/dev/null || true

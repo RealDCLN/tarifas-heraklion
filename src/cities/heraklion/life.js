@@ -11,7 +11,7 @@ export default {
   posts: [],
   evzones: false,
   /** Fireworks at the turn of the year: two places, x, z, and how high the top is. */
-  rockets: [[300, -450, 25], [2700, 4500, 480]],
+  rockets: [[300, -450, 1], [2700, 4500, 98]],
   december: null,
   xmas: {
     /** One large tree: the game's Christmas needs at least one, or a boat. This one stands on Eleftherias Square. */
