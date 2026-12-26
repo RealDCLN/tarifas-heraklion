@@ -15,7 +15,7 @@ A browser taxi game on the **real map of Heraklion, Crete**. You drive a silver 
 
 ## Run it
 
-Requirements: Node 24. Python 3 with `numpy scipy pillow rasterio` only if you rebuild the map.
+Requirements: Node 24. Python 3 with `numpy scipy pillow rasterio pyarrow` only if you rebuild the map.
 
 ```bash
 npm install
@@ -36,11 +36,12 @@ No API keys are needed to drive. Keys for passenger conversation, voices, email 
 This fork is the **Heraklion edition** of [christosporios/tarifas](https://github.com/christosporios/tarifas). Everything below is what it adds or changes over upstream; the upstream credit and licence terms above and in [CREDITS.md](CREDITS.md) are unchanged. The full rebuild recipe, coordinates and pitfalls are in **[docs/heraklion.md](docs/heraklion.md)**; the plan for offering the city upstream is in [docs/upstream-pr.md](docs/upstream-pr.md).
 
 **Heraklion city and map**
-- Real Heraklion map generated from OpenStreetMap and free satellite data with the upstream tools: 12 × 12 km around the centre (48 × 48 chunks of 250 m, 1,879 chunks, ~110 MB), 24.5k houses, 17.6k street edges, 1,860 addresses, 478 bus stops, 356 traffic lights, 8.7k wooden poles, 168 lane arrows and 3 cinemas; mountains (Psiloritis and the hills to the south), greenery, coast and the small map are generated too.
+- Real Heraklion map generated from OpenStreetMap and free satellite data with the upstream tools: 12 × 12 km around the centre (48 × 48 chunks of 250 m, 1,886 chunks, ~116 MB), 35,038 buildings (24,338 from OpenStreetMap + 10,700 added from Microsoft/Overture outer-house fill), 17.6k street edges, 1,860 addresses, 478 bus stops, 356 traffic lights, 8.7k wooden poles, 168 lane arrows and 3 cinemas; mountains (Psiloritis and the hills to the south), greenery, coast and the small map are generated too.
+- **Outer-house fill**: OpenStreetMap building coverage in outer Heraklion is genuinely sparse (the OSM fetch/map filters were not dropping houses); `tools/fetch-houses.py heraklion` downloads Microsoft-found building footprints via Overture Maps (ODbL 1.0, release 2026-12-16.0; requires `pyarrow`) into ignored `data/raw/heraklion/houses.json` (23,278 fetched, 20,551 inside the sheet), and the relaxed general fill in `tools/unmapped.mjs` adds 10,700 houses in sparse outer areas without bloating dense ones (2+ missing within 50 m and ≥50% missing share; any drivable street `e.cls <= 5` within 45 m; 1,799 isolated/scattered and 1,899 >45 m rejected, 565 overlap/given way).
 - `src/cities/heraklion/` — city facts, 19 spawn points and a start on the Venetian harbour front (Νεάρχου), famous places, silver cabs, Heraklion colours, `HK` plate prefix, ΔΗΜΟΣ ΗΡΑΚΛΕΙΟΥ dashboard sign, monthly temperatures, hills/greens/avenues/coast data, and minimal Christmas/New Year content (one tree on Eleftherias Square, a lit 25ης Αυγούστου, fireworks from two sites).
 - `tools/heraklion-osm.mjs` and `tools/cities/heraklion.mjs` — cached Overpass download (multiple endpoints with retries) and the city's map-building rules (floor counts from Copernicus, tree density, wooden poles, bus lanes, peaks and 22 famous places). `tools/fetch-hills.py` has a Heraklion entry (30 km around the centre, N33E024 WorldCover for Psiloritis and the hills), and `tools/planet/heights.py` builds ground/floors without rooftops and fixes Windows UTF-8 reads.
 - `tools/coast.mjs` and `tools/build-map.mjs` — city-aware map building with a sea to the **north** (`seaSide: 'north'`) for Heraklion; Athens and Thessaloniki (south) stay unchanged. Multi-city groundwork from the city branch is present (per-city `look.js`/`talk.js`/`doors.js`, heavy-vehicle texts, metro signs, street life/marches, shop-window rendering, temperatures, `tools/cities/` rules and planet scan tools); the fuller Thessaloniki source is kept but Thessaloniki has no built map, so it stays hidden.
-- `public/heraklion/map/` is tracked (~109.5 MB, 1,879 chunk files), `public/heraklion/pieces/` is generated (2.3 MB), and `public/icons/heraklion.svg` is the generated small-map picture.
+- `public/heraklion/map/` is tracked (~116 MB on disk, 112.1 MB of chunks, 1,886 chunk files; new chunk files under `public/heraklion/map/c/` and updated `src/cities/heraklion/greens-map.js`, `avenues-map.js`, `public/heraklion/map/poles.bin`), `public/heraklion/pieces/` is generated (2.3 MB), and `public/icons/heraklion.svg` is the generated small-map picture.
 
 **Heraklion gameplay content**
 - **Destinations and places**: `src/cities/heraklion/doors.js` adds 55 curated famous Heraklion places to the map's famous places and wires them into `roads.js` — University of Crete, Hellenic Mediterranean University, PAGNI, Venizeleio, Creta InterClinic, museums, Agios Minas, Koules, Venetian Harbour and port, airport, the city gates, squares, parks and neighbourhoods from Gazi and Ammoudara to Fortetsa and Agios Syllas. Destination selection fixes in `src/game/fares.js` and `src/game/pieces.js` make passengers in sparse/outer areas rotate through nearby places instead of repeating one or two, keep initial/beginner rides short, and let draft/unrecorded cities like Heraklion ask for map landmarks and fall back to map addresses when no recorded doors index exists; `src/cities/heraklion/destinations.test.js` covers this.
@@ -80,11 +81,12 @@ Everything is scripted; about 8 minutes on a 16-thread machine. In PowerShell fr
 
 ```powershell
 $env:CITY_ID = "heraklion"
-$py = ".\.venv\Scripts\python.exe"      # numpy scipy pillow rasterio
+$py = ".\.venv\Scripts\python.exe"      # numpy scipy pillow rasterio pyarrow
 
 node tools/heraklion-osm.mjs                      # OSM data via Overpass (~2 min, cached in data/raw/heraklion)
+& $py tools/fetch-houses.py heraklion             # Microsoft/Overture outer houses -> data/raw/heraklion/houses.json (~30 s)
 & $py tools/planet/heights.py data/raw/heraklion 35.339 25.133 -6000 -1750 48 48   # ground + floor guesses, prints FLOORS
-node tools/build-map.mjs                          # the map: public/heraklion/map (~3 min)
+node tools/build-map.mjs                          # the map: public/heraklion/map (~3 min; wipes and rewrites it)
 node tools/small-map.mjs                          # coast.js + public/icons/heraklion.svg
 & $py tools/fetch-hills.py                        # cover.png, hills.f32, hill pictures (ESA WorldCover + Terrarium)
 node tools/hills.mjs
@@ -94,7 +96,7 @@ node tools/avenues.mjs
 node tools/pieces.mjs                             # pieces the page streams
 ```
 
-`data/raw/` and `public/heraklion/pieces/` are ignored by git; `public/heraklion/map/` and `src/cities/heraklion/` are tracked so that a fresh clone can play Heraklion without rebuilding. Details, coordinates and what each tool does are in [docs/heraklion.md](docs/heraklion.md).
+`node tools/build-map.mjs` wipes and rewrites `public/heraklion/map/`; run the overlay steps after it to restore `poles.bin`, `greens-map.js` and `avenues-map.js`. `data/raw/` and `public/heraklion/pieces/` are ignored by git; `public/heraklion/map/` and `src/cities/heraklion/` are tracked so that a fresh clone can play Heraklion without rebuilding. Details, coordinates and what each tool does are in [docs/heraklion.md](docs/heraklion.md).
 
 ## Publish it
 
