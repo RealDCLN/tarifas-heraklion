@@ -16,7 +16,7 @@ Heraklion is at `/` · Athens is at [/athens](https://tarifas-heraklion.vercel.a
 
 ## Heraklion city and map
 
-- **Real map** built from OpenStreetMap and free satellite data: 12 × 12 km around the centre, 2,090 chunks and 35,057 buildings.
+- **Real map** built from OpenStreetMap and free satellite data: 12 × 12 km around the centre, 2,090 chunks and 35,051 buildings.
 - **Map contents**: 1,860 addresses, 74 landmarks, 55 churches and 19 spawn points.
 - **Outer-house fill**: Microsoft/Overture footprints plus a relaxed fill for sparse outer areas (10,700 houses), without bloating dense ones.
 - **Destinations**:
@@ -25,6 +25,7 @@ Heraklion is at `/` · Athens is at [/athens](https://tarifas-heraklion.vercel.a
 - **True-to-life details**:
   - 10 curated paved squares, stadiums and tracks, Venetian Walls and Knossos ruins, Koules.
   - Public campus, cemetery, airport and parking styles; north sea with coast, hills and Psiloritis.
+  - Smooth hill streets: ground near the streets is eased toward a broad land-only smoothing of the heights (fading out 100 m from streets and 80 m from the coast, capped at 8 m, sea untouched), while the steep mountains keep their real undulation; Athens and Thessaloniki are unchanged.
 - **5 neighbourhood quarters**: harbour front, old town, Nea Alikarnassos, Ammoudara/Gazi coast and Knossos village.
 - **Direction boards**: 17 real places, 172 boards and 2 overhead gantries.
 - **Street names**: 4 OpenStreetMap fixes, now 2,202 names.
