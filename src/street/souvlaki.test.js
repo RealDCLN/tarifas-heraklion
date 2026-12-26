@@ -5,7 +5,7 @@ import { test } from 'node:test';
 const nothing = () => null, kept = {};
 Object.assign(globalThis, { matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => void (kept[k] = v), removeItem: (k) => void delete kept[k] }, document: { createElement: () => ({ getContext: () => new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 9 }) : `${String(k)}`.startsWith('create') ? () => ({ addColorStop() {} }) : nothing), set: () => true }), style: {} }), body: { classList: { add() {} } }, addEventListener() {} } });
 globalThis.location = { search: '?q=high', href: 'http://x/', protocol: 'http:', host: 'x' };
-const { grillModels, Grills, Souvlaki } = await import('./souvlaki.js'), { bought, BITES } = await import('../game/bought.js'), { Fares } = await import('../game/fares.js'), { Answers } = await import('../game/answers.js'), { SAY } = await import('../game/souvlaki.js'), { look } = await import('../actors/people.js');
+const { grillModels, Grills, Souvlaki } = await import('./souvlaki.js'), { bought, BITES } = await import('../game/bought.js'), { Fares } = await import('../game/fares.js'), { Answers } = await import('../game/answers.js'), { SAY } = await import('../game/souvlaki.js'), { TALK } = await import('#talk'), { look } = await import('../actors/people.js');
 
 /** A cab in the right lane, and a grill u metres ahead of it at the wall of the pavement on its right. door: or only a shop that sells them, so many metres ahead, and wall: how far to the right. */
 function street({ u = 1, door, wall = 6, hour = 14, rain = 0, k = 1, room = () => true, ...fares } = {}) {
@@ -42,7 +42,7 @@ test('whoever stops beside a grill has its man at the window with a pita, and he
   assert.equal(s.f.answers.give(0, 'key'), true);
   assert.deepEqual([s.f.money, bought.bites, s.toasts, s.notes, s.names().includes('pita')], [16, BITES, ['Σουβλάκι: −4 €'], [['seller', { ware: 'souvlaki', yes: true }]], false]);
   s.go(20);
-  assert.deepEqual([s.him.who, s.him.step, s.g.people.actors, [...s.st.men].filter((m) => m.off), s.heard.at(-1)], [[], null, [], [], `Ψήστης: ${SAY.souvlaki_sold[0]}`]);
+  assert.deepEqual([s.him.who, s.him.step, s.g.people.actors, [...s.st.men].filter((m) => m.off), s.heard.at(-1)], [[], null, [], [], `Ψήστης: ${TALK.snack?.say?.souvlaki_sold?.[0] ?? SAY.souvlaki_sold[0]}`]);
   assert.equal(s.names().filter((n) => n === 'apron').length, s.st.men.size, 'every man has his apron on again');
   s.go(60), assert.equal(s.notes.length, 1, 'there is one in the cab');
   bought.bite(Infinity), s.go(400), assert.equal(s.notes.length, 1, 'nobody asks twice at the same stop');

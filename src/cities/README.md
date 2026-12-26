@@ -20,4 +20,4 @@ Rules:
 - Whoever loads one city downloads nothing of another.
 - The web (`app/`, `lib/`) serves all cities at once. It is told which one, and `#here` throws there.
 
-Tools, tests and the city server take the city from `CITY_ID`, and without it from Athens: `CITY_ID=thessaloniki node tools/pieces.mjs`.
+Tools and the city server take the city from `CITY_ID`, and without it from Heraklion (this fork's first city; `src/here/node.js`): `CITY_ID=athens node tools/pieces.mjs`. Only `tools/test.mjs` (`npm test`) sets `CITY_ID=athens` by default because upstream's tests assume Athens is loaded.

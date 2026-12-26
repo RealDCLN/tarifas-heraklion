@@ -111,7 +111,7 @@ test('behind a cab in the queue they wait and do not go round it, unless it neve
   assert.ok(behind > 20 && round > 25 && !honks, `behind until ${behind} s, round it after ${round} s, ${honks} honks`);
 });
 test('a motorcycle does not ride past the queue to the front of it, and a bus is waved through', () => {
-  const o = { ...all[17], id: 2e9, from: 0, to: Infinity }, { e, dir } = o, f = new Flow(nav, 0), L = f.lane(e, dir, 0), tell = nav.tell, me = { x: o.x, z: o.z, h: 0, v: 0, here: false };
+  const o = { ...all[Math.min(17, all.length - 1)], id: 2e9, from: 0, to: Infinity }, { e, dir } = o, f = new Flow(nav, 0), L = f.lane(e, dir, 0), tell = nav.tell, me = { x: o.x, z: o.z, h: 0, v: 0, here: false };
   nav.checks.lines = new Map([[dir > 0 ? e.i : -1 - e.i, o]]);
   const put = (s, more) => { const c = f.make(L, s, { len: LENS[more.kind || 0], hw: HALF[more.kind || 0], think: 0, ...more }); return f.plan(c), f.add(c), c; }, at = f.before(o, L), first = put(at - 4, { look: 1 }), second = put(at - 11, { look: 2 }), moto = put(at - 24, { kind: MOTO, look: 3, v: 6 });
   let order = [];

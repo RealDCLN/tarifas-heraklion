@@ -179,4 +179,4 @@ export function roadFor(nav, place, R = 260) {
   if (!hit) return null;
   const { e } = hit, margin = Math.min(12, e.len / 2);
   return { e, s: Math.min(Math.max(hit.s, margin), e.len - margin) };
-  }
+}

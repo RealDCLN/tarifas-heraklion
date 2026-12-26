@@ -67,7 +67,8 @@ test('the map carries hundreds of real boards on the streets, also on the pedest
   const dir = new URL(`../../../public/heraklion/map/c/`, import.meta.url);
   const names = new Map(), kinds = {};
   let total = 0, most = 0, chunks = 0, core = 0, west = 0, east = 0, south = 0;
-  for (const f of readdirSync(dir).filter((f) => f.endsWith('.bin'))) {
+  const files = readdirSync(dir).filter((f) => f.endsWith('.bin'));
+  for (const f of files) {
     const b = readFileSync(new URL(f, dir)), head = JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)).toString('utf8'));
     const [i, j] = f.replace('.bin', '').split('_').map(Number), ox = G.X0 + i * G.CHUNK, oz = G.Z0 + j * G.CHUNK, shops = head.shops || [];
     assert.ok(shops.length <= 150, `${f}: ${shops.length} boards, more than the chunk texture holds`);
@@ -90,7 +91,7 @@ test('the map carries hundreds of real boards on the streets, also on the pedest
   }
   assert.ok(total >= 900, `${total} real shop boards in the map`);
   assert.ok(names.size >= 840, `${names.size} different shop names`);
-  assert.ok(chunks >= 190, `shops stand in only ${chunks} of 1886 chunks`);
+  assert.ok(chunks >= 190, `shops stand in only ${chunks} of ${files.length} chunks`);
   assert.ok(most <= 150, `a chunk holds ${most} boards`);
   assert.ok(core >= 300, `only ${core} boards in the old town`);
   assert.ok(west >= 80 && east >= 70 && south >= 60, `outer neighbourhoods: west ${west}, east ${east}, south ${south}`);

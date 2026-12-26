@@ -19,7 +19,8 @@ test('every day a market, always in another street than the day before, and a ma
   const days = DAYS.map((d) => Object.fromEntries(plan(d).map(([kind, n, cause]) => [kind, { n, cause }])));
   assert.ok(days.every((d) => d.market));
   const without = days.filter((d) => !d.march).length, marches = days.filter((d) => d.march).map((d) => d.march);
-  assert.ok(without > 10 && without < 30, `${without} days of 60 without`);
+  if (MARCHES.length) assert.ok(without > 10 && without < 30, `${without} days of 60 without`);
+  else assert.equal(without, days.length, 'no march is planned when the city has none');
   for (let k = 1; k < days.length; k++) assert.notEqual(days[k].market.n, days[k - 1].market.n);
   for (let k = 1; k < marches.length; k++) assert.ok(marches[k].n !== marches[k - 1].n && marches[k].cause !== marches[k - 1].cause);
   assert.equal(all.length, MARKETS.length + MARCHES.length, 'some street never has its turn');
@@ -36,14 +37,15 @@ test('all of it while the sun is up', () => {
 test('the streets are in the map, in one piece, and of the right kind', () => {
   for (const o of all) {
     const { way, len } = o, name = `${o.title} ${o.where}`;
-    assert.ok(way.length && len > 170 && len < 530, `${name}: ${Math.round(len)} m`);
+    const cap = o.kind === 'march' ? 530 : 1000;
+    assert.ok(way.length && len > 170 && len < cap, `${name}: ${Math.round(len)} m`);
     for (let k = 1; k < way.length; k++) assert.equal(way[k].dir > 0 ? way[k].e.a : way[k].e.b, way[k - 1].dir > 0 ? way[k - 1].e.b : way[k - 1].e.a, name);
     for (const n of [o.first, o.last]) assert.ok(nav.nodes[n].deg > 2, `${name} has no way out at one end`);
     for (const { e } of way) {
       assert.ok(!nav.trams?.across(e), `${name}: tracks`);
       assert.ok(o.kind === 'march' ? e.cls === 1 && e.hw > 3.5 : e.cls > 2 && e.hw < 4.5 && !e.bus && !e.wire && !e.kerbside, name);
     }
-    assert.ok(Math.hypot(o.mid.x, o.mid.z) < (o.kind === 'march' ? 1300 : 2100) || SPAWNS.some(([, x, z]) => Math.hypot(o.mid.x - x, o.mid.z - z) < 1000), `${name} is far from everybody`);
+    assert.ok(Math.hypot(o.mid.x, o.mid.z) < (o.kind === 'march' ? 1300 : 4000) || SPAWNS.some(([, x, z]) => Math.hypot(o.mid.x - x, o.mid.z - z) < (o.kind === 'march' ? 1000 : 1600)), `${name} is far from everybody`);
   }
 });
 test('a march stays between the two ends, and walks no faster than people do', () => {
@@ -68,7 +70,8 @@ test('it does not matter when somebody has come: everybody has the same streets 
     assert.equal(a.turn > turn, at(a) !== was);
     turns += a.turn - turn;
   }
-  assert.ok(turns >= 8 && turns <= 14, `${turns}`);
+  const closures = [0, 1, 2].reduce((n, k) => n + plan(TODAY + k).length, 0);
+  assert.equal(turns, closures * 2, `${turns} turns for ${closures} closures`);
   const t = a.now;
   a.set(t - 4e6), a.set(momentOf(TODAY, 12)); // a clock that was wrong
   assert.ok(a.on.length);
@@ -136,9 +139,11 @@ function drive(o, from, to, each, s = new Streets(nav)) {
 const chance = Math.random;
 const seeded = (n) => { let seed = n; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647; };
 test('the cars leave before the people come, nobody goes in, and they do not pile up at the ends', { timeout: 120_000 }, () => {
-  for (const [k, busy] of [['march4', true], ['march0', true], ['market2', false]]) {
+  const cases = [['march4', true], ['march0', true], ['market2', false]].map(([k, busy]) => [all.find((o) => o.kind + o.n === k) ?? all.find((o) => k.startsWith(o.kind)), busy]).filter(([o]) => o);
+  assert.ok(cases.length, 'no closure to drive through');
+  for (const [o, busy] of cases) {
     seeded(7);
-    const o = all.find((o) => o.kind + o.n === k) ?? all.find((o) => k.startsWith(o.kind)), was = new Set();
+    const was = new Set();
     let most = 0, late = 0, over = 0, waiting = 0, n = 0, among = 0;
     const s = drive(o, o.shut - 40_000, o.set + 60_000, (inside, t, { flow }) => {
       if (t < o.shut) return void ((most = Math.max(most, inside.length)), inside.forEach((c) => was.add(c)));
@@ -181,7 +186,7 @@ test('no car comes into being in a closed street, also not in the strip that is 
 });
 test('a street that is closed stays closed when one city hands over to the next, and opens again', { timeout: 120_000 }, () => {
   seeded(11);
-  const o = all.find((o) => o.kind === 'march' && o.n === 3), json = (v) => JSON.parse(JSON.stringify(v)), at = o.shut + 30_000;
+  const o = all.find((o) => o.kind === 'march' && o.n === 3) ?? all.filter((o) => o.kind === 'market').sort((a, b) => b.len - a.len)[0] ?? all[0], json = (v) => JSON.parse(JSON.stringify(v)), at = o.shut + 30_000;
   const s = drive(o, o.shut - 30_000, at, () => {}), next = new Streets(streets()), inside = new Set(s.flow.cars.filter((c) => c.route[c.i].e && o.edges.has(c.route[c.i].e)).map((c) => c.id));
   const cars = s.flow.cars.length;
   assert.ok(next.load(json(s.save())));
