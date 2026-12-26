@@ -112,6 +112,25 @@ test('a line that is heard only in part says how many letters were left out', ()
   s.learn('anna', 'Σόλωνος 77, παρακαλώ.', clip('b'));
   assert.deepEqual([s.clips(line, 'anna').map((c) => c.url), s.clips(line, 'anna').left], [['a', 'b'], 0]);
 });
+test('a city with a recorded voice pack plays its recordings and never hands a recorded line to the browser voice', async () => {
+  const { s, played } = set(), node = () => ({ connect: (to) => to, frequency: {}, gain: {} }), spoken = [], names = ['speechSynthesis', 'SpeechSynthesisUtterance'], was = [globalThis.fetch, ...names.map((k) => Object.getOwnPropertyDescriptor(globalThis, k))];
+  class U { constructor(text) { this.text = text; } }
+  const synth = { speaking: false, pending: false, speak: (u) => spoken.push(u), cancel() {}, resume() {}, addEventListener() {}, getVoices: () => [{ name: 'Stefanos', lang: 'el-GR', localService: true }] };
+  Object.assign(s.ctx, { createGain: node, createBiquadFilter: node, decodeAudioData: async () => ({ duration: 1 }) });
+  Object.defineProperty(globalThis, 'speechSynthesis', { value: synth, configurable: true, writable: true });
+  Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', { value: U, configurable: true, writable: true });
+  globalThis.fetch = async () => new Response('x', { status: 200 });
+  try {
+    const text = 'Καλησπέρα! Στην Ομόνοια, παρακαλώ.';
+    s.learn('anna', text, { url: 'recorded', secs: 1 });
+    const secs = s.say(text, 'anna');
+    await new Promise((ok) => setTimeout(ok, 30));
+    assert.deepEqual([secs, spoken.length, played.length, !!s.turn?.speech], [1.1, 0, 1, false], 'the recording plays, the browser voice is not asked');
+  } finally {
+    globalThis.fetch = was[0];
+    names.forEach((k, i) => (was[i + 1] ? Object.defineProperty(globalThis, k, was[i + 1]) : delete globalThis[k]));
+  }
+});
 test('a recording that comes broken is asked for again, past what the browser has kept, and one that comes much too late is not said', async () => {
   const { s, played } = set(), node = () => ({ connect: (to) => to, frequency: {}, gain: {} }), asked = [], told = [], was = [globalThis.fetch, performance.now], idle = () => new Promise((ok) => setTimeout(ok, 700));
   let skip = 0, late = 0;

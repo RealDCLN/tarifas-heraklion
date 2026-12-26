@@ -5,6 +5,7 @@ import { aloud } from './aloud.js';
 import { key, levelled } from './cast.js';
 import { Relay } from './flash.js';
 import { Rain } from './rain.js';
+import { Speech, fallback, language, seconds as spoken } from './speech.js';
 const ERT = 'https://radiostreaming.ert.gr/ert-';
 /** What can be heard in every city. */
 const STATE = [
@@ -79,11 +80,13 @@ export class Sound {
   spots = new Set(); // those of one break, each with its own volume
   volume = kept(); // the radio's, which its knob sets; everything else in the cab stays as loud as it is
   report() {} // (what, more): something for the record
+  speech = new Speech(); // the browser's own voice, for what has no recording (speech.js)
   start() {
     if (this.ctx) return this.ctx.resume();
     const A = new AudioContext();
     this.build(A);
     this.loadVoices();
+    if (TALK.draft) this.speech.unlock(); // still called from the tap on Play: see speech.js
     // a call or a locked screen stops the sound on phones
     const wake = () => !document.hidden && A.state !== 'running' && A.resume().catch(() => {});
     A.addEventListener('statechange', wake);
@@ -439,6 +442,8 @@ export class Sound {
   say(text, who, outside, keep) {
     if (!this.ctx || this.mute) return 0;
     const list = this.clips(text, who), soft = outside === 'soft';
+    // no recording, or a draft city with too little recorded: the browser says the whole line, place name and all
+    if (!this.paused && fallback({ text, clips: list.length, left: list.left, draft: !!TALK.draft, outside: !!outside }) && this.speech.available) return this.utter(text);
     if (!outside) this.hushNow();
     if (!outside && list.left) this.report('unspoken', list.left);
     if (!list.length) return 0;
@@ -473,6 +478,30 @@ export class Sound {
       const last = turn.on.at(-1);
       if (last) last.onended = () => this.turn === turn && !turn.live && this.hushNow();
       else if (this.turn === turn) this.hushNow();
+    });
+    return secs;
+  }
+  /**
+   * A line without a recording of its own, said by the browser in language(text). It is a turn like any other: the next line waits for it,
+   * it gives way to whoever speaks next, and the radio and the street go down while it speaks. Returns how long it should take.
+   */
+  utter(text) {
+    this.hushNow(); // also cuts off whatever the browser was saying before
+    const A = this.ctx, secs = spoken(text), lang = language(text), turn = { on: [], secs, giveUp: performance.now() + 5000, speech: true };
+    this.turn = turn;
+    this.speech.speak(text, lang, {
+      onstart: () => {
+        if (this.turn !== turn || turn.off) return;
+        turn.spoke = true;
+        turn.end = A.currentTime + secs;
+        this.duck(true);
+      },
+      onend: () => { if (this.turn === turn) this.hushNow(); },
+      onerror: (e) => {
+        if (this.turn !== turn) return;
+        this.report('fault', { where: 'sound', why: 'speech ' + (e?.error || e?.message || e || 'failed') });
+        this.hushNow();
+      },
     });
     return secs;
   }
@@ -520,6 +549,7 @@ export class Sound {
     };
   }
   hushNow() {
+    this.speech?.cancel();
     if (this.turn) {
       this.turn.off = true;
       for (const s of this.turn.on) s.onended = null, s.stop();
@@ -531,6 +561,8 @@ export class Sound {
   /** Nothing of the game is heard while its driver watches the film of the ride. */
   pause(on) {
     if (!this.ctx) return;
+    if (on && this.turn?.speech) this.hushNow(); // a speech turn is not behind the master gain: it has to be stopped itself
+    else if (on) this.speech?.cancel();
     this.paused = on;
     this.master.gain.setTargetAtTime(on ? 0 : MASTER, this.now, 0.05);
     this.mix();

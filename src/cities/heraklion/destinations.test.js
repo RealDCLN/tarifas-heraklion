@@ -12,13 +12,16 @@ globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v)
 const read = (f) => JSON.parse(readFileSync(new URL(`../../../public/heraklion/map/${f}.json`, import.meta.url), 'utf8'));
 const graph = read('graph'), places = read('places'), stops = read('stops');
 const { PLACES } = await import('./doors.js');
-const { unrecorded } = await import('../../game/doors.js');
+const { asks, asksDoor, asksEn, asksPlace, goes, town, unrecorded } = await import('../../game/doors.js');
 const { Nav } = await import('../../game/nav.js');
 const { cut } = await import('../../../tools/pieces.mjs');
 const { Pieces, ROUND } = await import('../../game/pieces.js');
 const { Fares } = await import('../../game/fares.js');
-const { Way } = await import('../../game/way.js');
+const { Way, called } = await import('../../game/way.js');
 const { SPAWNS } = await import('./roads.js');
+const { language, fallback } = await import('../../game/speech.js');
+const talk = (await import('./talk.js')).default;
+const GREEK = /\p{Script=Greek}/u, ATH_EL = /Αθήνα|Αθηναί|Περιστέρι|Πάρνηθα|Σύνταγμα|Ομόνοια|Πλάκα|Ακρόπολη|Υμηττ/;
 
 const files = cut(graph, places, stops);
 const pieces = new Pieces(new Nav(), async (k) => JSON.parse(JSON.stringify(files.get(k))), async (f) => (f === 'places' ? places : null));
@@ -93,4 +96,78 @@ test('higher ranks hear landmarks and numbers, and never get left without a dest
     assert.ok(distinct >= least, `${good} from ${x}, ${z}: ${distinct} different`);
     assert.ok(list.some((r) => r.to.radius === 60 || r.to.radius === 34), `${good} from ${x}, ${z}: only famous places`);
   }
+});
+
+/** A line that will be said aloud in Greek, with the place in it and nothing of Athens. */
+function aloud(text, where) {
+  assert.ok(typeof text === 'string' && text.trim().length > 0, `${where}: empty`);
+  assert.match(text, GREEK, `${where}: not Greek: ${text}`);
+  assert.doesNotMatch(text, ATH_EL, `${where}: Athens in Heraklion: ${text}`);
+  assert.equal(language(text), 'el-GR', `${where}: not Greek voice: ${text}`);
+  assert.equal(fallback({ text, clips: 0, left: text.length, draft: talk.draft }), true, `${where}: not spoken when nothing is recorded`);
+  assert.equal(fallback({ text, clips: 1, left: 8, draft: talk.draft }), true, `${where}: a recorded greeting alone would leave out the place`);
+}
+
+test('every famous place of Heraklion is asked for by its Greek name, aloud and with nothing of Athens in it', () => {
+  assert.equal(talk.draft, true);
+  assert.ok(nav.places.famous.length >= 120, `${nav.places.famous.length} famous places`);
+  const knossos = nav.places.famous.find((f) => f[1] === 'Knossos');
+  assert.ok(knossos, 'Knossos is a destination');
+  assert.equal(asks(knossos[0])[0], 'Καλησπέρα! Στην Κνωσό, παρακαλώ.');
+  for (const [to, en] of PLACES) { // the places of doors.js are part of the amended famous list
+    const dest = nav.places.famous.find((f) => f[1] === en);
+    assert.ok(dest && dest[0] === to, `PLACES ${to} (${en}) is not a destination`);
+    aloud(asks(to)[0], `PLACES ${to}`);
+  }
+  for (const [to, en] of nav.places.famous) {
+    for (const form of asks(to)) {
+      aloud(form, `famous ${to}`);
+      assert.ok(form.includes(to.slice(1)), `${to}: ${form} does not name the place`);
+    }
+    const english = asksEn(en);
+    assert.ok(!GREEK.test(english) && english.includes(en), `${to}: English ask is «${english}»`);
+    assert.equal(language(english), 'en-GB');
+  }
+});
+
+test('landmarks and street addresses are asked for in Greek too, never by their English name or a bare greeting', () => {
+  let landmarks = 0, doors = 0;
+  for (const l of nav.places.landmarks.filter(goes)) {
+    const [name, , kind, si] = l;
+    if (kind === 'station') continue;
+    const text = asksPlace(name, called(nav.names[si])[0]);
+    aloud(text, `landmark ${name}`);
+    assert.ok(text.includes(name), `landmark ${name}: ${text}`);
+    landmarks++;
+  }
+  for (const a of nav.places.addresses) {
+    const st = nav.names[a[0]];
+    if (!st) continue;
+    const [, at] = town(nav.towns?.[a[8]], a[2] / 10, a[3] / 10) || [];
+    const text = asksDoor(st[0], a[1], at);
+    aloud(text, `address ${st[0]} ${a[1]}`);
+    assert.ok(text.includes(`${st[0]} ${a[1]}`), `address ${st[0]} ${a[1]}: ${text}`);
+    doors++;
+  }
+  assert.ok(landmarks >= 20, `${landmarks} landmarks`);
+  assert.ok(doors >= 500, `${doors} addresses`);
+});
+
+test('a destination handed to a passenger is always the Greek phrase that will be said, whatever kind it is', async () => {
+  const kinds = new Set();
+  for (const [good, n] of [[0, 60], [12, 60]]) {
+    const f = fare(good, cab(255, -363));
+    for (let k = 0; k < n; k++) {
+      f.bound = null;
+      await f.expect({ voice: 'stavros', tourist: false });
+      const to = f.bound?.to;
+      assert.ok(to, `no destination after ${k} rides at rank ${good}`);
+      const dest = f.asked(to), text = dest.ask[0];
+      aloud(text, `destination ${to.el}`);
+      assert.ok(text.toLowerCase().includes(to.el.toLowerCase()), `${to.el}: «${text}» does not name it`);
+      if (!GREEK.test(dest.ask[1])) assert.equal(language(dest.ask[1]), 'en-GB', `${to.el}: ${dest.ask[1]}`); // a tourist's English is said in English, not in the Greek voice
+      kinds.add(to.radius === 34 ? 'address' : to.radius === 60 ? 'landmark' : 'famous'); // 34 m: a door, 60 m: a landmark, 80 m: a famous place
+    }
+  }
+  assert.deepEqual([...kinds].sort(), ['address', 'famous', 'landmark']);
 });
