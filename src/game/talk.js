@@ -11,6 +11,7 @@ import { MOMENTS } from './moments.js';
 import { doubts, sends } from './out.js';
 import { scribe, terms } from './scribe.js';
 import { Ears } from '../ui/ears.js';
+import { keybinds } from '../ui/keybinds.js';
 import { euros, fetchPass } from '../ui/pay.js';
 import { APP, DEAF, SAFARI, elsewhere, friend, refused, said } from '../ui/where.js';
 import { ABROAD, ADVICE, ASK, HEAVY, NODS, OPENERS, OPENERS_EN, PARDON, REACT, isGreek, worth } from './tales.js';
@@ -553,10 +554,10 @@ export class Talk {
     if (left > 1 && left < SOON && this.warned !== until) (this.warned = until), hud.toast(`Το πάσο σας τελειώνει σε ${Math.ceil(left)} λεπτά.`, 6);
     if (this.chance > 0 && (this.chance -= dt) <= 0 && this.plain) hud.offers(null);
     if (!(this.chance > 0) && R?.person && this.price && (this.g.touch || this.g.tips?.shows(R))) hud.mic('unpaid', this.g.touch ? 'Tap' : 'Enter'); // without the button nobody finds out that one can talk
-    if (this.quiet && this.can.think && this.near) hud.mic('quiet', this.g.touch ? 'Tap' : 'Space');
+    if (this.quiet && this.can.think && this.near) hud.mic('quiet', this.g.touch ? 'Tap' : keybinds.label('talk'));
     if (!this.on || !this.near) return;
     const fresh = this.state === 'idle' && R?.person && !R.turns && !this.tales.length; // they have never talked to a passenger
-    hud.mic(fresh ? (R.waiting ? 'asked' : 'new') : this.state, this.g.touch ? 'Tap' : 'Space', this.loud);
+    hud.mic(fresh ? (R.waiting ? 'asked' : 'new') : this.state, this.g.touch ? 'Tap' : keybinds.label('talk'), this.loud);
     if (this.state === 'listening') return this.listening(dt);
     if (!R?.person) return;
     if (this.busy || this.f.hush > -0.7 || this.f.queue.length || this.f.asking) return (R.still = 0);
@@ -690,7 +691,7 @@ export class Talk {
     if (ear.error) this.g.record.fault('talk ear', ear.error);
     if (text.length < 2) {
       this.state = 'idle';
-      if (held < 0.35) return this.g.hud.toast(this.finger ? 'Πείτε και κάτι' : `Κρατήστε το ${this.g.pad?.on ? this.g.pad.names.lb : 'Space'} όσο μιλάτε`);
+      if (held < 0.35) return this.g.hud.toast(this.finger ? 'Πείτε και κάτι' : `Κρατήστε το ${this.g.pad?.on ? this.g.pad.names.lb : keybinds.label('talk')} όσο μιλάτε`);
       if (!dead && (this.most > 0.02 || ear.error)) return this.f.answers.now?.window ? this.f.answers.now.again() : this.f.say(...(R.p.guest ? this.f.rare.mum(R) : pick(PARDON)));
       this.g.record.note('mic', 'silent');
       if (dead && (await this.another())) return;

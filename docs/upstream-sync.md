@@ -56,6 +56,7 @@ Every automatic sync must keep:
 
 - **Heraklion first** — `FIRST = 'heraklion'`, Heraklion at `/`, Athens at `/athens`, Thessaloniki at `/thessaloniki`, the `/heraklion` redirect.
 - **Solo edition** — `NEXT_PUBLIC_SOLO=1` / `SITE_URL` public site: no database, keys, admin or payments; solo pages and static news stay working.
+- **Keybinds** — the settings editor, per-browser bindings (`tarifas-keys` in `localStorage`) and live printed key labels stay; `src/ui/keybinds*.js` is fork-owned in `takeMain`, and the shared files it touches (`main.js`, `bits.js`, `hud.js`, `menu.js`, `options.js`, `whole.js`, `tips.js`, `talk.js`, `wireless.js`) have small keybind resolvers in `tools/fork/resolve/` that fail loudly if upstream changes their input handling.
 - **Fork identity and cleanup** — Heraklion brand artwork and texts, upstream's social accounts, contact, advertising, sales page and server scripts removed, and upstream's legal pages kept adapted for this fork.
 - **Attribution** — [CREDITS.md](../CREDITS.md) and the fork notice in [README.md](../README.md) stay; upstream has no licence file and is credited as the original work.
 

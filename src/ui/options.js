@@ -2,16 +2,23 @@
 // Whatever one sets once and then forgets belongs here and not over the street: there stands only what one needs while driving.
 import { driver } from '../game/driver.js';
 import { el, keyList } from './bits.js';
+import { keybinds } from './keybinds.js';
+import { keybindsPanel } from './keybinds-panel.js';
 import { plainOne, ticket } from './pay.js';
 import { CAN, turn, whole } from './whole.js';
 
 const BEAT = 500; // milliseconds between two looks at what may have changed: the pictures a second, or a switch that has a key as well
 
-/** Something that is on or off. key: does the same. now(): whether it is on. */
+/** Something that is on or off. key: does the same, or a function for its current printed name. now(): whether it is on. */
 function toggle({ name, key, now, turn }, tell) {
-  const b = el('button', 'switch', `<span>${name}${key ? ` <kbd class="for-keys">${key}</kbd>` : ''}</span><i></i>`);
+  const shown = () => (typeof key === 'function' ? key() : key);
+  const b = el('button', 'switch', `<span>${name}${key ? ` <kbd class="for-keys">${shown()}</kbd>` : ''}</span><i></i>`);
   b.setAttribute('role', 'switch');
-  b.tell = () => b.setAttribute('aria-checked', !!now());
+  b.tell = () => {
+    b.setAttribute('aria-checked', !!now());
+    const k = b.querySelector('kbd');
+    if (k && typeof key === 'function') k.textContent = shown();
+  };
   b.onclick = () => (turn(), tell());
   return b;
 }
@@ -46,15 +53,16 @@ export class Options {
   /** sheets: where it opens (sheet.js), out of the button `from`. street: what there is only at the wheel (game/shop.js), or nothing on the first page: can: what the server says to whoever could have a pass, shop(from): the page about it, news(from): what is new, unread: and they have not read it, top(from): the leaderboard, once the city has said who is on it, home(): back to the first page. */
   show(sheets, from, street) {
     const { hud } = this, e = sheets.show('options', from, `<div class="page"><h2>${street ? 'Μενού' : 'Ρυθμίσεις'}</h2></div>`), page = e.querySelector('.page');
-    const full = CAN && { name: 'Πλήρης οθόνη', key: 'U', now: whole, turn: () => (hud.onUse?.('full screen'), void turn()) };
+    const full = CAN && { name: 'Πλήρης οθόνη', key: () => keybinds.label('fullscreen'), now: whole, turn: () => (hud.onUse?.('full screen'), void turn()) };
     const tell = () => (graphics.isConnected && hud.graphics.tell(graphics), all.forEach((b) => b.tell()));
     const graphics = hud.graphics.part(!!street, () => sheets.back()), all = [full, ...(street ? this.switches() : [])].filter(Boolean).map((s) => toggle(s, tell));
-    page.append(graphics, ...all, ...(street?.top ? [leads('Κατάταξη', street.top)] : []), ...(street ? [this.news(street)] : []), who(hud));
+    const keys = keybindsPanel();
+    page.append(graphics, ...all, ...(street?.top ? [leads('Κατάταξη', street.top)] : []), ...(street ? [this.news(street)] : []), who(hud), keys);
     if (street) this.road(e, page, street);
     tell();
     const beat = setInterval(tell, BEAT), stop = new AbortController();
     document.addEventListener('fullscreenchange', tell, { signal: stop.signal });
-    sheets.gone = () => (clearInterval(beat), stop.abort());
+    sheets.gone = () => (clearInterval(beat), stop.abort(), keys.close());
     return e;
   }
   /** One line for what is new in the game, with a mark as long as they have not read it. */

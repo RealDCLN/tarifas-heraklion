@@ -49,6 +49,7 @@ Heraklion is at `/` · Athens is at [/athens](https://tarifas-heraklion.vercel.a
   - A genuine Greek browser voice is only a strict fallback for an uncovered place phrase; Greek is never sent to an English voice.
 - **«ΕΙΣΤΕ ΕΔΩ» location card** on the map, with Greek street/area and nearest-landmark detail, a live red cab marker with heading, an off-screen pointer and sea/outside fallbacks.
 - **Μούτζα**: a visible **Μούτζα** button beside the menu (also key **5**, the touch palm button and controller R3) throws the open-palm gesture out of the cab window, with the stiff-fingered double thrust; a real crash also earns the driver a μούτζα automatically, with a short rest before another. It is the Greek open-palm insult (Byzantine soot-smearing), not a wave or “five”.
+- **Remappable keybinds**: every keyboard action can be changed in «Ρυθμίσεις → Πλήκτρα» (driving, steering, handbrake, glances, talk, horn, indicator, address, answers, kick, μούτζα, flashes, map, GPS, radio, cigarette, freddo, voices, receipt, notifications, fullscreen and wireless). Changes save per browser in `localStorage`, show on the key help and HUD hints, refuse keys already in use or reserved for Esc/Enter/help/volume, offer one-click reset, and leave controller and touch controls on their defaults.
 
 ## Site, brand and fork polish
 

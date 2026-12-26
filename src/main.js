@@ -38,6 +38,7 @@ import { GAVE_UP, TOO_MUCH } from './ui/graphics.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
 import { roadFor } from './ui/teleport.js';
+import { keybinds, keyLabel } from './ui/keybinds.js';
 import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, half, HANDS, LEAN, LEVEL, LEVELS, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
@@ -508,7 +509,10 @@ if (!was?.spot || nowhere) atFirst();
 if (nowhere) Object.assign(was.spot, { x: car.x, z: car.z, h: car.h });
 
 // ---- controls
-const keys = new Set();
+const keys = new Set(); // canonical default codes (keybinds.js) down now: what readInput looks at
+const heldKeys = new Map(); // event (keyboard or controller) -> the canonical code it went down as
+const eventId = (e) => (e.isTrusted ? 'k:' : 'p:') + e.code; // a controller's synthetic key is its own press
+const syncKeys = () => (keys.clear(), heldKeys.forEach((code) => keys.add(code)));
 let station = null;
 const face = () => cabin.drawRadio(station?.st, onair.on ? 'ad' : station?.state, sound.volume);
 const onair = (game.onair = new OnAir(sound, { say: (m) => licence.line.say(m), show: (on, whose) => (face(), hud.advert(on && whose)), note: (...a) => record.note(...a) }));
@@ -625,8 +629,8 @@ hud.onMenu = menu;
 hud.options.switches = () => {
   const { extra } = licence;
   return [
-    { name: 'Φωνές πελατών', key: 'K', now: () => !sound.mute, turn: voices },
-    extra && (extra.on || fares.done) && { name: 'Ασύρματος', key: 'L', now: () => extra.on, turn: () => (extra.turn(!extra.on), door.open && hud.card?.close()) }, // whoever has never had it on reads first who hears them, on the black screen
+    { name: 'Φωνές πελατών', key: () => keyLabel('voices'), now: () => !sound.mute, turn: voices },
+    extra && (extra.on || fares.done) && { name: 'Ασύρματος', key: () => keyLabel('wireless'), now: () => extra.on, turn: () => (extra.turn(!extra.on), door.open && hud.card?.close()) }, // whoever has never had it on reads first who hears them, on the black screen
   ];
 };
 const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, freddo: sip, palm: () => moutza?.ask(), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), tap: (e) => presses(e, FINGER) });
@@ -652,23 +656,25 @@ addEventListener('keydown', (e) => {
   const louder = { '+': 1, '=': 1, '-': -1, _: -1 }[e.key]; // what is printed on it: these keys are not in the same place everywhere
   if (louder && playing) return volume(louder);
   if (e.repeat) return;
-  keys.add(e.code);
+  const code = keybinds.eventCode(e); // a keyboard's own key -> canonical; a controller's synthetic key stays as it is
   if (e.code === 'Backquote' || e.key === '`') return void technical();
   if (e.key === '?' || e.code === 'Slash') return e.preventDefault(), hud.help(); // in Firefox this key opens the search in the page, and every key after it is written there
+  if (code) heldKeys.set(eventId(e), code), syncKeys();
   if (!playing) return;
-  if (e.code === 'KeyK' && shop.sheets.kind === 'options') return voices(); // it stands there as the key for it
-  if (hud.card && !/^(Key[WASD]|Arrow.*)$/.test(e.code)) return e.code === 'Escape' ? (e.preventDefault(), hud.card.close()) : undefined;
-  if (map.here && /^(Enter|Space|Key[WASD]|Arrow.*)$/.test(e.code)) return e.preventDefault(), map.toggle(false); // knows where they are, and off they go
-  tips.used(e.code);
+  if (code === 'KeyK' && shop.sheets.kind === 'options') return voices(); // it stands there as the key for it
+  if (hud.card && !/^(Key[WASD]|Arrow.*)$/.test(code || '')) return e.code === 'Escape' ? (e.preventDefault(), hud.card.close()) : undefined;
+  const go = code || (e.code === 'Enter' ? 'Enter' : null);
+  if (map.here && /^(Enter|Space|Key[WASD]|Arrow.*)$/.test(go || '')) return e.preventDefault(), map.toggle(false); // knows where they are, and off they go
+  if (code) tips.used(code);
   if (e.code === 'Enter' && hud.shop) e.preventDefault(), browse(hud.shop);
-  if (e.code === 'KeyH') sound.horn(true);
-  if (e.code === 'Space') fares.talk.press();
-  if (e.code === 'KeyR') fares.repeat();
-  if (e.code === 'KeyT') fares.arrow();
-  if (e.code === 'KeyY') fares.kick('key');
-  if (/^(Digit|Numpad)[12]$/.test(e.code)) fares.answers.give(e.code.at(-1) - 1, 'key');
-  if (e.code === 'KeyK') voices(); // far from the keys one drives with: on V, next to the space bar, people switched them off without noticing
-  if (e.code === 'KeyM') map.toggle();
+  if (code === 'KeyH') sound.horn(true);
+  if (code === 'Space') fares.talk.press();
+  if (code === 'KeyR') fares.repeat();
+  if (code === 'KeyT') fares.arrow();
+  if (code === 'KeyY') fares.kick('key');
+  if (code === 'Digit1' || code === 'Digit2') fares.answers.give(code.at(-1) - 1, 'key');
+  if (code === 'KeyK') voices(); // far from the keys one drives with: on V, next to the space bar, people switched them off without noticing
+  if (code === 'KeyM') map.toggle();
   if (e.code === 'Escape') {
     const over = map.open || gaze.free, asks = !over && e.isTrusted && !door.open; // the button of a controller that goes back presses it too, often with nothing to go back from
     if (over || asks) e.preventDefault(); // it has closed something, or opens the menu: see ui/whole.js
@@ -676,22 +682,23 @@ addEventListener('keydown', (e) => {
     if (gaze.free) setLook(false);
     if (asks) hud.help();
   }
-  if (e.code === 'KeyN') nextStation();
-  if (/^(Digit|Numpad)0$/.test(e.code)) silence(); // beside the minus
-  if (e.code === 'KeyF') light();
-  if (e.code === 'KeyJ') sip();
-  if (/^(Digit|Numpad)5$/.test(e.code)) moutza?.ask(); // one for each finger
-  if (e.code === 'KeyG') pressGps();
-  if (e.code === 'KeyZ' || e.code === 'KeyX') flash.press(e.code === 'KeyZ' ? -1 : 1, keys.has('KeyZ') && keys.has('KeyX')), flash.side === BOTH && record.use('hazard');
-  if (e.code === 'KeyP') void send();
-  if (e.code === 'KeyO') hud.visit();
+  if (code === 'KeyN') nextStation();
+  if (code === 'Digit0') silence(); // beside the minus
+  if (code === 'KeyF') light();
+  if (code === 'KeyJ') sip();
+  if (code === 'Digit5') moutza?.ask(); // one for each finger
+  if (code === 'KeyG') pressGps();
+  if (code === 'KeyZ' || code === 'KeyX') flash.press(code === 'KeyZ' ? -1 : 1, keys.has('KeyZ') && keys.has('KeyX')), flash.side === BOTH && record.use('hazard');
+  if (code === 'KeyP') void send();
+  if (code === 'KeyO') hud.visit();
 });
 addEventListener('keyup', (e) => {
-  keys.delete(e.code);
-  if (e.code === 'KeyH') sound.horn(false);
-  if (e.code === 'Space') fares.talk.release(true);
+  const id = eventId(e), had = heldKeys.has(id), code = heldKeys.get(id);
+  if (had) heldKeys.delete(id), syncKeys();
+  if (code === 'KeyH') sound.horn(false);
+  if (code === 'Space') fares.talk.release(true);
 });
-addEventListener('blur', () => (keys.clear(), sound.horn(false), fares.talk.release()));
+addEventListener('blur', () => (heldKeys.clear(), keys.clear(), sound.horn(false), fares.talk.release()));
 // Looking around: click once and the mouse turns your head, click again (or Esc) to let go. Dragging works too.
 let drag = null, idle = 0;
 const FINGER = 10; // pixels that a finger may miss by
@@ -722,7 +729,7 @@ const onGps = (e, more) => onIt(own.gps, e, more), onLights = (e, more) => onIt(
 const presses = (e, more) => (onGps(e, more) ? (pressGps(), true) : onLights(e, more) && own.dim());
 const pressGps = () => own.press() && (tips.used('gps'), canvas.title && over(true));
 const over = (on, strip) => {
-  const title = on ? `${bought.off ? 'Άνοιγμα' : 'Σβήσιμο'} (G)` : '', hand = on || strip ? 'pointer' : '';
+  const title = on ? `${bought.off ? 'Άνοιγμα' : 'Σβήσιμο'} (${keyLabel('gps')})` : '', hand = on || strip ? 'pointer' : '';
   if (title !== canvas.title) canvas.title = title;
   if (hand !== canvas.style.cursor) canvas.style.cursor = hand;
 };

@@ -27,6 +27,12 @@ export default function resolve({ path, base, ours, theirs }) {
     const end = at + door.length;
     out = out.slice(0, end) + `${nl}import { roadFor } from './ui/teleport.js';` + out.slice(end);
   }
+  // Fork keybinds (src/ui/keybinds.js): keyboard events map through the player's bindings.
+  if (!out.includes("import { keybinds, keyLabel } from './ui/keybinds.js';")) {
+    const anchor = "import { roadFor } from './ui/teleport.js';";
+    if (!out.includes(anchor)) return null;
+    out = out.replace(anchor, () => `${anchor}${nl}import { keybinds, keyLabel } from './ui/keybinds.js';`);
+  }
 
   // Fork crash μούτζα and visible button.
   {
@@ -116,6 +122,41 @@ export default function resolve({ path, base, ours, theirs }) {
   out = out.replace(/follow\.update\(dt, game, updates\.on\),\s*/g, '');
   out = out.replace(/top\.update\(dt, game, updates\.on \|\| follow\.on\)/g, 'top.update(dt, game, updates.on)');
 
+  // --- keybinds: canonical key set with held events; switches and tooltips print live labels ---
+  {
+    const oi = ours.indexOf('// ---- controls'), oj = ours.indexOf('let station = null;', oi >= 0 ? oi : 0);
+    if (oi < 0 || oj < 0) return null;
+    if (!out.includes('const heldKeys = new Map();')) {
+      const controlsRe = /\/\/ ---- controls\r?\nconst keys = new Set\(\);[ \t]*\r?\nlet station = null;/;
+      if (!controlsRe.test(out)) return null; // upstream changed the controls block: needs a fresh look
+      const block = norm(ours.slice(oi, oj + 'let station = null;'.length));
+      out = out.replace(controlsRe, () => block);
+    }
+  }
+  out = out.replace(/name: 'Φωνές πελατών', key: 'K'/g, "name: 'Φωνές πελατών', key: () => keyLabel('voices')");
+  out = out.replace(/name: 'Ασύρματος', key: 'L'/g, "name: 'Ασύρματος', key: () => keyLabel('wireless')");
+  if (!out.includes('const code = keybinds.eventCode(e);')) {
+    const kdStart = "addEventListener('keydown', (e) => {";
+    const blurStart = "addEventListener('blur',";
+    const oi = ours.indexOf(kdStart), ob = ours.indexOf(blurStart, oi >= 0 ? oi : 0);
+    const ti = out.indexOf(kdStart), tb = out.indexOf(blurStart, ti >= 0 ? ti : 0);
+    if (oi < 0 || ob < 0 || ti < 0 || tb < 0) return null;
+    const oEnd = ours.indexOf('\n', ob), tEnd = out.indexOf('\n', tb);
+    if (oEnd < 0 || tEnd < 0) return null;
+    const theirBlock = norm(out.slice(ti, tEnd));
+    const baseKey = typeof base === 'string' ? base.indexOf(kdStart) : -1;
+    if (baseKey >= 0) {
+      const baseBlur = base.indexOf(blurStart, baseKey), baseEnd = baseBlur >= 0 ? base.indexOf('\n', baseBlur) : -1;
+      if (baseEnd < 0 || norm(base.slice(baseKey, baseEnd)) !== theirBlock) return null; // upstream changed input handling: port it by hand
+    } else {
+      const plain = /^addEventListener\('keydown', \(e\) => \{[\s\S]*?e\.code === 'KeyO'\) hud\.visit\(\);\r?\n\}\);\r?\naddEventListener\('keyup',[\s\S]*?\);\r?\naddEventListener\('blur',/;
+      if (!plain.test(theirBlock)) return null;
+    }
+    out = out.slice(0, ti) + norm(ours.slice(oi, oEnd)) + out.slice(tEnd);
+  }
+  out = out.replace(/(\$\{bought\.off \? 'Άνοιγμα' : 'Σβήσιμο'\} )\(G\)/, "$1(${keyLabel('gps')})");
+  if (!out.includes("keyLabel('gps')") || !out.includes("keyLabel('voices')") || !out.includes("keyLabel('wireless')")) return null;
+
   // --- debug handle: upstream added Top, fork has no Follow ---
   const dbgLine = /^(\s*window\.dbg = \{.*)$/m;
   if (!dbgLine.test(out)) return null;
@@ -123,6 +164,7 @@ export default function resolve({ path, base, ours, theirs }) {
 
   // Sanity: no social Follow leftovers, no conflict markers.
   if (!out.includes('crashMoutza(now, moutza, h, moutzaLast)') || !out.includes('mountMoutzaButton(hud.kb')) return null;
+  if (!out.includes("import { keybinds, keyLabel } from './ui/keybinds.js';") || !out.includes('const heldKeys = new Map();') || !out.includes('const code = keybinds.eventCode(e);')) return null;
   if (/\bnew Follow\b|\bfollow\.(?:update|open|seen|opened)\b|from '\.\/game\/follow\.js'/.test(out)) return null;
   if (/^(<{7}|={7}|>{7})/m.test(out)) return null;
 

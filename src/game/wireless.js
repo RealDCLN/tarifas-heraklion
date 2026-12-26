@@ -7,6 +7,7 @@ import { Nudge } from './nudge.js';
 import { STANDS } from './stands.js';
 import { BASE, RULES } from './wire.js';
 import { cap } from '../ui/bits.js';
+import { keyLabel, keybinds } from '../ui/keybinds.js';
 
 const STORE = 'tarifas-air-2'; // { since, on, rules }: what they chose, which time that it was switched on this was about, and which rules they have agreed to: RULES in wire.js. With another number everybody is asked again
 const SOFT = 0.008; // seconds in which a sound comes and goes where nothing joins it: cut in the middle of a word it would click
@@ -351,17 +352,22 @@ export default class Wireless {
     this.css = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: LOOKS }));
     const e = (this.e = document.createElement('div'));
     e.className = 'air';
-    e.innerHTML = `<button class="key">${cap('y', 'C')}<p><span></span><small></small></p><i></i></button><button class="off" aria-label="Κλείστε τον ασύρματο">✕</button><button class="mute" hidden></button>`;
+    e.innerHTML = `<button class="key">${cap('y', keyLabel('wirelessPTT'))}<p><span></span><small></small></p><i></i></button><button class="off" aria-label="Κλείστε τον ασύρματο">✕</button><button class="mute" hidden></button>`;
     this.g.hud.root.append(e);
     this.key = e.querySelector('.key');
     this.life = new AbortController();
+    this.offKeys = keybinds.onChange(() => {
+      const k = this.key?.querySelector('kbd');
+      if (k) k.textContent = keyLabel('wirelessPTT');
+    });
     const listen = (what, f, on = window) => on.addEventListener(what, f, { signal: this.life.signal });
     listen('keydown', (ev) => {
       if (ev.repeat || ev.target.closest?.('input, textarea') || !seat.started) return;
-      if (ev.code === 'KeyC') this.press();
-      if (ev.code === 'KeyL') this.turn(!this.on); // beside K, which does the same for the passenger's voice. On X, where it was, the indicator is
+      const action = keybinds.eventAction(ev);
+      if (action === 'wirelessPTT') this.press();
+      if (action === 'wireless') this.turn(!this.on); // the fork's settings can move these two; by default C talks and L switches it
     });
-    listen('keyup', (ev) => ev.code === 'KeyC' && this.release());
+    listen('keyup', (ev) => keybinds.eventAction(ev) === 'wirelessPTT' && this.release());
     window.addEventListener('keydown', (ev) => (this.sign || seat.door.chosen) && ev.stopImmediatePropagation(), { signal: this.life.signal, capture: true }); // while the sign or the rules are there no key does anything in the game
     listen('blur', () => this.release());
     listen('pointerdown', (ev) => (ev.preventDefault(), (this.finger = ev.pointerId), this.press()), this.key);
@@ -375,6 +381,7 @@ export default class Wireless {
   close() {
     this.stop();
     this.life.abort();
+    this.offKeys?.();
     for (const e of [this.e, this.css, this.sign]) e?.remove();
     this.sign = null;
     aloud('wireless', false);
@@ -428,7 +435,7 @@ export default class Wireless {
     this.choose(on);
     this.tune(on);
     this.g.record.use(on ? 'air on' : 'air off');
-    this.g.hud.toast(on ? 'Ο ασύρματος είναι ανοιχτός' : this.g.touch ? 'Ο ασύρματος έκλεισε' : 'Ο ασύρματος έκλεισε. Με L ανοίγει ξανά');
+    this.g.hud.toast(on ? 'Ο ασύρματος είναι ανοιχτός' : this.g.touch ? 'Ο ασύρματος έκλεισε' : `Ο ασύρματος έκλεισε. Με ${keyLabel('wireless')} ανοίγει ξανά`);
   }
   /** In the queue: only to hear, and only if they ask for it. */
   listen() {
@@ -579,7 +586,7 @@ export default class Wireless {
       } catch (e) {
         return hud.toast(e.name === 'NotFoundError' ? 'Δεν βρέθηκε μικρόφωνο' : 'Ο ασύρματος χρειάζεται το μικρόφωνό σας. Δώστε άδεια από τις ρυθμίσεις του browser.', 7);
       }
-      return hud.toast(this.g.touch ? 'Έτοιμο. Κρατήστε το κουμπί και μιλήστε' : 'Έτοιμο. Κρατήστε το C και μιλήστε');
+      return hud.toast(this.g.touch ? 'Έτοιμο. Κρατήστε το κουμπί και μιλήστε' : `Έτοιμο. Κρατήστε το ${keyLabel('wirelessPTT')} και μιλήστε`);
     }
     this.asking = true;
     this.kept = [];

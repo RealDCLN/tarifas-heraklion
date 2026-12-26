@@ -6,6 +6,7 @@ globalThis.location ??= new URL('http://localhost/?q=light'); // the line asks f
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); // and the rides ask whether there are fingers
 const { default: Wireless, Ear, Listener, asks, page } = await import('./wireless.js');
 const { KEYS, MORE } = await import('../ui/bits.js'), { BASE, RULES, TAPED } = await import('./wire.js'), { Queue } = await import('./adpcm.js');
+const { keybinds } = await import('../ui/keybinds.js');
 
 test('the passenger and the radio come back only when the last word on the wireless has been heard', async () => {
   const said = [], w = { on: true, mine: false, theirs: 7, speaker: { next: 10.05 }, g: { sound: { ctx: { currentTime: 10 }, wireless: (on) => said.push(on) } } }, hush = () => w.hush();
@@ -217,11 +218,12 @@ test('a second no to the rules at the wheel takes the button away from thumbs, a
 });
 test('no key does two things: the wireless listens for its own, beside those of the game', () => {
   const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8'), codes = (text) => new Set([...text.matchAll(/code === '(\w+)'/g)].map((m) => m[1]));
-  const game = codes(read('../main.js')), ours = codes(read('./wireless.js'));
-  assert.ok(game.has('KeyX') && ours.has('KeyC'));
-  assert.deepEqual([...ours].filter((c) => game.has(c)), []);
+  const game = codes(read('../main.js')), mine = ['KeyC', 'KeyL'];
+  assert.ok(game.has('KeyX'));
+  assert.deepEqual(mine.map((c) => keybinds.ownerOf(c)), ['wirelessPTT', 'wireless']);
+  assert.deepEqual(mine.filter((c) => game.has(c)), [], 'main.js leaves the wireless keys alone');
   const said = [...KEYS, ...MORE].flatMap(([k]) => k.split(' '));
-  assert.deepEqual(said.filter((k, i) => said.indexOf(k) !== i || ours.has('Key' + k)), [], 'nor is it twice in the list, and its own two are on its button and in the menu');
+  assert.deepEqual(said.filter((k, i) => said.indexOf(k) !== i || mine.includes('Key' + k)), [], 'nor is it twice in the list, and its own two are on its button and in the menu');
 });
 test('the page before the first word says who hears it, and right above the mark that it is recorded, for what and for how long, and that an AI checks it', () => {
   for (const g of [{}, { touch: {} }, { pad: { on: true, names: { y: 'Y' } } }]) {

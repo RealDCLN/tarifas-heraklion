@@ -32,6 +32,14 @@ export default function resolve({ path, base, ours, theirs }) {
       out.slice(end);
   }
 
+  // Fork keybinds: its labels follow the player's bindings on the fixed HUD buttons.
+  if (!out.includes("import { keyLabel, keybinds } from './keybinds.js';")) {
+    const anchor = "import { locate } from './locate.js';";
+    const at = out.indexOf(anchor);
+    if (at < 0) return null;
+    out = out.slice(0, at + anchor.length) + `${nl}import { keyLabel, keybinds } from './keybinds.js';` + out.slice(at + anchor.length);
+  }
+
   // --- remove the Follow line from the keys bar and its method ---
   out = out.replace(/<a class="onair insta" href="\$\{PAGE\}"[^`]*?<\/a>/g, '');
   out = out.replace(
@@ -118,6 +126,26 @@ export default function resolve({ path, base, ours, theirs }) {
     nl,
   );
 
+  // --- keybind labels on the fixed HUD buttons ---
+  out = out.replace(/cap\('up', 'T'\)/g, "cap('up', keyLabel('arrow'))");
+  {
+    const startAnchor = '    this.jb.append(this.note, this.kick, this.new);';
+    const endAnchor = '  /** under: the same in the player\'s language. */';
+    if (!out.includes('keybinds.onChange(() => this.labels())')) {
+      const oi = ours.indexOf(startAnchor), oj = ours.indexOf(endAnchor, oi >= 0 ? oi : 0), ti = out.indexOf(startAnchor), tj = out.indexOf(endAnchor, ti >= 0 ? ti : 0);
+      if (oi < 0 || oj < 0 || ti < 0 || tj < 0) return null;
+      out = out.slice(0, ti + startAnchor.length) + norm(ours.slice(oi + startAnchor.length, oj)) + out.slice(tj);
+    }
+  }
+  if (!out.includes("if (key === 'Space') key = keyLabel('talk');")) {
+    const anchor = "    if (key === 'Tap' && this.pad?.on) key = 'Space'; // with a controller at a phone the button is held";
+    if (!out.includes(anchor)) return null;
+    out = out.replace(anchor, () => `${anchor}${nl}    if (key === 'Space') key = keyLabel('talk'); // keybinds.js`);
+  }
+  out = out.replace('<kbd class="for-keys">0</kbd>', "<kbd class=\"for-keys\">${esc(keyLabel('silence'))}</kbd>");
+  out = out.replace(/<kbd>O<\/kbd>/g, "<kbd>${esc(keyLabel('visit'))}</kbd>");
+  out = out.replace('<kbd>P</kbd>', "<kbd>${esc(keyLabel('send'))}</kbd>");
+
   // --- markHere / markEdge methods ---
   {
     const markStart = "  /** The player's cab on the map:";
@@ -137,6 +165,12 @@ export default function resolve({ path, base, ours, theirs }) {
   if (
     !out.includes('this.buildHere(root)') ||
     !out.includes('markHere(g, W, H)') ||
+    !out.includes("import { keyLabel, keybinds } from './keybinds.js';") ||
+    !out.includes('keybinds.onChange(() => this.labels())') ||
+    !out.includes("keyLabel('talk')") ||
+    !out.includes("keyLabel('silence')") ||
+    !out.includes("keyLabel('visit')") ||
+    !out.includes("keyLabel('send')") ||
     /from '\.\.\/game\/follow\.js'/.test(out) ||
     /^[ \t]*follow\(on\) \{/m.test(out) ||
     out.includes('this.car && !this.guide && !this.here')

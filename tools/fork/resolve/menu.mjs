@@ -68,6 +68,13 @@ export default function resolve({ path, base, ours, theirs } = {}) {
       if (!m) throw new Error('missing signs import for links insertion');
       out = out.replace(re, () => `${m[0]}\nimport { REPO_URL, UPSTREAM, UPSTREAM_URL } from '../links.js';`);
     }
+    // Fork keybinds: how-to key hints follow the player's bindings.
+    {
+      const bits = /^import \{[^}]*\} from '\.\/bits\.js';[ \t]*$/m.exec(out);
+      if (!bits) throw new Error('missing bits import');
+      const end = bits.index + bits[0].length;
+      if (!out.includes("import { keyLabel } from './keybinds.js';")) out = out.slice(0, end) + `\nimport { keyLabel } from './keybinds.js';` + out.slice(end);
+    }
 
     // ---- module constants
     // No public mail/Twitter footer, no Instagram tow.
@@ -241,6 +248,17 @@ export default function resolve({ path, base, ours, theirs } = {}) {
         `    }`,
       'how page'
     );
+
+    // Fork keybinds: how-to key hints follow the player's bindings.
+    if (!out.includes("keyLabel('talk')")) {
+      if (!out.includes('<kbd>Space</kbd>')) throw new Error('missing talk key in HOW');
+      out = out.replace(/<kbd>Space<\/kbd>/g, "<kbd>${keyLabel('talk')}</kbd>");
+    }
+    if (!out.includes("keyLabel('arrow')")) {
+      if (!out.includes('<kbd>T</kbd>')) throw new Error('missing arrow key in HOW');
+      out = out.replace(/<kbd>T<\/kbd>/g, "<kbd>${keyLabel('arrow')}</kbd>");
+    }
+    if (!out.includes("import { keyLabel } from './keybinds.js';") || !out.includes("keyLabel('talk')") || !out.includes("keyLabel('arrow')")) return null;
 
     // `friend` only served the removed signs; drop the unused specifier if
     // upstream has not started using it elsewhere in the menu.

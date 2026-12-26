@@ -1,4 +1,6 @@
 // Small things that the menu and the rest of the page share.
+import { keybinds } from './keybinds.js';
+
 export const el = (tag, cls, html = '') => {
   const e = document.createElement(tag);
   e.className = cls;
@@ -27,9 +29,44 @@ const lines = (list, drawn, rest = '') => list.map(([a, b]) => `<span class="${o
 const key = (a) => `<kbd>${a}</kbd>`, button = (a) => `<i>${a.split(' ').map((id) => cap(id)).join('')}</i>`;
 /** The keys, or the buttons of a controller for whoever drives with one. With thumbs there is nothing of it: what one can do there is on the screen. */
 export function keyList() {
-  const e = el('section', 'all', `<div class="for-keys">${lines(KEYS, key)}${lines(MORE, key, ' rest')}</div><div class="for-pad">${lines(BUTTONS, button)}${lines(MORE_BUTTONS, button, ' rest')}</div>
-    <button><span class="for-keys">Όλα τα πλήκτρα</span><span class="for-pad">Όλα τα κουμπιά</span></button>`);
-  e.lastElementChild.onclick = () => e.classList.add('whole');
+  const e = el('section', 'all');
+  // The keyboard rows follow the live keybinds; the controller rows never change.
+  const draw = () => {
+    const K = (id) => keybinds.label(id);
+    const keysNow = [
+      [`${K('gas')} ${K('left')} ${K('brake')} ${K('right')}`, 'Οδήγηση', ''],
+      [K('hand'), 'Χειρόφρενο', ''],
+      ['Κλικ', 'Κοιτάτε γύρω', ''],
+      [K('horn'), 'Κόρνα', ''],
+      [K('talk'), 'Μιλάτε', 'with-talk'],
+      [K('arrow'), 'Βέλος, με μισή κούρσα', ''],
+      [K('repeat'), 'Ξανά η διεύθυνση', ''],
+      [K('map'), 'Χάρτης', ''],
+      [K('radio'), 'Ραδιόφωνο, άλλος σταθμός', ''],
+    ];
+    const moreNow = [
+      [`${K('glanceLeft')} ${K('glanceRight')}`, 'Ματιά στο πλάι', ''],
+      [K('glanceBack'), 'Ματιά πίσω', ''],
+      [`${K('flashLeft')} ${K('flashRight')}`, 'Φλας, μαζί αλάρμ', ''],
+      [K('smoke'), 'Τσιγάρο, και το πετάτε', ''],
+      [K('freddo'), 'Φρέντο, μια γουλιά', ''],
+      [K('kick'), 'Κατεβάζετε τον πελάτη', ''],
+      [K('moutza'), 'Μούτζα', ''],
+      [`+ − ${K('silence')}`, 'Ένταση του ραδιοφώνου, και κλείνει', ''],
+      [K('gps'), 'Σβήνει και ανοίγει το GPS', 'with-gps'],
+    ];
+    const row = ([a, b, cls], rest = '') => `<span class="${cls}${rest}">${key(a)}${b}</span>`;
+    e.innerHTML = `<div class="for-keys">${[...keysNow.map((r) => row(r)), ...moreNow.map((r) => row(r, ' rest'))].join('')}</div><div class="for-pad">${lines(BUTTONS, button)}${lines(MORE_BUTTONS, button, ' rest')}</div>
+      <button><span class="for-keys">Όλα τα πλήκτρα</span><span class="for-pad">Όλα τα κουμπιά</span></button>`;
+    e.lastElementChild.onclick = () => e.classList.add('whole');
+  };
+  draw();
+  const off = keybinds.onChange(() => {
+    if (!e.isConnected) return off();
+    const whole = e.classList.contains('whole');
+    draw();
+    e.classList.toggle('whole', whole);
+  });
   return e;
 }
 /** Nothing to talk to and nothing to buy: the solo edition, or a server that has no keys or no database and says OFF. */

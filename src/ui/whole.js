@@ -1,5 +1,6 @@
 // The whole screen, with nothing of the browser on it. Phones get it with the tap that starts the shift, and sideways. On a computer it is for whoever wants it: a button in the menu, and U.
 import { TOUCH, awake } from './touch.js';
+import { keybinds } from './keybinds.js';
 
 /** Whether somebody at a computer can have it. */
 export const CAN = !TOUCH && !!document.fullscreenEnabled;
@@ -59,7 +60,7 @@ export function listen(note) {
   if (!CAN) return;
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-    if (e.code === 'KeyU') note(), void turn(); // far from the keys one drives with
+    if (keybinds.eventCode(e) === 'KeyU') note(), void turn(); // far from the keys one drives with
     // Esc closes what is open, and only with nothing open does it give the screen back. Whoever closes something with it says so, with preventDefault: Safari wants to hear it at once, and we ask when all have had their turn
     // The button of a controller that goes back presses Esc as well, often with nothing to go back from: it never costs the screen
     if (e.key === 'Escape' && e.isTrusted) setTimeout(() => e.defaultPrevented || leave());
