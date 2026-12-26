@@ -2,6 +2,13 @@
 
 This repository is **public** and powers **https://tarifas-heraklion.vercel.app**. Keep it clean, private-free, synchronized and working for everyone who opens it.
 
+## Working with subagents
+
+- The user talks to the main agent in the main chat; the main agent is the coordinator and talks to subagents. Relay results, decisions and questions back clearly and plainly; the user does not need to talk to subagents themselves.
+- For larger or multi-part work, split it into independent tasks and run subagents in parallel where useful: `explore` for read-only searches, `general` for implementation/search/checks, and the specialized agents (`ai-architect`, `deployment-expert`, `performance-optimizer`) where they fit.
+- Give each subagent the exact scope, files it may touch, constraints (public repo/hygiene, Heraklion-first, solo build, fork identity) and what to report. Subagents must not commit, push, deploy, edit shared config/lockfiles or revert anyone else's edits unless the main agent explicitly assigns that.
+- The main agent reviews and integrates every subagent result, resolves overlaps, runs the checks below, and batches commits/pushes to `main` and `heraklion` so Vercel deployments stay rare. Report back who did what and what remains.
+
 ## Public repo safety
 
 - Never commit private or local files: `.env`, `.env.keys`, `.data/`, `data/`, `.venv/`, `.next/`, `.vercel/`, `.claude/`, `node_modules/`, `public/pieces/`, `public/<city>/pieces/`, `*.log`, `*.tsbuildinfo`, keys/certificates, or local absolute paths. They are ignored by git; do not force-add them.

@@ -13,5 +13,5 @@ try {
   process.exit(1); // no history to judge by: build
 }
 
-const runtime = changed.some((f) => !/^(docs\/|README\.md$|CREDITS\.md$|\.github\/)/.test(f));
+const runtime = changed.some((f) => !/^(docs\/|.*\.md$|\.github\/|tools\/ignore-build\.mjs$)/.test(f));
 process.exit(runtime ? 1 : 0);
