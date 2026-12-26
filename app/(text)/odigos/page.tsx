@@ -1,10 +1,27 @@
 import type { Metadata } from 'next';
-import { SOLO, shared } from '@/lib/site';
+import { SITE, SOLO, shared } from '@/lib/site';
 import { KEYS } from '@/src/ui/bits.js';
 import cabs from './cabs.avif';
 import rain from './rain.avif';
 
 export const metadata: Metadata = shared('Παιχνίδι με ταξί στο Ηράκλειο: πώς παίζεται το Ταρίφας Ηράκλειο', 'Ο πελάτης λέει πού πάει και τον δρόμο τον βρίσκετε εσείς, χωρίς GPS. Τι είναι το Ταρίφας Ηράκλειο, με ποια πλήκτρα παίζεται και αν τρέχει στο κινητό.', '/odigos');
+
+/** The four steps of a ride, as the page tells them. */
+const STEPS: [string, string][] = [
+  ['Σταματάτε για τον πελάτη', 'Κάποιος σηκώνει το χέρι στο πεζοδρόμιο. Σταματάτε κοντά του και μπαίνει.'],
+  ['Ακούτε πού πάει', 'Σας λέει πού πάει. Στην αρχή σε μέρη που τα ξέρουν όλοι, αργότερα σε οδό και αριθμό.'],
+  ['Τον πάτε χωρίς GPS', 'Τον πάτε από τις ταμπέλες και από μνήμης. GPS δεν έχει. Κομπολόι έχει.'],
+  ['Ζητάτε βέλος αν χαθείτε', 'Αν χαθείτε, ζητάτε βέλος και παίρνετε μισή κούρσα. Στην πρώτη είναι δωρεάν.'],
+];
+const GUIDE = {
+  '@context': 'https://schema.org',
+  '@type': 'HowTo',
+  name: 'Πώς παίζεται το Ταρίφας Ηράκλειο',
+  description: 'Ο πελάτης λέει πού πάει και τον δρόμο τον βρίσκετε εσείς, χωρίς GPS, στον browser.',
+  inLanguage: 'el',
+  url: `${SITE}/odigos`,
+  step: STEPS.map(([name, text], i) => ({ '@type': 'HowToStep', position: i + 1, name, text })),
+};
 
 export default function Page() {
   return (
@@ -49,6 +66,7 @@ export default function Page() {
       <h2>Τι θα πει «ταρίφας»;</h2>
       <p>Ο ταξιτζής, στην αργκό. Από την ταρίφα, που είναι η τιμή που γράφει το ταξίμετρο. Πόσο είναι σήμερα το λέμε εδώ: <a href="/tarifes">ταρίφες ταξί στο Ηράκλειο</a>.</p>
       <p><a className="go" href="/?via=odigos">Ξεκινήστε τη βάρδια</a></p>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(GUIDE) }} />
     </main>
   );
 }

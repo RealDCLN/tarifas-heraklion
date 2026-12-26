@@ -1,5 +1,8 @@
+import type { Viewport } from 'next';
 import { MAIL, REPO_URL, UPSTREAM, UPSTREAM_URL } from '@/lib/site';
 import './text.css';
+
+export const viewport: Viewport = { themeColor: '#0d1016' };
 
 export default function TextLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -1,4 +1,4 @@
-@font-face { font-family: Oi; src: url(./fonts/oi-greek.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: Oi; src: url(./fonts/oi-greek.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: Commissioner; font-weight: 100 900; src: url(./fonts/commissioner-latin.woff2) format('woff2'); font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2605; }
 @font-face { font-family: Commissioner; font-weight: 100 900; src: url(./fonts/commissioner-greek.woff2) format('woff2'); font-display: swap; unicode-range: U+0370-03FF; }
 :root {

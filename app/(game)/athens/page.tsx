@@ -11,7 +11,7 @@ import festiveWide from '../xmas-wide.avif';
 
 const BRAND = 'Ταρίφας Αθήνα', LATIN = 'Tarifas Athens';
 /** The Athens card in the fork's own style, over a tracked screenshot of the Athens game. tools/brand.mjs draws it again. */
-const PICTURE = { url: '/icons/share-athens.jpg?v=1', width: 1200, height: 630, alt: 'Ταρίφας Αθήνα: μέσα από ένα κίτρινο ταξί στους δρόμους της Αθήνας' };
+const PICTURE = { url: '/icons/share-athens.jpg?v=1', width: 1200, height: 630, type: 'image/jpeg', alt: 'Ταρίφας Αθήνα: μέσα από ένα κίτρινο ταξί στους δρόμους της Αθήνας' };
 const BASE = shared('Ταρίφας Αθήνα: οδηγείτε ταξί στην αληθινή Αθήνα', ABOUT, '/athens', PICTURE);
 
 export const metadata: Metadata = {
@@ -46,7 +46,7 @@ export default async function Page() {
       <canvas id="view" />
       <picture id="still">
         <source media="(orientation: portrait)" srcSet={(feast ? festiveTall : tall).src} />
-        <img src={(feast ? festiveWide : wide).src} alt="Ταρίφας Αθήνα: πίσω από το τιμόνι ενός ταξί, στο Σύνταγμα" />
+        <img src={(feast ? festiveWide : wide).src} fetchPriority="high" alt="Ταρίφας Αθήνα: πίσω από το τιμόνι ενός ταξί, στο Σύνταγμα" />
       </picture>
       <div id="ui">
         <main className="early">

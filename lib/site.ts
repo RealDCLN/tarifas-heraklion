@@ -19,8 +19,8 @@ export const ABOUT = about('Ηράκλειο');
 export const ABOUT_ATHENS = about('Αθήνα');
 
 /** A new picture gets the next number in its address. Heraklion behind the wheel of a silver cab. */
-type Picture = { url: string; width: number; height: number; alt: string };
-const PICTURE: Picture = { url: '/icons/share.jpg?3', width: 1200, height: 630, alt: 'Ταρίφας Ηράκλειο: μέσα από ένα ασημί ταξί στους δρόμους του Ηρακλείου' };
+type Picture = { url: string; width: number; height: number; alt: string; type?: string };
+const PICTURE: Picture = { url: '/icons/share.jpg?3', width: 1200, height: 630, type: 'image/jpeg', alt: 'Ταρίφας Ηράκλειο: μέσα από ένα ασημί ταξί στους δρόμους του Ηρακλείου' };
 
 /** What a page says about itself, also when its link is shared. picture: null for a page that has no share picture of its own yet, rather than borrowing Heraklion's. */
 export function shared(title: string, description: string, path: string, picture: Picture | null = PICTURE): Metadata {

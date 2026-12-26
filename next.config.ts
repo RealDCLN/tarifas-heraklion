@@ -31,11 +31,12 @@ export default function config(phase: string): NextConfig {
   if (phase === PHASE_PRODUCTION_BUILD) process.env.FILE_VERSIONS ||= JSON.stringify(Object.fromEntries([...FOLDERS.flatMap(versions), ...FOLDERS.filter((f) => f.endsWith('pieces')).map((f) => [f.replace('pieces', MARKED), ALWAYS])]));
   const files: Record<string, string> = JSON.parse(process.env.FILE_VERSIONS || '{}');
   const small = packed(files);
+  const solo = process.env.NEXT_PUBLIC_SOLO === '1'; // no microphone, no payments in the public edition
   return {
     poweredByHeader: false,
     distDir: process.env.NEXT_DIST || '.next', // tests build next to the running game
     agentRules: false,
-    experimental: { agentUpgrade: false, staleTimes: { dynamic: 30, static: 30 }, // a page of /admin that was open so many seconds ago, or that the mouse was on (app/admin/(in)/tabs.tsx), is there at once
+    experimental: { agentUpgrade: false, globalNotFound: true, staleTimes: { dynamic: 30, static: 30 }, // a page of /admin that was open so many seconds ago, or that the mouse was on (app/admin/(in)/tabs.tsx), is there at once
       serverActions: { bodySizeLimit: '2.2mb' } }, // an advert for the radio (LIMIT in src/game/onair.js), and the form around it
     htmlLimitedBots: /./, // the title and the picture of a page always stand in its head: Viber and others look nowhere else, and are not on the list that Next has
     reactStrictMode: true,
@@ -50,13 +51,18 @@ export default function config(phase: string): NextConfig {
       ...(process.env.BUILD_SHA ? FOLDERS.map((f) => ({ source: `/${f}/:file*`, has: [{ type: 'query' as const, key: 'v' }], missing: [{ type: 'query' as const, key: 'v', value: `(?:${today(files, f)})` }], destination: '/not-here' })) : []),
       ...small.map((ask) => ({ ...ask, destination: `/packed${ask.source}.br` })),
     ] }),
-    redirects: async () => [['map', 'city'], ['news', 'questions']].map(([was, is]) => ({ source: `/admin/${was}`, destination: `/admin/${is}`, permanent: false })), // pages of the panel that others have taken in
+    redirects: async () => [
+      ...(solo ? [{ source: '/oroi', destination: '/aporrito', permanent: true }] : []), // no payments in the public edition: its terms page does not exist
+      ...[['map', 'city'], ['news', 'questions']].map(([was, is]) => ({ source: `/admin/${was}`, destination: `/admin/${is}`, permanent: false })), // pages of the panel that others have taken in
+    ],
     headers: async () => [
       ...FOLDERS.map((f) => ({ source: `/${f}/:file*`, has: [{ type: 'query' as const, key: 'v' }], headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] })),
       { source: '/spoken/:id(\\w+).mp3', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] }, // named after the voice and the words
+      { source: '/cab/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
+      { source: '/icons/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
       ...small.map((ask) => ({ ...ask, headers: [{ key: 'Content-Encoding', value: 'br' }] })),
       ...small.map(({ source }) => ({ source, headers: [{ key: 'Vary', value: 'Accept-Encoding' }] })),
-      { source: '/:path*', headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'X-Frame-Options', value: 'DENY' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }] },
+      { source: '/:path*', headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'X-Frame-Options', value: 'DENY' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }, ...(solo ? [{ key: 'Permissions-Policy', value: 'microphone=(), camera=(), geolocation=()' }] : [])] },
       { source: '/admin/:path*', headers: [{ key: 'Content-Security-Policy', value: "frame-ancestors 'none'" }] },
     ],
   };

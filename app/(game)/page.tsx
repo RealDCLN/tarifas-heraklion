@@ -38,7 +38,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <canvas id="view" />
       <picture id="still">
         <source media="(orientation: portrait)" srcSet={tall.src} />
-        <img src={wide.src} alt="Ταρίφας Ηράκλειο: πίσω από το τιμόνι ενός ταξί, στους δρόμους του Ηρακλείου" />
+        <img src={wide.src} fetchPriority="high" alt="Ταρίφας Ηράκλειο: πίσω από το τιμόνι ενός ταξί, στους δρόμους του Ηρακλείου" />
       </picture>
       <div id="ui">
         {/* until the menu takes its place: for whoever reads the page without running it, and for a line so slow that there is nothing else yet */}

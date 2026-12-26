@@ -11,8 +11,10 @@ import { Forget } from './forget';
 export const metadata: Metadata = shared('Τι κρατάμε – Ταρίφας Ηράκλειο', 'Τι γράφεται από όσα λέτε στους πελάτες και πώς το σβήνετε.', '/aporrito');
 
 export default async function Page() {
-  await connection(); // an admin may have switched something on since the last build
-  const { radio, moderate, thanks } = await settled().catch(() => ({ radio: 0, moderate: false, thanks: 'off' }));
+  if (!SOLO) await connection(); // an admin may have switched something on since the last build
+  const { radio, moderate, thanks } = SOLO
+    ? { radio: 0, moderate: false, thanks: 'off' as const }
+    : await settled().catch(() => ({ radio: 0, moderate: false, thanks: 'off' as const }));
   return (
     <main>
       <h1>Τι κρατάμε από τη βάρδιά σας</h1>
