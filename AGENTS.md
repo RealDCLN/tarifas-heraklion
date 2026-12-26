@@ -11,7 +11,8 @@ This repository is **public** and powers **https://tarifas-heraklion.vercel.app*
 
 ## Standing command: "polish it"
 
-- **Standing command, not a one-off:** whenever the user says **"polish it"** (case-insensitive, e.g. "polish it", "Polish it"), treat it as a full synchronization and polish pass at the current state of the project. Proceed without asking for a plan unless an action is destructive or genuinely ambiguous.
+- **Standing command, and a standing mandate:** whenever the user says **"polish it"** (case-insensitive, e.g. "polish it", "Polish it"), treat it as a full synchronization and polish pass at the current state of the project. **The coordinator may and should also self-trigger polish passes without waiting for the user to say the words:** decide when to run them and do so consistently and regularly — especially after substantial batches of work, releases or upstream syncs, or whenever drift, stale docs/tests/config, or a pile of small pending fixes is noticed. A self-triggered pass uses the same coverage checklist below (scaled sensibly when triggered by a small drift check). Either way, proceed without asking for a plan unless an action is destructive or genuinely ambiguous.
+- **Respect the user's timing:** if the user says not now, wants a break, or asks to pause polish work, do not launch (and stop or defer) a polish pass. Do not launch a self-triggered pass mid-task if it would conflict with in-flight work; finish the current task first, or restrict the pass to independent drift checks.
 - **Subagents and pushes:** split the pass across specialist subagents as the rules above require (subagents do not commit/push unless the coordinator assigns it), integrate and verify their work, and commit/push each completed, verified batch immediately to `main`. Never push half-finished work or create extra long-lived branches; keep batches meaningful and keep going until the working tree is clean and everything is on `main`.
 - **What a polish pass covers:**
   - Check `git status`, local and remote branches, and clean/sync the local state; fetch `upstream` (`christosporios/tarifas`) and cleanly merge/sync any new upstream work, resolving conflicts carefully and preserving Heraklion-first, solo-mode dependencies, fork cleanup and attribution (see [docs/upstream-pr.md](docs/upstream-pr.md)).
@@ -45,5 +46,17 @@ This repository is **public** and powers **https://tarifas-heraklion.vercel.app*
 4. `npm run build` for anything that affects runtime/build; smoke-test `NEXT_PUBLIC_SOLO=1` locally when touching solo/menu/game code.
 5. `git status --short` empty, `git diff --cached --name-only` shows only intended files; check no `data/raw`, `.data`, `.env*`, logs or generated pieces are staged.
 6. Update `README.md`, `docs/heraklion.md` / `docs/upstream-pr.md` / this file when facts (tests counts, features, setup) change. **Permanent rule:** whenever the fork gains or changes any feature that differs from upstream, update the README's **Features over upstream** section in the same batch so the list stays complete.
+
+### Fast verification via WSL2 (targeted checks)
+
+WSL2 Ubuntu has the project at `/root/tarifas` with native Node 24.24.0 and installed `node_modules`. Use it for fast targeted checks and builds, then finish with the one final full suite on Windows or CI:
+
+- `npx tsc --noEmit` (~12s); `node tools/check-public.mjs` (<1s, the hygiene check).
+- Solo production build: `NEXT_PUBLIC_SOLO=1 SITE_URL=https://tarifas-heraklion.vercel.app npm run build` (~40s).
+- Targeted tests: `node tools/test.mjs <files...>`.
+- The full suite in the 7.4GB WSL environment is slow and needs `NODE_OPTIONS=--max-old-space-size=4096` plus `--test-concurrency=2`; do not use WSL for the final full `npm test` run.
+- Sync WSL after pushes: `git -C /root/tarifas fetch origin main && git -C /root/tarifas reset --hard origin/main`.
+- Do not edit `/mnt/c` project files from WSL (slow I/O). Windows `main` stays the source of truth: commit and push before syncing WSL.
+- The `sync-upstream` workflow runs every 2 hours and keeps `main` close to `upstream/main`; when a merge has conflicts or fails checks it blocks the push and updates the open `upstream-sync` issue in place (no comment spam). Check its status during polish passes.
 
 When in doubt: if it should not be visible to a stranger on the internet, do not put it in the repo, an issue, a screenshot, a commit message or a public env variable.
