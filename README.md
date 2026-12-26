@@ -64,6 +64,7 @@ Heraklion is at `/` · Athens is at [/athens](https://tarifas-heraklion.vercel.a
 
 - [docs/heraklion.md](docs/heraklion.md) — full map rebuild, coordinates, details and honest limits.
 - [docs/upstream-pr.md](docs/upstream-pr.md) — plan for offering Heraklion upstream.
+- [docs/free-multiplayer.md](docs/free-multiplayer.md) — play with friends from your PC for free: `npm run friends` prints one temporary link they open in a browser (no account or install for them).
 - [CREDITS.md](CREDITS.md) — attribution, licences and data credits.
 - [AGENTS.md](AGENTS.md) — working rules, public-repo safety and checks.
 - [docs/upstream/README.md](docs/upstream/README.md) — the upstream README, kept verbatim.

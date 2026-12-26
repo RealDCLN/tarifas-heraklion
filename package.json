@@ -42,6 +42,7 @@
     "db": "node tools/db.mjs",
     "pieces": "node tools/pieces.mjs",
     "phone": "node tools/phone.mjs",
+    "friends": "node tools/friends.mjs",
     "fetch": "node tools/heraklion-osm.mjs",
     "map": "node tools/build-map.mjs",
     "fetch:athens": "node tools/fetch-osm.mjs"
