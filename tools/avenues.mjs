@@ -1,12 +1,11 @@
 // What is painted and hung for whoever drives along a wide street: arrows on the lanes before the lights, which of the blue boards hang over the lanes and not beside them, and what else they say. And where the cinemas are.
-// All of it is worked out from the map as it is, so public/map and public/south stay as they are, or everybody would download them again:  node tools/avenues.mjs
+// All of it is worked out from the map as it is, so the map stays as it is, or everybody would download it again:  node tools/avenues.mjs
 // Writes src/cities/<id>/avenues-map.js; src/world/avenues.js and cinema.js put it into the pieces of the map as they come in.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CHUNK, toX, toZ, X0, Z0 } from './geo.mjs';
-import { liftAt } from '../src/game/decks.js';
 import { SHEETS } from '../src/game/sheets.js';
-import { CITY } from '#here';
+import { liftAt } from '../src/game/decks.js';
 import { PLACE } from './cities/index.mjs';
 import { everything } from './dividers.mjs';
 import { inCity, inPublic } from './whole.mjs';
@@ -80,15 +79,9 @@ export function over(nav) {
   }
   return { out, boards };
 }
-// Where districts of the south have their middle: Greek, Latin, longitude, latitude. The boards of the map (tools/signs.mjs) are older than the south and send everybody to Piraeus and Glyfada, past all of these.
-const DISTRICTS = [
-  ['Ν. Σμύρνη', 'N. Smyrni', 23.7147, 37.9447], ['Π. Φάληρο', 'P. Faliro', 23.701, 37.931], ['Καλλιθέα', 'Kallithea', 23.702, 37.956], ['Μοσχάτο', 'Moschato', 23.681, 37.954], ['Ταύρος', 'Tavros', 23.696, 37.965], ['Δάφνη', 'Dafni', 23.737, 37.95],
-  ['Αγ. Δημήτριος', 'Ag. Dimitrios', 23.734, 37.934], ['Ηλιούπολη', 'Ilioupoli', 23.76, 37.9315], ['Άλιμος', 'Alimos', 23.7237, 37.9105], ['Αργυρούπολη', 'Argyroupoli', 23.75, 37.904], ['Ελληνικό', 'Elliniko', 23.746, 37.893], ['Γλυφάδα', 'Glyfada', 23.753, 37.865],
-  ['Πειραιάς', 'Pireas', 23.6465, 37.943], ['Νίκαια', 'Nikea', 23.646, 37.966], ['Κερατσίνι', 'Keratsini', 23.62, 37.963], ['Δραπετσώνα', 'Drapetsona', 23.625, 37.948], ['Ρέντης', 'Rentis', 23.668, 37.962],
-].map(([greek, latin, lon, lat]) => ({ greek, latin, x: toX(lon), z: toZ(lat) }));
+// The districts that the boards of the map (tools/signs.mjs) do not know, of a city that has got larger since: PLACE.districts.
+const DISTRICTS = (PLACE.districts || []).map(([greek, latin, lon, lat]) => ({ greek, latin, x: toX(lon), z: toZ(lat) })), ACROSS = PLACE.across || {};
 const SOON = [40, 380], CLOSE = [500, 2700], LINES = 3, ROUND = [1.7, 400], BEHIND = -0.1; // metres: from the board to where one turns off, and to the district. How many lines a board has room for. And no longer a way there than so many times the straight line, and so much. BEHIND: the cosine from which on it lies behind the driver, where a board would only puzzle
-// The board on Syngrou before the last way across to the other side: it goes under the avenue and round, too far for the rule above, but there is no other.
-const ACROSS = { '-2800 3248': 'Ν. Σμύρνη' };
 /** What else a board has to say: the districts for which one leaves the avenue to the right soon after it, by the shortest way. By where its post is, lines as in tools/signs.mjs. */
 export function ways(nav) {
   const out = {}, goals = DISTRICTS.map((d) => ({ ...d, to: nav.nearest(d.x, d.z, 250, (e) => e.main) }));
@@ -114,8 +107,6 @@ export function ways(nav) {
   }
   return out;
 }
-// Cinemas under the open sky: they play in summer only. The map does not say which ones these are.
-const OPEN_AIR = ['Σινέ Παρί', 'Ζέφυρος', 'ΒΟΞ', 'Παναθήναια', 'Cine Αθηναία', 'Σινέ Άνεσις (Θερινός)', 'Ελληνίς Cinemax', 'Όασις', 'Αλέκα', 'Cine Αργυρούπολη'];
 /** Every cinema of the map: [x, z in dm, name, 1 if it is an open-air one]. Many are among the shops too, and those stand at the right wall. */
 export function cinemas() {
   const shops = [];
@@ -135,7 +126,7 @@ function* pieces() {
 export const spot = (x, z) => `${round(x)} ${round(z)}`;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const nav = everything(), rows = arrows(nav), { out, boards } = over(nav), films = cinemas(), more = CITY.id === 'athens' ? ways(nav) : {};
+  const nav = everything(), rows = arrows(nav), { out, boards } = over(nav), films = cinemas(), more = ways(nav);
   fs.writeFileSync(inCity('avenues-map.js'), `// Written by tools/avenues.mjs, which says what the numbers mean.
 export const ARROWS = ${JSON.stringify(rows)};
 export const OVER = ${JSON.stringify(out)};

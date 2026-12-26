@@ -25,5 +25,7 @@ export default {
   /** The whole sheet as the small map shows it. */
   small: { x: -6000, z: -1750, size: 12000, picture: '/icons/heraklion.svg' },
   heart: { x: 60, z: 60, round: 900 },
+  /** What its drivers name on their wireless, for whoever writes it down and whoever judges it (lib/talk/referee.ts): the city, where to meet, and streets and squares. */
+  air: { city: 'Heraklion', meet: 'στα Λιοντάρια', names: ['Λιοντάρια', 'Καλοκαιρινού', 'Δικαιοσύνης', '25ης Αυγούστου', 'Ενετικό Λιμάνι', 'Κνωσός'] },
   files: 'heraklion/',
 };

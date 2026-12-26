@@ -501,6 +501,9 @@ export function folds(g, W, H) {
   }
 }
 
+/** A cab as it is drawn on a map, in the colours of its city, and what is written on it. */
+export const PLATE = CITY.poster ?? { cab: '#ffc400', ink: '#16150f' };
+
 const PEN = '#1d3fae', TAP = 7, FINGER = 24; // what is written on it, and in pixels: how far a tap may slip, and how exact it is
 /** Pixels to a metre: nobody can take the map further away than that. All of it fits on a screen then. */
 export const LEAST = 0.02;
@@ -891,14 +894,14 @@ export class PaperMap {
     g.font = `800 13px ${FONT}`;
     for (const c of this.cabs?.values() || []) {
       const a = (c.x - x) * k + W / 2, b = (c.z - z) * k + H / 2;
-      g.fillStyle = '#ffc400';
+      g.fillStyle = PLATE.cab;
       g.strokeStyle = '#16150f';
       g.lineWidth = 2;
       g.beginPath();
       g.roundRect(a - 13, b - 10, 26, 20, 5);
       g.fill();
       g.stroke();
-      g.fillStyle = '#16150f';
+      g.fillStyle = PLATE.ink;
       g.fillText(c.licence, a, b + 1);
     }
     if (this.car && !this.here) this.markHere(g, W, H); // where the driver is, turned the way the cab faces

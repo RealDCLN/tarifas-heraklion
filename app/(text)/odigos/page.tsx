@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
+import { Fragment } from 'react';
+import { opened } from '@/lib/cities';
 import { SITE, SOLO, shared } from '@/lib/site';
+import { SIGNS } from '@/src/cities/signs.js';
 import { KEYS } from '@/src/ui/bits.js';
 import cabs from './cabs.avif';
 import rain from './rain.avif';
@@ -23,7 +26,8 @@ const GUIDE = {
   step: STEPS.map(([name, text], i) => ({ '@type': 'HowToStep', position: i + 1, name, text })),
 };
 
-export default function Page() {
+export default async function Page() {
+  const more = await opened();
   return (
     <main>
       <h1>Παιχνίδι με ταξί, στο αληθινό Ηράκλειο</h1>
@@ -48,6 +52,12 @@ export default function Page() {
       <img src={rain.src} width={rain.width} height={rain.height} loading="lazy" alt="Δρόμος του Ηρακλείου μέσα από το παρμπρίζ του ταξί" />
       <h2>Ως πού πάει;</h2>
       <p>Σε όλη την πόλη: από το λιμάνι και τα Λιοντάρια ως την Κνωσό, τη Νέα Αλικαρνασσό, το αεροδρόμιο και τις αμμουδιές στα δυτικά. Ο χάρτης φτάνει δώδεκα χιλιόμετρα γύρω από το κέντρο, και δρόμοι έξω από αυτόν δεν υπάρχουν.</p>
+      {more.map((id) => (
+        <Fragment key={id}>
+          <h2>Έχει και {SIGNS[id].is};</h2>
+          <p>Έχει. Στην αρχική σελίδα ακολουθείτε την πινακίδα, ή πάτε κατευθείαν στο <a href={SIGNS[id].path}>{SITE.replace(/^https?:\/\//, '').replace(/\/$/, '')}{SIGNS[id].path}</a>. Κάθε πόλη έχει τους δρόμους και τους πελάτες της· τους δρόμους τους μαθαίνετε από την αρχή.</p>
+        </Fragment>
+      ))}
       <h2>Η κουβέντα</h2>
       <p>Ο πελάτης κάτι θα πει, συχνά για τις ειδήσεις της ημέρας. Όταν το παιχνίδι έχει κλειδιά για την κουβέντα, του μιλάτε από το μικρόφωνο και σας απαντάει· όσο πιο τρελή η ιστορία, τόσο μεγαλύτερο το τιπ. Αν έγινε στ’ αλήθεια, δεν το ελέγχει κανείς. Χωρίς κλειδιά οδηγείτε κανονικά, χωρίς κουβέντα.</p>
       <h2>Είναι δωρεάν;</h2>

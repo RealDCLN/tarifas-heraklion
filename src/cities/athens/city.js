@@ -3,8 +3,8 @@ import quarters from './quarters.js';
 
 export default {
   id: 'athens',
-  /** Whose something is, in capital letters: a university's, and the council's. */
-  of: 'ΑΘΗΝΩΝ', council: 'ΑΘΗΝΑΙΩΝ',
+  /** Whose something is, in capital letters: a university's. */
+  of: 'ΑΘΗΝΩΝ',
   /** The middle of the world, x = z = 0: Syntagma. */
   lat: 37.9755, lon: 23.7348,
   /** The corner from which squares of 250 m are counted, in metres. Then the sheets of the map: [first square in x, in z, how many in x, in z], and how the houses far away are counted: from x, from z, steps to the metre. */
@@ -30,6 +30,8 @@ export default {
   /** The square that its small map shows (public/icons, made by tools/small-map.mjs), and the middle of the city as somebody means it who says «the centre», with how far it goes to each side. In metres. */
   small: { x: -13950, z: -7300, size: 22600, picture: '/icons/south.svg' },
   heart: { x: 250, z: -900, round: 2400 },
+  /** What its drivers name on their wireless, for whoever writes it down and whoever judges it (lib/talk/referee.ts): the city, where to meet, and streets and squares. */
+  air: { city: 'Athens', meet: 'στο Σύνταγμα', names: ['Σύνταγμα', 'Ομόνοια', 'Συγγρού', 'Κηφισίας', 'Πανεπιστημίου', 'Κολωνάκι', 'Ακρόπολη'] },
   /** Its folder in public/. That of Athens has none: the first city, and whoever has its map already need not download it again. */
   files: '',
 };

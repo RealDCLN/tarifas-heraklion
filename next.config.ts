@@ -6,7 +6,7 @@ import { SIGNS } from './src/cities/signs.js';
 import { ALWAYS, group, MARKED } from './src/version.js';
 
 const TOWNS = ['thessaloniki/map', 'thessaloniki/pieces', 'heraklion/map', 'heraklion/pieces'].filter((f) => existsSync(`${import.meta.dirname}/public/${f.split('/')[0]}/map/graph.json`)); // the other cities, once their map is there
-const FOLDERS = ['map', 'levels', 'south', 'pieces', 'photo', 'voices', ...TOWNS], PACKED = ['map', 'levels', 'south', 'pieces', ...TOWNS]; // these as tools/pack.mjs has compressed them, where it has been
+const FOLDERS = ['map', 'levels', 'south', 'pieces', 'photo', 'voices', 'cars', ...TOWNS], PACKED = ['map', 'levels', 'south', 'pieces', 'cars', ...TOWNS]; // these as tools/pack.mjs has compressed them, where it has been
 /** By group (src/version.js), what changes whenever anything in that group does. */
 function versions(folder: string) {
   const all: Record<string, Hash> = {}, dir = `${import.meta.dirname}/public/${folder}`, own = folder.split('/').at(-1)!, town = folder.slice(0, -own.length); // the groups are the same in every city
@@ -14,7 +14,7 @@ function versions(folder: string) {
   for (const raw of readdirSync(dir, { recursive: true, encoding: 'utf8' }).sort()) {
     const f = String(raw).replaceAll('\\', '/'); // readdirSync says \ on Windows; groups are written with /
     const of = group(`${own}/${f}`);
-    if (of !== MARKED && statSync(`${dir}/${f}`).isFile()) (all[of] ??= createHash('sha1')).update(f).update(readFileSync(`${dir}/${f}`));
+    if (!of.endsWith(MARKED) && statSync(`${dir}/${f}`).isFile()) (all[of] ??= createHash('sha1')).update(f).update(readFileSync(`${dir}/${f}`));
   }
   return Object.entries(all).map(([of, hash]) => [town + of, hash.digest('hex').slice(0, 8)]);
 }
@@ -28,7 +28,7 @@ function packed(files: Record<string, string>) {
 
 export default function config(phase: string): NextConfig {
   // the build loads this more than once
-  if (phase === PHASE_PRODUCTION_BUILD) process.env.FILE_VERSIONS ||= JSON.stringify(Object.fromEntries([...FOLDERS.flatMap(versions), ...FOLDERS.filter((f) => f.endsWith('pieces')).map((f) => [f.replace('pieces', MARKED), ALWAYS])]));
+  if (phase === PHASE_PRODUCTION_BUILD) process.env.FILE_VERSIONS ||= JSON.stringify(Object.fromEntries([...FOLDERS.flatMap(versions), ...FOLDERS.filter((f) => /pieces$|^cars$/.test(f)).map((f) => [f + MARKED, ALWAYS])]));
   const files: Record<string, string> = JSON.parse(process.env.FILE_VERSIONS || '{}');
   const small = packed(files);
   const solo = process.env.NEXT_PUBLIC_SOLO === '1'; // no microphone, no payments in the public edition

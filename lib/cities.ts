@@ -1,5 +1,5 @@
-// Which cities there are for whoever asks: the first one (Heraklion, in this fork), and every other one that has its map here (Athens, the city of the original).
-// The original rule of the upstream game (the first one, those that an admin has opened, and for the admin those that are still being built) is kept in `letIn` for whoever wants to hide a city again.
+// Which cities there are for whoever asks: the first one (Heraklion, in this fork), and every other one that has its map here (Athens, the city of the original, and Thessaloniki).
+// The original rule of the upstream game (the first one, those that an admin has opened, and for the admin those that are still being built) is kept in `letIn` for whoever wants to hide a city again. In this fork every city with a map is open to everybody, with no database needed (the public solo build has none).
 import { cookies } from 'next/headers';
 import { COOKIE, FIRST } from '../src/cities/signs.js';
 import { lock } from './admin';
@@ -12,11 +12,11 @@ export async function letIn() {
   (await cookies()).set(NAME, seal(String(Date.now() + DAYS * 86400e3), lock('scout')), { ...cookie, maxAge: DAYS * 86400 });
 }
 export async function cities(): Promise<Id[]> {
-  // Every city whose map is here is open to everybody. A city without a map (such as Thessaloniki in this checkout) stays hidden.
+  // Every city whose map is here is open to everybody. A city without a map stays hidden.
   const have = built();
   return IDS.filter((id) => id === FIRST || have.includes(id));
 }
-/** Those that everybody may see, besides the first one: search engines hear of them. In this fork every city with a map is open to everybody. */
+/** Those that everybody may see, besides the first one: search engines hear of them. In this fork every city with a map is open to everybody (no database needed). */
 export async function opened(): Promise<Id[]> {
   return built().filter((id) => id !== FIRST);
 }

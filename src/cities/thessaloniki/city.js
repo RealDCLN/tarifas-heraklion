@@ -3,7 +3,7 @@ import quarters from './quarters.js';
 
 export default {
   id: 'thessaloniki',
-  of: 'ΘΕΣΣΑΛΟΝΙΚΗΣ', council: 'ΘΕΣΣΑΛΟΝΙΚΗΣ',
+  of: 'ΘΕΣΣΑΛΟΝΙΚΗΣ',
   /** The middle of the world, x = z = 0: Πλατεία Αριστοτέλους. */
   lat: 40.6325, lon: 22.9407,
   /** Kordelio and Evosmos to Panorama, down to the airport. One sheet, with the sea in it. See athens/city.js. */
@@ -20,5 +20,6 @@ export default {
   quarters,
   small: { x: -11325, z: -8235, size: 25200, picture: '/icons/thessaloniki.svg' },
   heart: { x: 300, z: -500, round: 2000 },
+  air: { city: 'Thessaloniki', meet: 'στην Καμάρα', names: ['Εγνατία', 'Τσιμισκή', 'Καμάρα', 'Αριστοτέλους', 'Λευκός Πύργος', 'Τούμπα', 'Καλαμαριά', 'Λαδάδικα'] },
   files: 'thessaloniki/',
 };
