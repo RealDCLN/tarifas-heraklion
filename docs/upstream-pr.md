@@ -1,6 +1,6 @@
 # Sending Heraklion upstream (not yet)
 
-The plan is to offer Heraklion to the original repository as an official third city, the same way Thessaloniki is being added. Not yet — first make the city more complete. This note says what goes in such a pull request, what must stay here in the fork, and what to do first.
+The plan is to offer Heraklion to the original repository as an official third city, the same way Thessaloniki was added. Not yet — first make the city more complete. This note says what goes in such a pull request, what must stay here in the fork, and what to do first.
 
 ## Which changes belong to the city, and which only to this fork
 
@@ -33,7 +33,7 @@ This working tree mixes two things. Before opening a PR, split them by making a 
 - Deleted `app/(text)/diafimistite`, `public/x.html`, `.claude/`, `deploy/`, `src/game/follow.js` + test, rewritten `.github/workflows/tests.yml` and README/CREDITS/`.env.example`.
 - The rewritten Greek texts for `/odigos` and `/tarifes` (they assume Heraklion is the city of this copy; upstream's Athens pages stay theirs).
 
-Git hint: `git diff` of this fork's `heraklion` branch against the upstream base contains both lists. Copy the first list onto a fresh branch from upstream's current base (the cities work is on `claude/project-thread-qvaf1q` today; once Thessaloniki is merged use `main`), then squash into one commit and run the full CI.
+Git hint: `git diff` of this fork's `heraklion` branch against the upstream base contains both lists. Copy the first list onto a fresh branch from upstream's current `main` (the cities work, including Thessaloniki, has landed there), then squash into one commit and run the full CI.
 
 ## Make it more complete first
 

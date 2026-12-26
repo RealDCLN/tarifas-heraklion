@@ -13,7 +13,7 @@ This repository is a fork of it, made for Heraklion, Crete. It is not affiliated
 
 ## What this fork adds
 
-- The Heraklion map, built from open data by the upstream tools: `tools/heraklion-osm.mjs`, `tools/cities/heraklion.mjs`, `src/cities/heraklion/`, `app/(game)/heraklion/` and `public/heraklion/`, plus the north-facing sea support in `tools/coast.mjs` and `tools/build-map.mjs`. See [docs/heraklion.md](docs/heraklion.md).
+- The Heraklion map, built from open data by the upstream tools: `tools/heraklion-osm.mjs`, `tools/cities/heraklion.mjs`, `src/cities/heraklion/`, `app/(game)/heraklion/page.tsx` (redirects to `/`) and `public/heraklion/`, plus the north-facing sea support in `tools/coast.mjs` and `tools/build-map.mjs`. See [docs/heraklion.md](docs/heraklion.md).
 - Removing the original author's social accounts, contact address, advertising page and server scripts, making Heraklion the first city, and adding this attribution.
 - These additions are offered under the same terms as the upstream work (no separate licence).
 

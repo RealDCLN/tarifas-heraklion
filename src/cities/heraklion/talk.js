@@ -39,8 +39,22 @@ const hers = {};
 const ranks = { any: 'Πρωτάρης' };
 /** What passengers say to the smell of a souvlaki, as REMARKS in src/game/souvlaki.js. */
 const snack = { say: {}, remarks: [] };
-/** The dial of the car's radio: the names are those that every city has (STATE in src/game/audio.js). */
-const radio = ['ΔΕΥΤΕΡΟ', 'KOSMOS', 'ΤΡΙΤΟ', 'ZEPPELIN', 'ΕΡΑ ΣΠΟΡ', 'ΚΑΣΕΤΑ'];
+/** The car's radio: stations of Heraklion, with their FM frequency and an HTTPS MP3 stream (all checked live on 26 Dec 2026: HTTP 200, audio/mpeg, plain HTMLAudioElement with no CORS need). ΚΑΣΕΤΑ is the cassette every city has (STATE in src/game/audio.js). */
+const radio = [
+  { name: 'FLASH ΚΡΗΤΗΣ', fm: '95.8', url: 'https://play.streams.gr/ic/flashkritis/stream' }, // flash958.gr
+  { name: 'DERTI', fm: '107.7', url: 'https://i5.streams.ovh:2200/sc/web101/stream' }, // derti1077.gr
+  { name: 'SFERA', fm: '98.7', url: 'https://i5.streams.ovh:2200/ssl/web100?mp=/stream' },
+  { name: 'ΚΡΗΤΗ FM', fm: '101', url: 'https://i9.streams.ovh:2200/sc/kritifm1003/stream' }, // kritifm.gr, «ΚΡΗΤΗ FM 101 & 98,9»
+  { name: 'ΜΟΥΣΙΚΟ ΚΑΝΑΛΙ', fm: '105.1', url: 'https://stream1.mousikokanali.gr/mc' }, // mousikokanali.gr
+  { name: 'LOVE RADIO', fm: '102.8', url: 'https://netradio.live24.gr/loveradio-her2' }, // love1028.gr
+  { name: 'ΡΑΔΙΟ ΑΝΑΜΝΗΣΗ', fm: '91', url: 'https://netradio.live24.gr/radioanamnisi910' }, // radioanamnisi.com
+  { name: 'ATHLETIC RADIO', fm: '104.2', url: 'https://i5.streams.ovh:2200/ssl/web300?mp=/stream' }, // ΣΠΟΡ FM Ηρακλείου
+  { name: 'KISS FM ΚΡΗΤΗΣ', fm: '96.1', url: 'https://antares.dribbcast.com/proxy/kiss961?mp=/stream' },
+  { name: 'CRETAONE', fm: '102.3', url: 'https://netradio.live24.gr/radio1023crete?1600.mp3' }, // cretaone.gr
+  { name: 'ALPHA NEWS', fm: '106.2', url: 'https://antares.dribbcast.com/proxy/alpha1062?mp=/stream' }, // alpha1062.gr
+  { name: 'ΕΡΤ ΗΡΑΚΛΕΙΟ', fm: '97.5', url: 'https://radiostreaming.ert.gr/ert-heraklio' }, // official ERT stream, also 105.6
+  'ΚΑΣΕΤΑ',
+];
 
 /** For those who write what passengers say while they talk (lib/talk/ask.ts). */
 const prompt = { name: 'Heraklion', a: 'a Heraklion' };

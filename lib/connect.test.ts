@@ -7,7 +7,7 @@ import { sql } from 'drizzle-orm';
 
 const OLD = 'ένας κωδικός', HOME = 'https://game.example';
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40), ADMIN_PASSWORD: OLD, SITE_URL: HOME });
-const { db, rows } = await import('./db'), { ADD, RESOURCE, agree, allowed, asked, authorize, connected, disconnect, refuse, tidy } = await import('./connect'), { serve } = await import('./mcp'), { onward } = await import('./admin');
+const { db, rows } = await import('./db'), { ADD, RESOURCE, agree, allowed, asked, authorize, connected, disconnect, refuse, tidy } = await import('./connect'), { serve } = await import('./mcp'), { onward } = await import('./admin'), { NAME } = await import('../src/links.js');
 const known = await import('../app/.well-known/[...what]/route'), oauth = await import('../app/oauth/[what]/route');
 
 before(async () => {
@@ -105,7 +105,7 @@ test('what a program needs to know is where it looks for it', async () => {
   const s = await (await web(`${HOME}/.well-known/oauth-authorization-server`)).json();
   assert.deepEqual([s.issuer, s.code_challenge_methods_supported, s.token_endpoint_auth_methods_supported, s.client_id_metadata_document_supported], [HOME, ['S256'], ['none'], true]);
   for (const at of ['constructor', 'openid-configuration', 'oauth-protected-resource/other']) assert.equal((await web(`${HOME}/.well-known/${at}`)).status, 404);
-  assert.equal(ADD, 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=%CE%A4%CE%B1%CF%81%CE%AF%CF%86%CE%B1%CF%82&connectorUrl=https%3A%2F%2Fgame.example%2Fmcp');
+  assert.equal(ADD, `https://claude.ai/customize/connectors?${new URLSearchParams({ modal: 'add-custom-connector', connectorName: NAME, connectorUrl: `${HOME}/mcp` })}`);
 });
 test('a code is good for one try, by whoever asked for it', async () => {
   const id = await newcomer(), other = await newcomer();
