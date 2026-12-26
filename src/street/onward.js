@@ -26,7 +26,7 @@ export class Onward {
     }
     const { mn } = this.g.hud;
     if (!mn) return; // they are getting in
-    const room = mn.room, at = `${car.x.toFixed(2)} ${car.z.toFixed(2)} ${car.h.toFixed(3)} ${innerWidth} ${innerHeight} ${room}`;
+    const room = mn.room ?? null, at = `${car.x.toFixed(2)} ${car.z.toFixed(2)} ${car.h.toFixed(3)} ${innerWidth} ${innerHeight} ${room}`; // no start-menu signs in this fork: no room, no post
     if (at !== this.on) (this.on = at), this.clear(), room !== null && this.stand(room);
     if (this.seen) this.tell(mn);
   }
@@ -66,7 +66,7 @@ export class Onward {
     const { camera } = this.g;
     camera.updateMatrixWorld();
     const see = (x, y, z) => { _v.set(x, y, z).project(camera); return [((_v.x + 1) / 2) * innerWidth, ((1 - _v.y) / 2) * innerHeight]; };
-    mn.signs(this.boards.map((b) => {
+    mn.signs?.(this.boards.map((b) => {
       const [l, r] = [-1, 1].map((k) => [0, b.tall].map((y) => see(b.x + b.half[0] * k, b.y + y, b.z + b.half[1] * k)));
       return { left: (l[0][0] + l[1][0]) / 2, right: (r[0][0] + r[1][0]) / 2, top: (l[1][1] + r[1][1]) / 2, bottom: (l[0][1] + r[0][1]) / 2, turn: Math.atan2(r[0][1] - l[0][1], r[0][0] - l[0][0]) };
     }));

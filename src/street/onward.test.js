@@ -57,6 +57,12 @@ test('without another city there is nothing, nor where the poster covers the str
     assert.deepEqual([all.size, told.flat().length], [0, 0]);
   }
 });
+test('a start menu without road-sign links puts up no post and asks for no board places', () => {
+  const { o, g, all, told } = street();
+  g.hud.mn = {};
+  o.open(), o.update(false), o.update(true), o.off(0);
+  assert.deepEqual([all.size, o.boards.length, o.solid.length, told.length], [0, 0, 0, 0]);
+});
 test('the street comes out once more after the menu has gone, where the city sends a new driver', () => {
   const { o, g, told } = street();
   o.open(), o.update(false);
