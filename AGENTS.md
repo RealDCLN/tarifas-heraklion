@@ -9,6 +9,18 @@ This repository is **public** and powers **https://tarifas-heraklion.vercel.app*
 - Give each subagent the exact scope, files it may touch, constraints (public repo/hygiene, Heraklion-first, solo build, fork identity) and what to report. Subagents must not commit, push, deploy, edit shared config/lockfiles or revert anyone else's edits unless the main agent explicitly assigns that.
 - The main agent reviews and integrates every subagent result, resolves overlaps, runs the checks below, and commits/pushes each completed, verified batch to `main` and `heraklion` together promptly so Vercel deployments stay meaningful. Multiple agents can work concurrently while the coordinator commits/pushes each finished batch immediately instead of holding it for other agents still running. Report back who did what and what remains.
 
+## Standing command: "polish it"
+
+- **Standing command, not a one-off:** whenever the user says **"polish it"** (case-insensitive, e.g. "polish it", "Polish it"), treat it as a full synchronization and polish pass at the current state of the project. Proceed without asking for a plan unless an action is destructive or genuinely ambiguous.
+- **Subagents and pushes:** split the pass across specialist subagents as the rules above require (subagents do not commit/push unless the coordinator assigns it), integrate and verify their work, and commit/push each completed, verified batch immediately to BOTH `main` and `heraklion` at the same commit. Never leave the branches diverged or push half-finished work; keep batches meaningful and keep going until the working tree is clean and both branches are identical.
+- **What a polish pass covers:**
+  - Check `git status`, local and remote branches, and clean/sync the local state; fetch `upstream` (`christosporios/tarifas`) and cleanly merge/sync any new upstream work, resolving conflicts carefully and preserving Heraklion-first, solo-mode dependencies, fork cleanup and attribution (see [docs/upstream-pr.md](docs/upstream-pr.md)).
+  - Run and fix hygiene, typecheck (`npx tsc --noEmit`), `npm test`, the production solo build (with `NEXT_PUBLIC_SOLO=1`), and map sanity checks (`src/cities/heraklion/map.test.js`, plus rebuild/overlay checks where relevant).
+  - Fix failures and stale facts: docs, links, metadata, favicons, manifest, SEO/JSON-LD, share cards, sitemap, robots, stale test counts or map/feature stats, outdated README **Features over upstream**, and gaps in `README.md` / `docs/` / `CREDITS.md` / `AGENTS.md`.
+  - Look for and implement sensible bug fixes, small safe improvements and feature gaps the current state allows, respecting the public solo site constraints: no secrets or keys on Vercel, no private/local files in the public repo, and the fork's public-repo hygiene rules.
+  - Verify the live Vercel production deployment (both branches at the deployed commit) and the site's pages, manifest, icons, news and share metadata; update `/nea` static news when notable new features landed.
+  - Finish with a clean working tree and `main` and `heraklion` identical at the same commit; report concisely what was polished/fixed, what was verified, the live link (`https://tarifas-heraklion.vercel.app`), and anything intentionally left unchanged.
+
 ## Public repo safety
 
 - Never commit private or local files: `.env`, `.env.keys`, `.data/`, `data/`, `.venv/`, `.next/`, `.vercel/`, `.claude/`, `node_modules/`, `public/pieces/`, `public/<city>/pieces/`, `*.log`, `*.tsbuildinfo`, keys/certificates, or local absolute paths. They are ignored by git; do not force-add them.
