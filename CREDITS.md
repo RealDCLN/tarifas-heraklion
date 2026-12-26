@@ -14,6 +14,7 @@ This repository is a fork of it, made for Heraklion, Crete. It is not affiliated
 ## What this fork adds
 
 - The Heraklion map, built from open data by the upstream tools: `tools/heraklion-osm.mjs`, `tools/cities/heraklion.mjs`, `src/cities/heraklion/`, `app/(game)/heraklion/page.tsx` (redirects to `/`) and `public/heraklion/`, plus the north-facing sea support in `tools/coast.mjs` and `tools/build-map.mjs`. See [docs/heraklion.md](docs/heraklion.md).
+- Fork brand artwork and tooling: `tools/icon.svg` (the fork's Heraklion cab and ΤΑΡΙΦΑΣ / ΗΡΑΚΛΕΙΟ logo) and `tools/brand.mjs`, which draws the app/PWA icons and favicon from it and the Athens share card `public/icons/share-athens.jpg` over the tracked Athens screenshot. The Heraklion share card (`public/icons/share.jpg`), first-page pictures and `/odigos` pictures come from the local `data/raw/heraklion/make-images.cjs`.
 - Removing the original author's social accounts, contact address, advertising page and server scripts, making Heraklion the first city, and adding this attribution.
 - These additions are offered under the same terms as the upstream work (no separate licence).
 
@@ -35,9 +36,9 @@ The map and the 3D city are generated from third-party sources. Their attributio
 
 These files still belong to the upstream project's design and are kept only so that the original game continues to work:
 
-- The name "Ταρίφας" and the "ΤΑΡΙ / ΦΑΣ" wordmark, used here as the base of this fork's name **Tarifas Heraklion (Ταρίφας Ηράκλειο)** under the upstream author's credit.
+- The name "Ταρίφας" and the original "ΤΑΡΙ / ΦΑΣ" wordmark (redrawn in the fork's `tools/icon.svg` as ΤΑΡΙΦΑΣ / ΗΡΑΚΛΕΙΟ), used here as the base of this fork's name **Tarifas Heraklion (Ταρίφας Ηράκλειο)** under the upstream author's credit.
 - `public/voices/` and `public/spoken/` recordings; `public/photo/` textures; `public/icons/south.svg`, `public/icons/thessaloniki.svg`; `public/cab/`, `public/levels/`, `public/map/`, `public/south/` (the Athens map and its generated files); `lib/fonts/` (Commissioner, Oi and other fonts used by upstream — check their own licences before redistribution).
-- `app/(game)/street-tall.avif`, `street-wide.avif`, `xmas-tall.avif`, `xmas-wide.avif` (screenshots of the Athens game) and `app/(text)/odigos/cabs.avif`, `rain.avif` were replaced or kept as upstream; `public/icons/share.jpg`, `app/icon.png`, `app/apple-icon.png`, `app/favicon.ico` and `public/icons/icon-192.png`, `icon-512.png` were replaced for this fork.
+- `app/(game)/street-tall.avif`, `street-wide.avif`, `xmas-tall.avif`, `xmas-wide.avif` (screenshots of the Athens game) and `app/(text)/odigos/cabs.avif`, `rain.avif` were replaced or kept as upstream; `public/icons/share.jpg`, `app/icon.png`, `app/apple-icon.png`, `app/favicon.ico` and `public/icons/icon-192.png`, `icon-512.png` were replaced for this fork. `tools/icon.svg` is the fork's own artwork (no longer upstream's); `tools/brand.mjs` rasterises it into the icons and draws `public/icons/share-athens.jpg` over the tracked upstream Athens screenshot, while `public/icons/share.jpg` is made locally by `data/raw/heraklion/make-images.cjs`.
 - The original README is kept verbatim in [docs/upstream/README.md](docs/upstream/README.md); [docs/multiplayer.md](docs/multiplayer.md) is the upstream technical note about the city server, written for the original site.
 
 If you are the original author and want something removed or credited differently, please open an issue in this repository.
