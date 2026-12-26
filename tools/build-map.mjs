@@ -556,7 +556,7 @@ for (const [name, kind, to, en, about, entrance] of SOUTH ? [] : PLACE.famous) {
   let hit = null;
   for (const el of els.values()) {
     const t = el.tags;
-    if (t?.name !== name || (kind && ![t.railway, t.tourism, t.leisure].includes(kind))) continue;
+    if (t?.name !== name || (kind && ![t.railway, t.tourism, t.leisure, t.amenity].includes(kind))) continue;
     if (t.tourism === 'hotel' || t.shop || t.amenity === 'restaurant') continue;
     const g = el.geometry || (el.members || []).flatMap((m) => m.geometry || []);
     const p = el.type === 'node' ? P(el) : g.length ? g.map(P).reduce((a, q) => [a[0] + q[0] / g.length, a[1] + q[1] / g.length], [0, 0]) : null;
