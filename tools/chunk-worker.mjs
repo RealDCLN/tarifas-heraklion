@@ -157,7 +157,15 @@ function build(c) {
   };
 
   // ---- surfaces: an exact partition of the chunk, so nothing overlaps or flickers
-  const { lines, asphalt, islands, roadDist } = paved(ground, ox, oz);
+  const pv = paved(ground, ox, oz), { lines, islands, roadDist } = pv;
+  let asphalt = pv.asphalt;
+  const airport = (c.air || []).filter((a) => a.kind !== 'tar');
+  if (airport.length) {
+    const airLines = airport.filter((a) => a.hw).map((a) => [toC(a.pts, ox, oz), a.hw]);
+    const airPolys = airport.filter((a) => a.area).map((a) => orient(toC(a.pts, ox, oz)));
+    const shapes = [...(airLines.length ? ribbons(airLines) : []), ...airPolys];
+    if (shapes.length) asphalt = op(ctUnion, asphalt.concat(shapes));
+  }
   let walks = ribbons(lines.map(([p, e]) => [p, e.hw + e.walk]));
   if (islands.length) walks = op(ctUnion, walks.concat(islands));
   const pedW = { pedestrian: 3.6, footway: 1.1, path: 0.8, steps: 1.3, cycleway: 1.2, track: 1.4 };
@@ -176,9 +184,14 @@ function build(c) {
         pedFronts.insert(Math.min(a[0], b[0]) - m, Math.min(a[1], b[1]) - m, Math.max(a[0], b[0]) + m, Math.max(a[1], b[1]) + m, { a, b });
       }
   }
-  const road = op(ctUnion, asphalt, walks);
+  const road = op(ctUnion, asphalt, walks), lots = (c.air || []).filter((a) => a.kind === 'tar');
   const layers = {};
   let used = op(ctUnion, road, ped);
+  // the parking lots, cracked tarmac, cut out of the wild ground and the plazas
+  if (lots.length) {
+    const lot = op(ctDifference, op(ctUnion, lots.map((a) => orient(toC(a.pts, ox, oz)))), used);
+    if (lot.length) layers.tar = tree(ctIntersection, lot, rect), (used = op(ctUnion, used, lot));
+  }
   // big islands are planted, and so are the strips between the two directions of an avenue; a kerb's width around them is paved
   const beds = islands.filter((r) => Math.abs(ClipperLib.Clipper.Area(r)) > 70 * SC * SC), strips = medians(c, lines, asphalt.concat(ped), ox, oz);
   const median = beds.length || strips.length ? op(ctUnion, beds.length ? op(ctDifference, offset(beds, -0.45, CLOSED), asphalt) : [], strips) : [];
@@ -189,7 +202,7 @@ function build(c) {
   layers.walk = tree(ctIntersection, op(ctDifference, walks, asphalt.concat(median)), rect);
   layers.ped = tree(ctIntersection, op(ctDifference, op(ctUnion, ped), road), rect);
   if (sea.length) used = op(ctUnion, used, sea);
-  for (const [name, kinds] of [...(sea.length ? [['sand', []]] : []), ['water', [4]], ['pitch', [3]], ['rock', [5]], ['forest', [2, 6]], ['grass', [1]]]) {
+  for (const [name, kinds] of [...(sea.length ? [['sand', []]] : []), ['water', [4]], ['pitch', [3]], ['run', [10]], ['rock', [5]], ['forest', [2]], ['grass', [1, 6, 11]]]) {
     const ps = name === 'sand' ? (c.sand || []).map((r) => orient(toC(r, ox, oz))) : c.parks.filter((p) => kinds.includes(p.kind)).map((p) => orient(toC(p.ring, ox, oz)));
     const fields = (c.fields || []).filter((p) => p.kind === FIELDS[name]).flatMap((p) => p.rings.map((r) => toC(r, ox, oz))); // these have holes
     if (!ps.length && !fields.length) continue;
@@ -460,7 +473,7 @@ function build(c) {
   for (const { x, z, dx, dz, hw } of c.crossings)
     for (let l = -hw + 0.5; l <= hw - 0.4; l += 1) line(x - dz * l - dx * 1.5, z + dx * l - dz * 1.5, x - dz * l + dx * 1.5, z + dx * l + dz * 1.5, 0.5, 0);
   for (const l of c.stopLines) line(...l, 0.4, 0, decks?.across(l));
-  const open = c.parks.filter((p) => p.kind === 3 || p.kind === 4), bare = (x, z) => open.some((p) => G.pointInRing(x, z, p.ring)); // water, playing fields
+  const open = c.parks.filter((p) => p.kind === 3 || p.kind === 4 || p.kind === 10 || p.kind === 11), bare = (x, z) => open.some((p) => G.pointInRing(x, z, p.ring)); // water, playing fields, stadiums
   for (const [x, z, kind] of c.trees)
     if (mine(x, z) && !inB(x, z) && roadDist(x, z) > 0.3 && !bare(x, z) && plant(x, z, 2.2)) trees.push(rel(x, ox), rel(z, oz), kind, 80 + Math.round(50 * G.rnd(Math.round(x), Math.round(z), 5)));
   // oleanders on the medians
@@ -808,6 +821,28 @@ function build(c) {
       else if (r < 0.3) put(x - dz * s * o, z + dx * s * o, Math.atan2(dz, dx), 2, 0.6, 1.6);
       if (k % 2 === 0 && Math.hypot(x - 8, z + 7) > 75) put(x + dz * s * o, z - dx * s * o, 0, 8, 0.25, 1);
     }
+  }
+  // benches, planters and litter bins in the paved squares and plazas as well, clear of the houses and the kerbs
+  for (const f of c.peds) {
+    if (!f.area || f.kind !== 'pedestrian') continue;
+    const cx = f.pts.reduce((s, p) => s + p[0], 0) / f.pts.length, cz = f.pts.reduce((s, p) => s + p[1], 0) / f.pts.length;
+    if (atRest(cx, cz) || Math.abs(G.ringArea(f.pts)) < 120) continue;
+    const xs = f.pts.map((p) => p[0]), zs = f.pts.map((p) => p[1]);
+    for (let gx = Math.floor(Math.min(...xs) / 7); gx * 7 < Math.max(...xs); gx++)
+      for (let gz = Math.floor(Math.min(...zs) / 7); gz * 7 < Math.max(...zs); gz++) {
+        const x = (gx + 0.2 + 0.6 * G.rnd(gx, gz, 41)) * 7, z = (gz + 0.2 + 0.6 * G.rnd(gx, gz, 42)) * 7;
+        if (!mine(x, z) || !G.pointInRing(x, z, f.pts)) continue;
+        let edge = 1e9, ea = 0;
+        for (let k = 0; k < f.pts.length; k++) {
+          const a = f.pts[k], b = f.pts[(k + 1) % f.pts.length], d = segDist(x, z, a, b);
+          if (d < edge) (edge = d), (ea = Math.atan2(b[1] - a[1], b[0] - a[0]));
+        }
+        if (edge < 2.1) continue;
+        const r = G.rnd(gx, gz, 43);
+        if (r < 0.14) put(x, z, ea, 5, 0.8, 0.8);
+        else if (r < 0.25) put(x, z, G.rnd(gx, gz, 44) * Math.PI, 2, 0.6, 0.7);
+        else if (r < 0.29) put(x, z, 0, 7, 0.25, 0.7);
+      }
   }
   sections.stuff = Int16Array.from(stuff);
   sections.tombs = Int16Array.from(tombs);

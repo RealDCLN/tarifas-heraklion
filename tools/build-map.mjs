@@ -189,11 +189,30 @@ const H = G.makeHeight(heights, GRID);
 log('terrain:', PLACE.peaks.map(([name, lat, lon]) => `${name} ${H(G.toX(lon), G.toZ(lat)).toFixed(0)} m`).join(', '));
 
 // ---------------------------------------------------------------- buildings
-const NO_WALLS = new Set(['roof', 'column', 'ruins', 'construction', 'greenhouse', 'no', 'carport', 'canopy', 'ship', 'submarine']);
+const NO_WALLS = new Set(['roof', 'column', 'construction', 'greenhouse', 'no', 'carport', 'canopy', 'ship', 'submarine']);
+/** The stadium bowls, so that a building that only covers one whole (the old roof relation of Vardinogiannis) is not drawn as a block of flats over the pitch. */
+const stadiumRings = [];
+const asRings = (e) => {
+  if (e.type === 'way') return e.geometry?.length > 3 ? [e.geometry.slice(0, -1).map(P)] : [];
+  return stitch((e.members || []).filter((m) => m.type === 'way' && m.geometry && m.role !== 'inner').map((m) => m.geometry));
+};
+for (const e of els.values()) {
+  const t = e.tags || {};
+  if (t.leisure === 'stadium' && !t.building) stadiumRings.push(...asRings(e));
+}
+/** The grounds of schools, universities and hospitals: the plain buildings inside them are public ones, not blocks of flats. */
+const campusRings = [];
+for (const e of els.values()) {
+  const t = e.tags || {};
+  if (t.building || !/^(school|university|hospital|college|kindergarten)$/.test(t.amenity || '')) continue;
+  campusRings.push(...asRings(e));
+}
 const buildings = [], kiosks = [], GONE = gone(PLACE.metro);
 for (const e of els.values()) {
   const t = e.tags || {};
-  if (!t.building || e.type === 'node' || NO_WALLS.has(t.building) || GONE.has(e.type[0] + e.id)) continue;
+  const ruin = t.building === 'ruins' || t.historic === 'ruins';
+  if ((!t.building && !ruin) || e.type === 'node' || (t.building && NO_WALLS.has(t.building)) || GONE.has(e.type[0] + e.id)) continue;
+  if (ruin && !t.building && e.type === 'way' && (!e.nodes || e.nodes[0] !== e.nodes[e.nodes.length - 1])) continue;
   if (PLACE.unbuilt.test(t.name || '') && !t.shop && t.tourism !== 'hotel') continue; // custom models
   let rings;
   if (e.type === 'way') {
@@ -211,6 +230,8 @@ for (const e of els.values()) {
   if (!rings.length) continue;
   const area = Math.abs(G.ringArea(rings[0]));
   if (area < 9 || rings[0].length > 400) continue;
+  // A roof over a whole stadium is not a house: the stadium's own bowl and pitch are drawn instead.
+  if (area > 1000 && stadiumRings.some((sr) => sr.length > 2 && area > Math.abs(G.ringArea(sr)) * 0.4 && sr.filter((p) => G.pointInRing(p[0], p[1], rings[0])).length > sr.length * 0.35)) continue;
   if ((t.building === 'kiosk' || t.shop === 'kiosk') && area < 48) {
     // a periptero, not a house: keep its place, size and direction
     const r = rings[0], cx = r.reduce((s, p) => s + p[0], 0) / r.length, cz = r.reduce((s, p) => s + p[1], 0) / r.length;
@@ -231,14 +252,16 @@ for (const e of els.values()) {
   const seed = Number(e.id % 32749);
   const r1 = G.rnd(seed, 1);
   // style: 0 apartment block, 1 neoclassical / old house, 2 office, 3 industrial, 4 church, 5 public
-  const b = t.building;
+  const b = t.building || '';
   let style = 0;
-  if (/^(church|chapel|cathedral|monastery)$/.test(b) || t.amenity === 'place_of_worship') style = 4;
+  if (ruin) style = 1;
+  else if (/^(church|chapel|cathedral|monastery)$/.test(b) || t.amenity === 'place_of_worship') style = 4;
   else if (/^(industrial|warehouse|garage|garages|hangar|shed|service|train_station)$/.test(b)) style = 3;
+  else if (/^(school|university|hospital|public|civic|government|museum|college|stadium|sports_hall|riding_hall|fortress|castle|city_gate)$/.test(b) || t.tourism === 'museum' || t.leisure === 'stadium' || t.leisure === 'sports_centre' || /^(library|theatre|courthouse|townhall|police|clinic|social_facility|community_centre|arts_centre|college|university|school|hospital|kindergarten|public_building)$/.test(t.amenity || '') || /^(government|educational_institution|research_institute)$/.test(t.office || '') || t.historic === 'castle' || t.historic === 'fortress') style = 5;
   else if (/^(office|commercial|hotel|retail)$/.test(b) || t.tourism === 'hotel' || t.office) style = 2;
-  else if (/^(school|university|hospital|public|civic|government|museum|college)$/.test(b) || t.tourism === 'museum') style = 5;
   if (style === 0 && PLACE.shed?.(cx, cz)) style = 3;
-  const old = PLACE.old(cx, cz) || t.historic || ancient(cx, cz, seed);
+  if (style === 0 && campusRings.some((r) => G.pointInRing(cx, cz, r))) style = 5;
+  const old = !ruin && (PLACE.old(cx, cz) || t.historic || ancient(cx, cz, seed));
   if (style === 0 && old && area < 420) style = 1;
   if (PLACE.grand(t.name || '', area, cx, cz, style, r1)) style = 7;
   let levels = parseFloat(t['building:levels']);
@@ -247,6 +270,8 @@ for (const e of els.values()) {
   levels = Math.max(1, Math.round(levels));
   if (PLACE.low(cx, cz)) (levels = 1), (height = NaN);
   if (!(height > 2 && height < 130)) height = tall(levels, style);
+  if (ruin) (style = 1), (levels = 1), (height = 2.2 + 1.1 * r1); // low stone walls of the old sites
+  else if (/^(fortress|castle)$/.test(b) || t.historic === 'castle' || t.historic === 'fortress') (levels = Math.min(levels, 3)), (height = Math.min(height, 11));
   // what known.mjs corrects in the centre of Athens, whose map was out already
   const said = SEA && sort(t, area, seed);
   if (said) {
@@ -284,8 +309,11 @@ for (const e of els.values()) {
   const cls = CLASS[t.highway.replace(/_link$/, '')];
   const pts = e.geometry.map(P);
   if (!cls) {
-    if (/^(pedestrian|footway|path|steps|cycleway|track)$/.test(t.highway) && !/^(sidewalk|crossing)$/.test(t.footway || '') && t.tunnel !== 'yes' && t.indoor !== 'yes')
-      peds.push({ pts, kind: t.highway, area: t.area === 'yes' && pts.length > 3, main: t.highway === 'pedestrian' || /asphalt|concrete|paving|paved/.test(t.surface || '') });
+    if (/^(pedestrian|footway|path|steps|cycleway)$/.test(t.highway) && !/^(sidewalk|crossing)$/.test(t.footway || '') && t.tunnel !== 'yes' && t.indoor !== 'yes') {
+      // A closed ring of pavement is a square or a courtyard, not a ribbon.
+      const ring = e.nodes[0] === e.nodes[e.nodes.length - 1] && Math.abs(G.ringArea(pts)) >= 80 && /^(pedestrian|footway|steps)$/.test(t.highway);
+      peds.push({ pts, kind: t.highway, area: (t.area === 'yes' && pts.length > 3) || ring, main: t.highway === 'pedestrian' || /asphalt|concrete|paving|paved/.test(t.surface || '') });
+    }
     continue;
   }
   if (t.area === 'yes' || t.tunnel === 'yes' && t.highway === 'service') continue;
@@ -575,7 +603,7 @@ for (const [name, kind, to, en, about, entrance] of SOUTH ? [] : PLACE.famous) {
 log('addresses', addresses.length, 'landmarks', landmarks.length, 'famous', famous.length, 'missing', missing.join(', ') || 'none');
 
 // ---------------------------------------------------------------- landscape
-const parks = [];
+const parks = [], parkingRings = [];
 for (const e of els.values()) {
   const t = e.tags || {};
   let kind = null;
@@ -585,7 +613,15 @@ for (const e of els.values()) {
   if (t.natural === 'water') kind = 4;
   if (t.natural === 'bare_rock') kind = 5;
   if (t.landuse === 'cemetery') kind = 6;
-  if (!kind || t.building) continue;
+  if (t.leisure === 'stadium') kind = 10;
+  if (t.leisure === 'sports_centre') kind = 11;
+  if (!kind || t.building) {
+    if (t.amenity === 'parking' && !t.building && e.type === 'way' && e.geometry?.length > 3 && e.nodes?.[0] === e.nodes[e.nodes.length - 1]) {
+      const ring = e.geometry.slice(0, -1).map(P);
+      if (Math.abs(G.ringArea(ring)) > 40) parkingRings.push(ring);
+    }
+    continue;
+  }
   const rings = e.type === 'way' ? (e.geometry?.length > 3 ? [e.geometry.map(P)] : []) : stitch((e.members || []).filter((m) => m.type === 'way' && m.geometry && m.role !== 'inner').map((m) => m.geometry));
   for (const r of rings) if (Math.abs(G.ringArea(r)) > 20) parks.push({ ring: r, kind });
 }
@@ -593,9 +629,62 @@ for (const e of els.values()) {
 const resting = parks.filter((p) => p.kind === 6), atRest = (x, z) => resting.some((p) => G.pointInRing(x, z, p.ring));
 for (const p of peds) if (!p.main && !p.area && p.kind !== 'steps' && atRest(...p.pts[p.pts.length >> 1])) p.kind = 'path';
 for (const b of buildings) if (b.style === 0 && atRest(b.cx, b.cz)) (b.style = 1), (b.levels = 1), (b.height = Math.min(b.height, 4.5));
+// Squares and plazas: mapped place=square polygons (unless the square is a green park), and the few central ones whose outline the map does not have.
+{
+  const green = parks.filter((p) => p.kind === 1 || p.kind === 2).map((p) => p.ring), inGreen = (x, z) => green.some((r) => G.pointInRing(x, z, r));
+  for (const e of els.values()) {
+    const t = e.tags || {};
+    if (e.type !== 'way' || t.place !== 'square' || t.highway || t.building || !e.geometry || e.geometry.length < 4) continue;
+    if (e.nodes?.[0] !== e.nodes[e.nodes.length - 1]) continue;
+    if (/^(park|garden|playground|recreation_ground|grass|village_green|meadow)$/.test(t.leisure || '') || /^(recreation_ground|grass|village_green|forest|meadow)$/.test(t.landuse || '') || /^(grass|wood|scrub)$/.test(t.natural || '')) continue;
+    const pts = e.geometry.slice(0, -1).map(P);
+    if (Math.abs(G.ringArea(pts)) < 40) continue;
+    const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    if (inGreen(cx, cz)) continue;
+    peds.push({ pts, kind: 'pedestrian', area: true, main: true });
+  }
+  for (const s of PLACE.squares || []) {
+    let pts;
+    if (Array.isArray(s[0])) pts = s;
+    else {
+      const [x, z, rx, rz = rx] = s, n = 18;
+      pts = Array.from({ length: n }, (_, k) => {
+        const a = (k / n) * Math.PI * 2, j = 0.94 + 0.12 * G.rnd(x, z, k);
+        return [x + Math.cos(a) * rx * j, z + Math.sin(a) * rz * j];
+      });
+    }
+    peds.push({ pts, kind: 'pedestrian', area: true, main: true });
+  }
+}
 for (const pts of PLACE.courts) peds.push({ pts, kind: 'pedestrian', area: true, main: true });
 if (SEA) for (const { pts, area } of coast.piers) peds.push({ pts, kind: 'footway', area, main: true });
 const fences = walls({ parks, peds, edges, inside: insideBuilding, low: [...els.values()].filter((e) => e.type === 'way' && e.tags?.barrier === 'wall' && e.geometry).map((e) => e.geometry.map(P)), log });
+// The Venetian walls and the old castle of Knossos: tall stone ramparts, broken where a street or a house stands in their way.
+{
+  const nearRoad = (x, z) => {
+    for (const s of eHash.query(x - 14, z - 14, x + 14, z + 14)) if (segDist(x, z, s.e.pts[s.k - 1], s.e.pts[s.k]) < s.e.hw + 1.2) return true;
+    return false;
+  };
+  let pieces = 0;
+  for (const e of els.values()) {
+    const t = e.tags || {};
+    if (e.type !== 'way' || !e.geometry) continue;
+    const city = t.barrier === 'city_wall' || t.historic === 'citywalls';
+    const castle = t.historic === 'castle' || t.castle_type === 'palace';
+    if (!city && !castle) continue;
+    const h = city ? 7.2 : 2.6, pts = e.geometry.map(P);
+    for (let k = 1; k < pts.length; k++) {
+      const [ax, az] = pts[k - 1], [bx, bz] = pts[k], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / 5));
+      for (let q = 0; q < n; q++) {
+        const p = [ax + ((bx - ax) * q) / n, az + ((bz - az) * q) / n], r = [ax + ((bx - ax) * (q + 1)) / n, az + ((bz - az) * (q + 1)) / n];
+        const mx = (p[0] + r[0]) / 2, mz = (p[1] + r[1]) / 2;
+        if (insideBuilding(mx, mz) || nearRoad(mx, mz)) continue;
+        fences.push([p[0], p[1], r[0], r[1], h, 0]), pieces++;
+      }
+    }
+  }
+  if (pieces) log('city walls', pieces, 'pieces');
+}
 const trees = [];
 for (const e of els.values()) if (e.type === 'node' && e.tags?.natural === 'tree') trees.push([...P(e), treeKind(e.tags, G.rnd(Number(e.id % 32749), 8))]);
 
@@ -647,7 +736,7 @@ if (SEA) {
     ...(trams?.strips || []).flatMap((r) => segments(r, 7)),
   ];
   fields = wild({ x0: GX, z0: GZ, wide: (HNX - 1) * G.CELL, deep: (HNZ - 1) * G.CELL }, {
-    lines, boxes: buildings.map((b) => b.bb), rings: [...parks.map((p) => p.ring), ...squares.map((p) => p.pts), ...coast.beaches],
+    lines, boxes: buildings.map((b) => b.bb), rings: [...parks.map((p) => p.ring), ...squares.map((p) => p.pts), ...parkingRings, ...coast.beaches],
     wet: (x, z) => wet[Math.round((z - GZ) / G.CELL) * HNX + Math.round((x - GX) / G.CELL)], ...PLACE.wild,
   });
 }
@@ -724,7 +813,7 @@ fs.writeFileSync(path.join(OUT, 'places.json'), JSON.stringify({ addresses, land
     const i0 = Math.max(0, Math.ceil((Math.min(...xs) - GX) / G.CELL)), i1 = Math.min(HNX - 1, Math.floor((Math.max(...xs) - GX) / G.CELL));
     const j0 = Math.max(0, Math.ceil((Math.min(...zs) - GZ) / G.CELL)), j1 = Math.min(HNZ - 1, Math.floor((Math.max(...zs) - GZ) / G.CELL));
     for (let j = j0; j <= j1; j++)
-      for (let i = i0; i <= i1; i++) if (G.pointInRing(GX + i * G.CELL, GZ + j * G.CELL, p.ring)) cover[j * HNX + i] = p.kind;
+      for (let i = i0; i <= i1; i++) if (G.pointInRing(GX + i * G.CELL, GZ + j * G.CELL, p.ring)) cover[j * HNX + i] = p.kind === 10 || p.kind === 11 ? 3 : p.kind;
   }
   for (const { kind, rings, bb } of fields)
     for (let j = Math.ceil((bb[1] - GZ) / G.CELL); j <= (bb[3] - GZ) / G.CELL; j++)
@@ -745,7 +834,7 @@ const bin = (x0, z0, x1, z1, field, v, m = M) => {
       if (!made(i, j)) continue;
       const k = i + '_' + j;
       let c = bins.get(k);
-      if (!c) bins.set(k, (c = { i, j, edges: [], buildings: [], peds: [], parks: [], trees: [], pois: [], nodes: [], lights: [], stopLines: [], crossings: [], fences: [], signposts: [], holes: [], clear: [], halts: [], high: [], ...(SEA && { fields: [], water: water(i, j), sand: coast.beaches }) }));
+      if (!c) bins.set(k, (c = { i, j, edges: [], buildings: [], peds: [], parks: [], trees: [], pois: [], nodes: [], lights: [], stopLines: [], crossings: [], fences: [], signposts: [], holes: [], clear: [], halts: [], high: [], air: [], ...(SEA && { fields: [], water: water(i, j), sand: coast.beaches }) }));
       c[field].push(v);
     }
 };
@@ -769,6 +858,21 @@ for (const b of buildings) bin(...b.bb, 'buildings', b);
 for (const p of peds) bin(...bbOf(p.pts), 'peds', p);
 for (const p of parks) bin(...bbOf(p.ring), 'parks', p);
 for (const p of fields) bin(...p.bb, 'fields', p);
+// Runways, taxiways and aprons are paved; the parking lots are cracked tarmac.
+for (const e of els.values()) {
+  const t = e.tags || {};
+  if (e.type !== 'way' || !e.geometry || t.building) continue;
+  if (/^(runway|taxiway)$/.test(t.aeroway || '') && e.geometry.length > 1) {
+    const hw = (parseFloat(t.width) || (t.aeroway === 'runway' ? 45 : 23)) / 2, pts = e.geometry.map(P);
+    bin(...bbOf(pts), 'air', { pts, hw, kind: 'asphalt' });
+  } else if (t.aeroway === 'apron' && e.geometry.length > 3 && e.nodes?.[0] === e.nodes[e.nodes.length - 1]) {
+    const pts = e.geometry.slice(0, -1).map(P);
+    if (Math.abs(G.ringArea(pts)) > 50) bin(...bbOf(pts), 'air', { pts, area: true, kind: 'asphalt' });
+  } else if (t.amenity === 'parking' && e.geometry.length > 3 && e.nodes?.[0] === e.nodes[e.nodes.length - 1]) {
+    const pts = e.geometry.slice(0, -1).map(P);
+    if (Math.abs(G.ringArea(pts)) > 40) bin(...bbOf(pts), 'air', { pts, area: true, kind: 'tar' });
+  }
+}
 for (const p of trees) bin(p[0], p[1], p[0], p[1], 'trees', p);
 for (const f of fences) bin(Math.min(f[0], f[2]), Math.min(f[1], f[3]), Math.max(f[0], f[2]), Math.max(f[1], f[3]), 'fences', f);
 // A shop's board is hung by the chunk that owns the house it stands in (a house belongs to the chunk of its middle): so a shop
@@ -882,7 +986,7 @@ let calling; // what stops.json says
   log('bus stops', halts.length, 'of', asked.length, 'with a shelter', roofs, 'of', asked.filter((s) => s.roof).length, 'on streets one can drive along', reach.length);
 }
 
-const jobs = [...bins.values()].filter((c) => c.edges.length || c.buildings.length);
+const jobs = [...bins.values()].filter((c) => c.edges.length || c.buildings.length || c.peds.length || c.parks.length || c.fields.length || c.air.length || c.fences.length || c.trees.length);
 const total = jobs.length;
 const index = [];
 const stats = {}, paths = edges.map(() => null);

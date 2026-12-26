@@ -186,6 +186,19 @@ export default {
   signs: { places: {}, avenues: [] },
   shopPois,
   courts: [],
+  /** Paved squares the map does not outline: x, z, half-width, half-depth (metres). tools/build-map.mjs draws them as plazas. */
+  squares: [
+    [10, -12, 23, 21],       // Lions / Morosini fountain
+    [46, 286, 22, 18],       // Kornarou
+    [305, 140, 46, 58],      // Eleftherias
+    [91, -295, 16, 15],      // Agios Dimitrios
+    [-224, 229, 15, 13],     // Riga Feraiou
+    [182, 653, 20, 16],      // Cyprus
+    [-343, -210, 14, 12],    // Nearchou
+    [135, -428, 12, 10],     // 18 Anglon (Koules)
+    [-194, 141, 14, 12],     // Agia Ekaterini
+    [-120, 284, 14, 12],     // Arkadiou
+  ],
   fast: (t) => /^(motorway|trunk)/.test(t.highway || '') && /^motorway/.test(t.highway || ''),
   wild: { suburbs: -Infinity, lawn: () => false, port: [] },
   boats: { rich: [], port: [0, 0, 0] },
