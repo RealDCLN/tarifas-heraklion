@@ -11,7 +11,10 @@ export default {
     colour512: new URL('./hills/colour-512.avif', import.meta.url), relief512: new URL('./hills/relief-512.avif', import.meta.url),
   },
   slogans: ['Η ΘΑΛΑΣΣΑ ΕΙΝΑΙ ΔΩΡΕΑΝ', 'ΕΔΩ ΗΤΑΝ ΧΩΡΑΦΙ', 'ΖΗΤΩ Ο ΥΠΝΟΣ', 'ΔΕΝ ΒΙΑΖΟΜΑΣΤΕ', 'ΤΟ ΝΟΙΚΙ ΜΑΣ ΤΡΩΕΙ', 'ΚΑΤΩ Η ΔΕΥΤΕΡΑ'],
-  bells: [],
+  /** Churches whose bells count the hours: Άγιος Μηνάς, Άγιος Τίτος, Άγιος Μάρκος, Άγιος Πέτρος, Αγία Σοφία, Μιχαήλ Αρχαγγέλου, Άγιος Ελευθέριος, Αγία Βαρβάρα and Παναγίτσα, from public/heraklion/map/places.json churches. x, z in metres. */
+  bells: [[-190, 158], [147, -127], [64, -21], [-104, -385], [9, 1307], [-997, 438], [-1055, 822], [-1509, 160], [-239, 1553]],
+  /** How thick the air is, a day for each of these: on one day of five one sees Psiloritis clearly, on another the haze hides it. */
+  airs: [0.7, 1, 1.6, 3, 5],
   climber: 'bougainvillea',
   /** The sign on the dashboard, and what the heavy vehicles say. */
   town: 'ΔΗΜΟΣ ΗΡΑΚΛΕΙΟΥ',
@@ -24,6 +27,7 @@ export default {
   },
   life, metro, march,
   windows: false,
-  says: {},
+  /** What the banners at the back of a march and the prices on a market stall say another way here (src/street/paper.js). */
+  says: { 'ΠΑΡΙΖΙΑΝΙΚΑ/ΑΠΟ ΠΕΡΙΣΤΕΡΙ': 'ΠΑΡΙΖΙΑΝΙΚΑ/ΑΠΟ ΜΟΙΡΕΣ' },
   degrees: [12, 12.5, 14, 17, 21, 25, 27, 27, 25, 21, 17, 14],
 };

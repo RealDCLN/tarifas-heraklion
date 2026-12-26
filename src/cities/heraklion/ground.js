@@ -6,7 +6,7 @@ import { GREENS } from './greens-map.js';
 export default {
   gone: {}, known: {}, rim: {},
   levels: '',
-  quarters: false, says: {},
+  quarters: false, says: { 'Αθήνα · Μύκονος': 'Ηράκλειο · Μάλια', 'Acropolis view, almost': 'θέα στον Ψηλορείτη', 'Πειραιάς · Λονδίνο': 'Ηράκλειο · Ρέθυμνο' },
   rails: {}, greens: GREENS, yards: { GROVES: [], LINES: [], SCHOOLS: [], TAUGHT: {} }, arrows: ARROWS, over: OVER, ways: {}, cinemas: CINEMAS,
   works: { BOARDS: [], LINES: [], NAMES: [], RINGS: [], SPRAYS: [], THINGS: [], WORDS: [] },
   sites: [],
