@@ -15,7 +15,7 @@ You host the game on your own PC. Everyone else just opens one link in a browser
 4. Friends open the link and play **Heraklion** (first city), **Athens** (`/athens`) or **Thessaloniki** (`/thessaloniki`) in the browser.
 5. Keep the window open while you play. **Ctrl+C** stops the city servers, Next.js, the proxy and the tunnel, and frees the ports.
 
-The first `npm run friends` builds a multiplayer copy of the site into `.next` (a few minutes). Later launches reuse it while the source is unchanged (marked in the ignored file `.next/.friends-build`); `--rebuild` forces a fresh build. A build made with `NEXT_PUBLIC_SOLO=1` (the public Vercel site) is never reused.
+The first `npm run friends` builds a multiplayer copy of the site into `.next` (a few minutes). Later launches reuse it while the source is unchanged (marked in the ignored file `.next/.friends-build`); `--rebuild` forces a fresh build. A build made with `NEXT_PUBLIC_SOLO=1` (the public Vercel site) is never reused. Each launch also checks GitHub first and fast-forwards a clean, out-of-date copy to the latest `origin/main`, so the build cache refreshes by itself (see [Automatic updates](#automatic-updates)).
 
 ## What it starts
 
@@ -35,10 +35,20 @@ npm run friends                   # tunnel + share link
 npm run friends -- --no-tunnel    # local / same Wi-Fi only (alias: --local)
 npm run friends -- --port 8081    # another proxy port (or FRIENDS_PORT=8081)
 npm run friends -- --rebuild      # fresh multiplayer build
+npm run friends -- --no-update    # skip the startup check for origin/main (or FRIENDS_NO_UPDATE=1)
 npm run friends -- --help
 ```
 
 Ports `5180`, `5181`, `5191`, `5201` and the proxy port must be free. If one is busy the launcher says which and exits without starting anything. Set `FRIENDS_DEBUG=1` to see tunnel and city-server logs.
+
+### Automatic updates
+
+At startup, before building or starting anything, `npm run friends` checks GitHub (`origin/main`) so the local friends copy stays on the latest version, just like the deployed site:
+
+- **Clean and behind:** it fast-forwards with `git merge --ff-only origin/main` and prints `[update] Fast-forwarded to latest origin/main <new> (was <old>)`. The build cache notices the new commit and rebuilds the multiplayer version automatically on that launch, so friends get the latest site. When nothing changed it prints `[update] already latest (origin/main <sha>)` and starts as usual.
+- **Local changes are never overwritten:** uncommitted or staged edits to tracked files, local commits ahead of `origin/main`, or a diverged history are left untouched; the launcher prints a warning that the local copy differs from `origin/main` and runs your local version instead. Commit or stash your edits and run `git pull` to get back on the latest `origin/main`.
+- **Offline or fetch failure:** after a short timeout (~20 s) it prints `[update] could not check origin/main — using local copy` and continues with the local files. A copy without git or without an `origin` remote (for example a downloaded zip) skips the check quietly.
+- **Opt out:** `--no-update` (or `FRIENDS_NO_UPDATE=1`) skips the check for offline use or while developing.
 
 ### Local / LAN mode (`--no-tunnel`)
 
@@ -95,3 +105,4 @@ The database is optional: if it is unreachable the launcher reports a clear erro
 - **Friend's link does not open** — the link is new every launch; keep the launcher window open and the PC awake; make sure you sent the current `https://….trycloudflare.com` address.
 - **No radio or `/admin`** — add `DATABASE_URL` (and `ADMIN_PASSWORD`) to `.env.keys` and restart.
 - **Build fails or you changed branches** — fix the build error and run again; `--rebuild` forces it. `.next/.friends-build` records the commit and working-tree state the build was made from.
+- **It runs an older version or your local edits** — read the `[update]` lines at the top: when the copy is behind it fast-forwards and rebuilds automatically, but it will not touch uncommitted changes, local commits or a diverged history. For a quick run without the GitHub check use `--no-update`.

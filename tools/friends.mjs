@@ -37,27 +37,33 @@ Options:
   --no-tunnel, --local   Do not open a Cloudflare Quick Tunnel; play on this PC / same Wi-Fi only
   --port <number>        Local proxy port (default 8080, or FRIENDS_PORT)
   --rebuild              Force a fresh multiplayer build (no NEXT_PUBLIC_SOLO in .next)
+  --no-update            Skip the startup check for a newer origin/main (offline use or local edits)
   -h, --help             Show this help
 
 What npm run friends does:
-  1. Makes sure .env.keys has a strong SESSION_SECRET (generated locally, ignored by git, never printed).
-  2. Reuses a multiplayer Next build in .next, or runs "npm run build" without NEXT_PUBLIC_SOLO (first time: minutes).
-  3. Starts the city servers: Heraklion :5181, Athens :5191, Thessaloniki :5201.
-  4. Starts Next.js ("npm start", :5180) behind a local proxy that also forwards WebSockets.
-  5. Opens a Cloudflare Quick Tunnel and prints the https://<random>.trycloudflare.com link to share.
-  6. Ctrl+C stops everything it started.
+  1. Checks GitHub origin/main: a clean local copy that is simply behind is fast-forwarded to the latest commit;
+     uncommitted changes and local commits are never overwritten (the local version runs with a warning instead).
+  2. Makes sure .env.keys has a strong SESSION_SECRET (generated locally, ignored by git, never printed).
+  3. Reuses a multiplayer Next build in .next, or runs "npm run build" without NEXT_PUBLIC_SOLO (first time: minutes).
+     After a fast-forward the build is refreshed automatically so friends play the latest version.
+  4. Starts the city servers: Heraklion :5181, Athens :5191, Thessaloniki :5201.
+  5. Starts Next.js ("npm start", :5180) behind a local proxy that also forwards WebSockets.
+  6. Opens a Cloudflare Quick Tunnel and prints the https://<random>.trycloudflare.com link to share.
+  7. Ctrl+C stops everything it started.
 
-Environment: FRIENDS_PORT (proxy port), FRIENDS_NO_TUNNEL=1, FRIENDS_DEBUG=1 (show tunnel/city logs).
+Environment: FRIENDS_PORT (proxy port), FRIENDS_NO_TUNNEL=1, FRIENDS_NO_UPDATE=1 (skip the origin/main check), FRIENDS_DEBUG=1 (show tunnel/city logs).
 Optional in .env.keys: DATABASE_URL (free Postgres for admin, radio, settings, persistence), ADMIN_PASSWORD, keys.
 More: docs/free-multiplayer.md`;
 
 function parseArgs() {
-  const opts = { noTunnel: process.env.FRIENDS_NO_TUNNEL === '1' || process.env.FRIENDS_NO_TUNNEL === 'true', rebuild: false, port: Number(process.env.FRIENDS_PORT || 8080), help: false };
+  const on = (name) => process.env[name] === '1' || process.env[name] === 'true';
+  const opts = { noTunnel: on('FRIENDS_NO_TUNNEL'), noUpdate: on('FRIENDS_NO_UPDATE'), rebuild: false, port: Number(process.env.FRIENDS_PORT || 8080), help: false };
   const args = process.argv.slice(2);
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--help' || a === '-h') opts.help = true;
     else if (a === '--no-tunnel' || a === '--local') opts.noTunnel = true;
+    else if (a === '--no-update') opts.noUpdate = true;
     else if (a === '--rebuild' || a === '--build') opts.rebuild = true;
     else if (a === '--port' || a === '-p') {
       if (!args[i + 1]) throw new Error('--port needs a number, e.g. --port 8080');
@@ -635,6 +641,80 @@ async function checkLocal(port, timeout = 15_000) {
   return false;
 }
 
+// ---- auto-update from origin/main ---------------------------------------------------------------------------------
+// Keeps `npm run friends` on the latest published main without ever risking local edits: only a clean checkout that is
+// strictly behind origin/main is fast-forwarded. Everything else (offline, dirty, ahead, diverged) keeps running locally.
+const UPDATE_TIMEOUT = { fetch: 20_000, merge: 120_000 };
+function gitSync(args, timeout) {
+  try {
+    return spawnSync('git', args, {
+      cwd: ROOT, encoding: 'utf8', timeout, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, // never hang on a credential prompt; fail and continue
+    });
+  } catch (e) {
+    return { status: null, error: e, stdout: '', stderr: '' };
+  }
+}
+const shortSha = (sha) => String(sha || '').trim().slice(0, 7) || '?';
+
+async function autoUpdate() {
+  try {
+    const inside = gitSync(['rev-parse', '--is-inside-work-tree'], 10_000);
+    if (inside.error || inside.status !== 0 || inside.stdout.trim() !== 'true') return; // not a git clone (e.g. zip download)
+    const top = gitSync(['rev-parse', '--show-toplevel'], 10_000);
+    const topPath = (top.stdout || '').trim();
+    if (top.status !== 0 || !topPath) return;
+    const sameRoot = WIN ? resolve(topPath).toLowerCase() === resolve(ROOT).toLowerCase() : resolve(topPath) === resolve(ROOT);
+    if (!sameRoot) return; // only manage this project's own checkout, not a parent repository
+    if (gitSync(['remote', 'get-url', 'origin'], 10_000).status !== 0) return; // no origin remote: nothing to check
+
+    const couldNotCheck = '[update] could not check origin/main — using local copy';
+    const headBefore = (gitSync(['rev-parse', 'HEAD'], 10_000).stdout || '').trim();
+    if (!headBefore) return;
+
+    // Explicit refspec so origin/main is updated even in clones with an unusual fetch refspec.
+    const fetched = gitSync(['fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main'], UPDATE_TIMEOUT.fetch);
+    if (fetched.error || fetched.status !== 0) { log(couldNotCheck); return; }
+    const remote = (gitSync(['rev-parse', '--verify', 'refs/remotes/origin/main'], 10_000).stdout || '').trim();
+    if (!remote) { log(couldNotCheck); return; }
+
+    if (headBefore === remote) { log(`[update] already latest (origin/main ${shortSha(remote)})`); return; }
+
+    const ancestorStatus = (a, b) => gitSync(['merge-base', '--is-ancestor', a, b], 10_000).status; // 0 = ancestor, 1 = not
+    const behind = ancestorStatus('HEAD', 'origin/main');
+    if (behind !== 0 && behind !== 1) { log(couldNotCheck); return; }
+
+    if (behind === 0) {
+      // Strictly behind origin/main. Fast-forward only if no tracked file has staged or unstaged changes (untracked/ignored are fine).
+      const dirty = gitSync(['status', '--porcelain', '--untracked-files=no'], 15_000);
+      if (dirty.error || dirty.status !== 0) { log(couldNotCheck); return; }
+      if (dirty.stdout.trim()) {
+        warn(`[update] Local copy differs from origin/main (behind ${shortSha(headBefore)} -> ${shortSha(remote)}, with uncommitted changes to tracked files).`);
+        warn('[update] Your local edits are never overwritten; friends will run the local version. Commit or stash them, then `git pull` to update.');
+        return;
+      }
+      const merged = gitSync(['merge', '--ff-only', 'origin/main'], UPDATE_TIMEOUT.merge);
+      const headAfter = (gitSync(['rev-parse', 'HEAD'], 10_000).stdout || '').trim();
+      if (merged.error || merged.status !== 0 || headAfter !== remote) {
+        const detail = (merged.error?.message || merged.stderr || '').trim().split(/\r?\n/).filter(Boolean).pop();
+        warn(`[update] Local copy differs from origin/main but could not be fast-forwarded${detail ? ` (${detail})` : ''}.`);
+        warn('[update] Your local files are kept untouched; friends will run the local version instead.');
+        return;
+      }
+      log(`[update] Fast-forwarded to latest origin/main ${shortSha(headAfter)} (was ${shortSha(headBefore)})`);
+      return;
+    }
+
+    if (ancestorStatus('origin/main', 'HEAD') === 0) {
+      warn('[update] Local copy differs from origin/main (local commits are ahead of origin/main). Your local files are kept untouched; friends will run the local version.');
+    } else {
+      warn('[update] Local copy differs from origin/main (history has diverged). Your local files are kept untouched; friends will run the local version. Run `git pull` and resolve it to update.');
+    }
+  } catch (e) {
+    warn(`[update] could not check origin/main — using local copy (${e.message})`);
+  }
+}
+
 // ---- main ---------------------------------------------------------------------------------------------------------
 let proxyPort = 8080;
 
@@ -642,6 +722,7 @@ async function main() {
   const opts = parseArgs();
   if (opts.help) { log(HELP); process.exit(0); }
   proxyPort = opts.port;
+  if (!opts.noUpdate) await autoUpdate();
   if (CITIES.length === 0 || !CITIES.includes(FIRST)) fail('No built city map found (expected public/map/graph.json and public/heraklion/map/graph.json).');
 
   const keys = ensureKeys();
