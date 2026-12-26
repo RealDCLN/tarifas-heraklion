@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!s) return { robots: { index: false } };
   const said = s.title ? `«${s.title}»` : s.remark, { is, in: place } = SIGNS[s.city], brand = `Ταρίφας ${is}`;
   const meta = shared(`Απόδειξη ταξί: ${s.to ? `${bare(s.to)}, ` : ''}${euro(s.total)}, ${starry(s.stars)}`, `${said}${/[.;!]$/.test(said) ? '' : '.'} Οδηγείτε κι εσείς ταξί ${place}, χωρίς GPS.`, `/r/${code}`,
-    { url: `/r/${code}/picture`, width: 1200, height: 630, type: 'image/png', alt: `Απόδειξη από κούρσα στο ${brand}` });
+    { url: `/r/${code}/picture`, width: 1200, height: 630, alt: `Απόδειξη από κούρσα στο ${brand}` });
   return {
     ...meta,
     applicationName: brand, // the slip belongs to the city it was written in, not only to Heraklion

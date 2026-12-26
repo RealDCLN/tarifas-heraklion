@@ -30,12 +30,6 @@
     "docs/heraklion.md",
     "docs/free-multiplayer.md",
     "docs/upstream*.md",
-    "lib/connect.test.ts",
-    "lib/mcp.test.ts",
-    "lib/moderate.test.ts",
-    "lib/spoken.test.ts",
-    "src/game/shut.test.js",
-    "src/street/closed.test.js",
     "tools/test.mjs",
     "tools/friends.mjs",
     "tools/check-public.mjs",
@@ -59,6 +53,14 @@
     "src/main.js": "tools/fork/resolve/main.mjs",
     "src/ui/hud.js": "tools/fork/resolve/hud.mjs",
     "src/ui/menu.js": "tools/fork/resolve/menu.mjs",
-    "src/ui/shut.js": "tools/fork/resolve/shut.mjs"
+    "src/ui/shut.js": "tools/fork/resolve/shut.mjs",
+    "lib/connect.test.ts": "tools/fork/resolve/connect-test.mjs",
+    "lib/mcp.test.ts": "tools/fork/resolve/mcp-test.mjs",
+    "lib/moderate.test.ts": "tools/fork/resolve/moderate-test.mjs",
+    "lib/spoken.test.ts": "tools/fork/resolve/spoken-test.mjs",
+    "src/game/shut.test.js": "tools/fork/resolve/shut-test.mjs",
+    "src/street/closed.test.js": "tools/fork/resolve/closed-test.mjs",
+    "lib/moderate.ts": "tools/fork/resolve/moderate.mjs",
+    "src/game/rare.test.js": "tools/fork/resolve/rare-test.mjs"
   }
 }

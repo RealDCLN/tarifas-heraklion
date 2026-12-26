@@ -111,7 +111,7 @@ export class Moderator {
   }
   private async weigh({ id, licence, at, pieces, agreed }: Spoken, file: Uint8Array<ArrayBuffer>, secs: number, { text, trouble }: { text: string; trouble: string | null }, { line, before }: { line: Line; before: Line[] }) {
     if (!text && !trouble && !(agreed && secs >= NOISE)) return; // only noise
-    const city = this.o.city ?? FIRST, then = sql`${new Date(at).toISOString()}::timestamptz`;
+    const city = this.o.city ?? (process.env.CITY_ID || FIRST), then = sql`${new Date(at).toISOString()}::timestamptz`;
     if (licence === BASE) return void (await rows(sql`insert into talks (city, at, secs, text, trouble) values (${city}, ${then}, ${secs}::real, ${text}, ${trouble}) returning id`));
     const now = this.o.now?.() ?? Date.now(), { thanks, guard } = await settled();
     let r: Ruled = { verdict: 'none', why: '', role: null }, written: Promise<string> | undefined, child: string | null = null;
