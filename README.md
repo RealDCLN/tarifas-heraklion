@@ -48,6 +48,7 @@ Heraklion is at `/` · Athens is at [/athens](https://tarifas-heraklion.vercel.a
   - 641 generated Greek place-name clips (recorded greeting + place name) and 185 generated line clips (158 Greek + 27 English) for the Cretan lines, Heraklion talks, tourist lines, openers and souvlaki lines (`public/voices/heraklion/lines.json`), ~7.6 MiB in total.
   - A genuine Greek browser voice is only a strict fallback for an uncovered place phrase; Greek is never sent to an English voice.
 - **«ΕΙΣΤΕ ΕΔΩ» location card** on the map, with Greek street/area and nearest-landmark detail, a live red cab marker with heading, an off-screen pointer and sea/outside fallbacks.
+- **Μούτζα**: a visible **Μούτζα** button beside the menu (also key **5**, the touch palm button and controller R3) throws the open-palm gesture out of the cab window, with the stiff-fingered double thrust; a real crash also earns the driver a μούτζα automatically, with a short rest before another. It is the Greek open-palm insult (Byzantine soot-smearing), not a wave or “five”.
 
 ## Site, brand and fork polish
 

@@ -28,6 +28,34 @@ export default function resolve({ path, base, ours, theirs }) {
     out = out.slice(0, end) + `${nl}import { roadFor } from './ui/teleport.js';` + out.slice(end);
   }
 
+  // Fork crash μούτζα and visible button.
+  {
+    const moutzaImport = "import { Moutza } from './cab/moutza.js';";
+    const at = out.indexOf(moutzaImport);
+    if (at < 0) return null;
+    if (!out.includes("import { crashMoutza } from './cab/moutza-crash.js';")) {
+      const end = at + moutzaImport.length;
+      out = out.slice(0, end) + `${nl}import { crashMoutza } from './cab/moutza-crash.js';${nl}import { mountMoutzaButton } from './ui/moutza-button.js';` + out.slice(end);
+    }
+  }
+  {
+    const line = /^([ \t]*)const moutza = \(game\.moutza = new Moutza\(game, smoke\.fingers, cross\.fingers\)\);.*$/m;
+    const m = out.match(line);
+    if (!m) return null;
+    if (!out.includes('let moutzaLast =')) {
+      const indent = m[1];
+      out = out.replace(line, `${m[0]}${nl}${indent}let moutzaLast = -Infinity; // last crash that already got its own palm${nl}${indent}mountMoutzaButton(hud.kb, () => moutza.ask()); // a button beside the menu for mouse and keyboard players too`);
+    }
+  }
+  // Crash μούτζα: keep the fork's automatic palm on real crashes.
+  if (!out.includes('crashMoutza(now, moutza, h, moutzaLast)')) {
+    const loop = /^([ \t]*)if \(playing\) for \(const h of car\.hits\) ([^\n]+);[ \t]*$/m;
+    const m = out.match(loop);
+    if (!m) return null;
+    const indent = m[1];
+    out = out.replace(loop, `${indent}if (playing) for (const h of car.hits) {${nl}${indent}  ${m[2]};${nl}${indent}  if (crashMoutza(now, moutza, h, moutzaLast)) moutzaLast = now;${nl}${indent}}`);
+  }
+
   // --- solo / public build switch ---
   if (!out.includes('const SOLO =')) {
     const soloLines = ours
@@ -94,6 +122,7 @@ export default function resolve({ path, base, ours, theirs }) {
   out = out.replace(dbgLine, (line) => line.replace(/\bfollow,\s*/, ''));
 
   // Sanity: no social Follow leftovers, no conflict markers.
+  if (!out.includes('crashMoutza(now, moutza, h, moutzaLast)') || !out.includes('mountMoutzaButton(hud.kb')) return null;
   if (/\bnew Follow\b|\bfollow\.(?:update|open|seen|opened)\b|from '\.\/game\/follow\.js'/.test(out)) return null;
   if (/^(<{7}|={7}|>{7})/m.test(out)) return null;
 

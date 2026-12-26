@@ -69,6 +69,8 @@ import { Smoke } from './cab/smoke.js'; // smoking
 import { Dial } from './cab/dial.js';
 import { Freddo } from './cab/freddo.js';
 import { Moutza } from './cab/moutza.js';
+import { crashMoutza } from './cab/moutza-crash.js';
+import { mountMoutzaButton } from './ui/moutza-button.js';
 import { Cross } from './cab/cross.js';
 import { Better } from './cab/better.js';
 import { Own } from './cab/own.js';
@@ -355,6 +357,8 @@ const cross = (cabin.crosser = new Cross(game, smoke.fingers));
 const freddo = (cabin.drinker = new Freddo(game, cross.fingers)); // now and then a sip, and on J
 const dial = (cabin.tuning = new Dial(game, cross.fingers)); // the hand on the radio
 const moutza = (game.moutza = new Moutza(game, smoke.fingers, cross.fingers)); // the open palm, on 5
+let moutzaLast = -Infinity; // last crash that already got its own palm
+mountMoutzaButton(hud.kb, () => moutza.ask()); // a button beside the menu for mouse and keyboard players too
 const better = new Better(game, view); // the finer cab, for those with the pass
 const own = new Own(game, view); // and what the driver has bought for it
 hud.stats(fares);
@@ -985,7 +989,10 @@ function tick(dt, now, real = dt) {
   else input.gas = input.brake = input.steer = 0;
 
   car.update(dt, input, weather.wet, [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid, ...street.onward.solid]);
-  if (playing) for (const h of car.hits) sound.crash(h.force), pad.shake(h.force / 9), record.hit(h, car, input), h.by && licence.ran(h);
+  if (playing) for (const h of car.hits) {
+    sound.crash(h.force), pad.shake(h.force / 9), record.hit(h, car, input), h.by && licence.ran(h);
+    if (crashMoutza(now, moutza, h, moutzaLast)) moutzaLast = now;
+  }
   if (car.kerb) sound.kerb(car.kerb), pad.shake(car.kerb * 0.3, 70), (car.kerb = 0);
   view.rest(wasReady && cramped(now));
   if (!view.rests) city.update(car.x, car.z, dt, playing ? 1 : 3);
