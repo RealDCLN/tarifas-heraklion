@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { TALKS, TOURIST } from '../../game/chat.js';
+import { MOMENTS } from '../../game/moments.js';
 import { REMARKS, words } from '../../game/remarks.js';
 import { OPENERS, OPENERS_EN } from '../../game/tales.js';
 import athens from '../athens/talk.js';
@@ -17,6 +18,7 @@ const GREEK = /\p{Script=Greek}/u;
 const ATH_EL = /Αθήνα|Αθηναί|Περιστέρι|Πάρνηθα|Σύνταγμα|Ομόνοια|Πλάκα|Ακρόπολη|Υμηττ/;
 const ATH_EN = /\b(?:Athens|Athenian|Peristeri|Parnitha|Syntagma|Omonia|Plaka|Acropolis|Hymettus|Hymettos)\b/;
 const places = JSON.parse(readFileSync(new URL('../../../public/heraklion/map/places.json', import.meta.url), 'utf8'));
+const graph = JSON.parse(readFileSync(new URL('../../../public/heraklion/map/graph.json', import.meta.url), 'utf8'));
 // what Fares.known hears of in Heraklion after doors.js is amended into the map's places (src/game/fares.js)
 const known = new Set([...places.famous.map((f) => f[1]), ...PLACES.map((p) => p[1]), ...EXTRA.map((e) => e[1])]);
 
@@ -188,6 +190,9 @@ test('they say «με λες» here, and nobody from Heraklion says «μου λ�
   const lines = [
     ...talk.talks.flatMap((t) => [...t.say.map((l) => l[0]), ...(t.ask || []).flatMap((a) => [a[0][0], ...a[1].map((l) => l[0])])]),
     ...talk.tourist.flatMap((t) => [...t.say.map((l) => l[0]), ...(t.ask || []).flatMap((a) => [a[0][0], ...a[1].map((l) => l[0])])]),
+    ...talk.openers.flatMap((o) => [o.el, o.go[0]]),
+    ...talk.openersEn.flatMap((o) => [o.el, o.go[0]]),
+    ...Object.values(talk.dialect),
     ...Object.values(talk.remarks).flat(),
     ...talk.snack.remarks.flatMap((r) => [r.say[0], ...(r.answers || []).flatMap((a) => [a[0][0], a[1][0]])]),
     ...Object.values(talk.snack.say).flat(),
@@ -195,4 +200,94 @@ test('they say «με λες» here, and nobody from Heraklion says «μου λ�
     talk.ranks.any,
   ];
   for (const line of lines) assert.doesNotMatch(line, verb, line);
+});
+
+test('the openers are Heraklion questions in Greek and English, with a way in for the advice card', () => {
+  assert.ok(talk.openers.length >= 10 && talk.openers.length <= 15, `${talk.openers.length} Greek openers`);
+  assert.ok(talk.openersEn.length >= 3 && talk.openersEn.length <= 5, `${talk.openersEn.length} English openers`);
+  for (const [part, rows] of [['openers', talk.openers], ['openersEn', talk.openersEn]]) {
+    for (const o of rows) {
+      assert.match(o.id, /^hr-[a-z0-9-]+$/, `${part}: ${o.id}`);
+      assert.equal(typeof o.el, 'string', `${o.id}: el`);
+      assert.equal(typeof o.en, 'string', `${o.id}: en`);
+      assert.match(o.el, GREEK, `${o.id}: Greek el`);
+      assert.doesNotMatch(o.el, ATH_EL, `${o.id}: ${o.el}`);
+      assert.doesNotMatch(o.en, GREEK, `${o.id}: Greek in English: ${o.en}`);
+      assert.doesNotMatch(o.en, ATH_EN, `${o.id}: ${o.en}`);
+      assert.ok(Array.isArray(o.go) && o.go.length === 2, `${o.id}: go`);
+      pair(o.go, `${o.id} go`);
+      if (o.old !== undefined) assert.equal(typeof o.old, 'boolean', `${o.id}: old`);
+      if (o.when !== undefined) {
+        assert.ok(Object.hasOwn(MOMENTS, o.when), `${o.id}: when ${o.when}`);
+        assert.ok(!MOMENTS[o.when].city, `${o.id}: ${o.when} is not for every city`);
+      }
+    }
+  }
+  const greek = [...talk.openers, ...talk.openersEn].flatMap((o) => [o.el, o.go[0]]);
+  assert.equal(new Set(greek).size, greek.length, 'the same opener twice');
+  const english = [...talk.openers, ...talk.openersEn].flatMap((o) => [o.en, o.go[1]]);
+  assert.equal(new Set(english).size, english.length, 'the same English opener twice');
+});
+
+test('the Cretan forms are lines of the game, distinct from the other cities, and said only by those at home', () => {
+  const code = ['game', 'street', 'cab'].flatMap((d) => readdirSync(new URL(`src/${d}/`, root)).filter((f) => /^[a-z-]+\.js$/.test(f)).map((f) => readFileSync(new URL(`src/${d}/${f}`, root), 'utf8'))).join('\n');
+  const swaps = { ...talk.swap, ...talk.dialect };
+  assert.ok(Object.keys(talk.dialect).length >= 10, `${Object.keys(talk.dialect).length} dialect lines`);
+  for (const [from, to] of Object.entries(talk.swap)) assert.ok(!Object.hasOwn(talk.dialect, to), `swap then dialect: ${to}`);
+  for (const [from, to] of Object.entries(talk.dialect)) {
+    assert.ok(code.includes(from), `not a line of the game: ${from}`);
+    assert.ok(!Object.hasOwn(talk.swap, from), `${from} is in both swap and dialect`);
+    assert.ok(typeof to === 'string' && to && to !== from, from);
+    assert.match(to, GREEK, from);
+    assert.doesNotMatch(to, ATH_EL, `${from} -> ${to}`);
+    assert.ok(!Object.hasOwn(swaps, to), `said twice: ${to}`);
+    assert.ok(!Object.values(thessaloniki.dialect).includes(to), `same as Thessaloniki: ${to}`);
+    if (Object.hasOwn(thessaloniki.dialect, from)) assert.notEqual(to, thessaloniki.dialect[from], `same as Thessaloniki: ${to}`);
+  }
+  assert.equal(new Set(Object.values(talk.dialect)).size, Object.keys(talk.dialect).length, 'a Cretan line twice');
+  const corpus = [...Object.values(talk.dialect), ...talk.talks.flatMap((t) => t.say.map((l) => l[0])), ...talk.tourist.flatMap((t) => t.say.map((l) => l[0]))].join('\n').toLowerCase();
+  for (const w of ['μανά', 'όπα', 'είντα', 'εδά', 'επαέ', 'θωρ', 'γροίκ', 'παράδες', 'γλήγορα', 'πράμα', 'με λένε', 'με λες']) assert.ok(corpus.includes(w), `no Cretan word: ${w}`);
+  assert.equal(words('quiet0', talk), 'Δεν μου έπιασε κουβέντα. Σπάνιο πράμα.', 'the dialect reaches the receipt');
+  const at = (line, R) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', `import { told } from './src/game/local.js'; process.stdout.write(JSON.stringify(told(${JSON.stringify(line)}, ${JSON.stringify(R)})))`], { cwd: fileURLToPath(root), encoding: 'utf8', env: { ...process.env, CITY_ID: 'heraklion' } }));
+  const shared = ['Πω πω, σοβαρά;', 'Wow, seriously?'], cretan = ['Όπα, σοβαρά;', 'Wow, seriously?'];
+  for (const R of [{ p: {} }, { p: { woman: true } }]) assert.deepEqual(at(shared, R), cretan, JSON.stringify(R));
+  for (const R of [{ p: {}, tourist: true }, { p: {}, person: { away: true } }]) assert.deepEqual(at(shared, R), shared, JSON.stringify(R));
+});
+
+test('what passengers ask to go to is the real map and doors places, each once, with its street where the cab stops', () => {
+  const streets = new Set(graph.names.map(([el]) => el));
+  const mapGreek = new Set(places.famous.map((f) => f[0])), doorGreek = new Set([...PLACES, ...EXTRA].map((p) => p[0]));
+  assert.ok(talk.places.length >= 100, `${talk.places.length} places`);
+  for (const p of talk.places) {
+    assert.ok(Array.isArray(p) && p.length === 3, `place ${JSON.stringify(p)}`);
+    const [to, en, street] = p;
+    assert.ok(typeof to === 'string' && typeof en === 'string' && typeof street === 'string', JSON.stringify(p));
+    assert.match(to, /^στ(ο|η|ον|ην|α|ις|ους|ου) /, to);
+    assert.match(en, /^[ -~]+$/, en);
+    assert.ok(street.length > 0, `${to}: no street`);
+    assert.ok(mapGreek.has(to) || doorGreek.has(to), `${to} is not a place of the map or doors`);
+    assert.ok(known.has(en), `${en} is not a known place of Heraklion`);
+    assert.ok(streets.has(street), `${to}: «${street}» is not a street of the map`);
+    assert.doesNotMatch(to, ATH_EL, to);
+    assert.doesNotMatch(en, ATH_EN, en);
+    assert.ok(!GREEK.test(en), `Greek in English: ${en}`);
+  }
+  for (const at of [0, 1]) assert.equal(new Set(talk.places.map((p) => p[at])).size, talk.places.length, `a place repeated in column ${at}`);
+  const near = new Set(talk.talks.flatMap((t) => (t.near ? [t.near[0]] : []))), listed = new Set(talk.places.map((p) => p[1])), extra = new Set(EXTRA.map((e) => e[1]));
+  for (const en of near) assert.ok(listed.has(en) || extra.has(en), `near ${en} is not a place`);
+  for (const f of places.famous) if (!PLACES.some((p) => p[1] === f[1])) assert.ok(listed.has(f[1]), `missing map place: ${f[1]}`);
+  for (const p of PLACES) assert.ok(listed.has(p[1]), `missing doors place: ${p[1]}`);
+  for (const e of EXTRA) assert.ok(!listed.has(e[1]), `EXTRA ${e[1]} is left to roads.extra and not repeated in places`);
+});
+
+test('the prompt knows Heraklion, its Cretan speech and what is no material here', () => {
+  const { prompt } = talk;
+  for (const k of ['name', 'a', 'speech', 'away', 'known', 'beliefs', 'grief']) assert.ok(typeof prompt[k] === 'string' && prompt[k].length > 0, `prompt.${k}`);
+  assert.equal(prompt.name, 'Heraklion');
+  assert.equal(prompt.a, 'a Heraklion');
+  const text = (prompt.speech + prompt.known + prompt.beliefs).toLowerCase();
+  for (const w of ['με λένε', 'με λες', 'είντα', 'εδά', 'όπα', 'μανά', 'ρακή', 'knossos', 'voak', 'psiloritis']) {
+    assert.ok(text.includes(w), `the prompt does not know ${w}`);
+  }
+  assert.doesNotMatch(prompt.grief, /undefined/);
 });
