@@ -34,6 +34,7 @@ import { Others } from './actors/others.js';
 import { People } from './actors/people.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
+import { roadFor } from './ui/teleport.js';
 import { APPLE, BELOW, doubt, ELDER, FEW, FILM, LEAN, LEVEL, LEVELS, lower, restart, restarted, SMALL, spent } from './level.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
@@ -380,6 +381,34 @@ function asItWas({ x, z, h }) {
 }
 /** One of the city's starting points, on the main road there. */
 const startAt = ([, x, z]) => onRoad(nav.nearest(x, z, 60, (q) => q.main && q.name && !nav.shut.off(q)) || nav.nearest(x, z, 300, (q) => q.main && !nav.shut.off(q)));
+const AROUND_HERE = { wide: 1100, side: 600 }; // streets to have around a place before the hidden map tool puts the cab there
+/** The hidden tool behind the map's passphrase: puts the cab on an open street at a place from the map's own catalogue. Returns whether there was a road. */
+async function teleport(place) {
+  if (!place || !playing || door.open) return false;
+  const streets = pieces.hold('teleport', [{ x: place.x, z: place.z, ...AROUND_HERE }]);
+  await Promise.race([streets.catch(() => {}), new Promise((ok) => setTimeout(ok, 6000))]);
+  const road = roadFor(nav, place); // its named street stop, or the nearest open street to it
+  if (!road) {
+    pieces.hold('teleport', null);
+    return false;
+  }
+  onRoad(road); // sits on the lane by the kerb, clear of walls where they are known
+  // standing still, wheels straight, and nothing left of the drive before
+  Object.assign(car, { accel: 0, lateral: 0, braking: false, hold: 0, drift: 0, gear: 1, rpm: 0.8, hits: [], kerb: 0, skid: 0 });
+  car.lean = { p: 0, vp: 0, r: 0, vr: 0, y: 0, vy: 0 };
+  // directions and routes belonged to where the cab was
+  const ride = fares.ride;
+  if (ride) Object.assign(ride, { plan: null, next: null, lead: 0, missed: 0, guide: 0, best: Infinity, off: 0, told: false, warned: 0 });
+  if (own.gps) Object.assign(own.gps, { plan: null, to: undefined, next: 0, travel: car.travel, lost: 0, strays: 0, there: 0 });
+  fares.signFor = 0;
+  hud.prompt('');
+  traffic.anew();
+  people.anew();
+  pieces.update(car, fares.ride || fares.bound); // the cab's own streets are now those around the new place
+  pieces.hold('teleport', null); // let the old ones go only once the cab's hold is on the new ones
+  city.sx = NaN; // the city, landmarks and distance streams look around the new place at once
+  return true;
+}
 const south = (game.south = new South(game, Q.further ?? Q.radius));
 /** What there is to see down there, for a cab that stands there or has a passenger for it. gone: whether nobody waits for it any more. */
 async function toSouth(spot, gone) {
@@ -562,6 +591,7 @@ const setLook = (on) => {
 };
 document.addEventListener('pointerlockchange', () => !document.pointerLockElement && gaze.free && setLook(false));
 map.onOpen = () => gaze.free && setLook(false); // the mouse is for the map now
+map.onTeleport = teleport; // only reachable once the map's hidden passphrase has unlocked its tool
 /** The GPS is switched off and on by a press on it. more: pixels around it, for a finger. */
 const onGps = ({ clientX, clientY }, more = 0) => {
   if (!own.gps || !playing || map.open) return false;

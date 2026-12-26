@@ -5,6 +5,8 @@ import { TOUCH, hold } from './touch.js';
 import { SYSTEM, leave } from './where.js';
 import { signed } from '../game/doors.js';
 import { brief } from '../game/onair.js';
+import { locate } from './locate.js';
+import { catalogue, isUnlocked, matchesCode, rememberUnlock, search } from './teleport.js';
 
 export const FONT = 'Commissioner, "Helvetica Neue", Arial, sans-serif'; // --text of style.css
 const BROKEN = {
@@ -519,6 +521,14 @@ export class PaperMap {
     // at the touch: with another finger on the pedals phones never make a click of it
     for (const b of [this.spot.lastChild, this.shut]) b.onclick = b.onpointerdown = () => this.toggle(false);
     root.append(this.c, this.spot, this.shut);
+    this.root = root;
+    this.onTeleport = null; // set by main.js: puts the cab at a place, and says whether there was a road
+    this.unlocked = false;
+    if (car) {
+      this.buildHere(root); // the card that says where the cab is, and the quiet way in to the hidden tool
+      this.unlocked = isUnlocked();
+      if (this.unlocked) this.mountTeleport(root);
+    }
     this.view = null;
     this.cabsAt = 0;
     this.guide = null; // the GPS, for whoever has bought one: see game/gps.js
@@ -554,6 +564,196 @@ export class PaperMap {
   zoom(by) {
     this.view.k = Math.min(1.6, Math.max(LEAST, this.view.k * by));
   }
+  /** The card at the top right of the map: where the cab is, in words. Five quick taps on it are the quiet way in to the hidden tool. */
+  buildHere(root) {
+    const card = (this.hereCard = el('div', 'here')), dot = el('i', 'pin'), words = el('div');
+    dot.setAttribute('aria-hidden', 'true');
+    const kicker = el('small', '', 'Είστε εδώ');
+    (this.hereTitle = el('b')).textContent = '';
+    (this.hereSub = el('span')).textContent = '';
+    words.append(kicker, this.hereTitle, this.hereSub);
+    card.append(dot, words);
+    card.setAttribute('role', 'status');
+    card.setAttribute('aria-live', 'polite');
+    root.append(card);
+    this.taps = 0;
+    this.tapAt = 0;
+    card.addEventListener('click', () => {
+      const now = performance.now();
+      this.taps = now - this.tapAt < 2400 ? this.taps + 1 : 1;
+      this.tapAt = now;
+      if (this.taps < 5) return;
+      this.taps = 0;
+      if (this.unlocked) this.openTeleport(this.teleOpen !== true);
+      else this.openGate();
+    });
+  }
+  /** Writes where the cab is now on the location card, in the map's own Greek names. Only touches the page when the words change. */
+  sayHere() {
+    if (!this.hereCard || !this.car || !this.nav) return;
+    const at = locate(this.nav, this.car.x, this.car.z, this.sea), key = `${at.title}\n${at.detail}`;
+    if (key === this.saidHere) return;
+    this.saidHere = key;
+    this.hereTitle.textContent = at.title || '—';
+    this.hereSub.textContent = at.detail || '';
+    this.hereSub.hidden = !at.detail;
+    this.hereCard.classList.toggle('sea', !!at.sea);
+  }
+  /** Whether the cab is on the part of the paper that is in sight. */
+  inSight() {
+    if (!this.car || !this.view) return false;
+    const { x, z, k } = this.view, a = (this.car.x - x) * k + (this.c.clientWidth || 0) / 2, b = (this.car.z - z) * k + (this.c.clientHeight || 0) / 2;
+    return a >= 0 && a <= (this.c.clientWidth || 0) && b >= 0 && b <= (this.c.clientHeight || 0);
+  }
+  /** A small dialog for the passphrase of the hidden tool. Wrong input clears and shakes quietly; nothing is said about what it opens. */
+  openGate() {
+    if (this.gate) return;
+    const form = (this.gate = el('form', 'gate')), input = el('input'), row = el('div'), ok = el('button', '', 'Εντάξει'), no = el('button', '', 'Άκυρο');
+    form.setAttribute('role', 'dialog');
+    form.setAttribute('aria-modal', 'true');
+    form.setAttribute('aria-label', 'Κωδικός');
+    input.type = 'password';
+    input.autocomplete = 'off';
+    input.setAttribute('autocapitalize', 'off');
+    input.spellcheck = false;
+    input.placeholder = 'Κωδικός';
+    input.setAttribute('aria-label', 'Κωδικός');
+    ok.type = 'submit';
+    no.type = 'button';
+    row.append(ok, no);
+    form.append(input, row);
+    const shut = (this.shutGate = () => {
+      form.remove();
+      this.gate = null;
+      this.shutGate = null;
+    });
+    form.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // keys typed here are not for the cab
+      if (e.key === 'Escape') e.preventDefault(), shut();
+    });
+    form.addEventListener('keyup', (e) => e.stopPropagation());
+    no.onclick = shut;
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      if (this.asking) return;
+      const code = input.value;
+      if (!code.trim()) return;
+      this.asking = true;
+      const okCode = await matchesCode(code, this.gateHash);
+      this.asking = false;
+      if (!okCode) {
+        input.value = '';
+        form.classList.remove('no');
+        void form.offsetWidth; // start the quiet shake again
+        form.classList.add('no');
+        input.focus({ preventScroll: true });
+        return;
+      }
+      rememberUnlock();
+      this.unlocked = true;
+      shut();
+      this.mountTeleport();
+      this.openTeleport(true);
+    };
+    this.root.append(form);
+    setTimeout(() => this.gate === form && input.focus({ preventScroll: true }), 30);
+  }
+  /** The hidden tool's button and panel: only ever put on the page once the passphrase (or a remembered unlock) has said yes. */
+  mountTeleport() {
+    if (this.teleBtn || !this.root) return;
+    const btn = (this.teleBtn = el('button', 'tele-btn', 'Τηλεμεταφορά'));
+    btn.type = 'button';
+    btn.setAttribute('aria-controls', 'tele-panel');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.onclick = () => this.openTeleport(this.teleOpen !== true);
+    for (const n of ['keydown', 'keyup']) btn.addEventListener(n, (e) => e.stopPropagation());
+    const panel = (this.telePanel = el('div', 'tele-panel')), head = el('div', 'tele-head'), title = el('b', '', 'Τηλεμεταφορά'), x = el('button', 'tele-x', '✕');
+    panel.id = 'tele-panel';
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', 'Τηλεμεταφορά');
+    panel.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // searching must not steer, honk or close the map
+      if (e.key === 'Escape') e.preventDefault(), this.openTeleport(false), btn.focus({ preventScroll: true });
+    });
+    panel.addEventListener('keyup', (e) => e.stopPropagation());
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Κλείσιμο');
+    x.onclick = () => this.openTeleport(false);
+    head.append(title, x);
+    const q = (this.teleQ = el('input', 'tele-q'));
+    q.type = 'search';
+    q.placeholder = 'Αναζήτηση μέρους…';
+    q.setAttribute('aria-label', 'Αναζήτηση μέρους');
+    q.autocomplete = 'off';
+    q.spellcheck = false;
+    for (const n of ['keydown', 'keyup']) q.addEventListener(n, (e) => e.stopPropagation());
+    q.addEventListener('input', () => this.fillTeleport(q.value));
+    const list = (this.teleList = el('div', 'tele-list'));
+    list.setAttribute('role', 'region');
+    list.setAttribute('aria-label', 'Μέρη');
+    list.addEventListener('click', (e) => {
+      const b = e.target?.closest?.('button.tele-go');
+      const place = b && !this.teleBusy ? this.teleShown?.[Number(b.dataset.i)] : null;
+      if (place) void this.jumpTo(place);
+    });
+    const say = (this.teleSay = el('p', 'tele-say'));
+    say.setAttribute('role', 'status');
+    say.setAttribute('aria-live', 'polite');
+    panel.append(head, q, list, say);
+    this.root.append(panel, btn);
+  }
+  /** Opens or closes the hidden tool's panel. Without it mounted, or unlocked, nothing happens. */
+  openTeleport(on = true) {
+    if (!this.telePanel || !this.unlocked) return;
+    this.teleOpen = !!on;
+    this.telePanel.classList.toggle('on', this.teleOpen);
+    this.teleBtn.classList.toggle('open', this.teleOpen);
+    this.teleBtn.setAttribute('aria-expanded', this.teleOpen ? 'true' : 'false');
+    if (!this.teleOpen) return;
+    this.teleSay.textContent = '';
+    this.teleGroups ??= catalogue(this.nav);
+    this.fillTeleport(this.teleQ.value);
+    if (!TOUCH) this.teleQ.focus({ preventScroll: true });
+  }
+  /** The places in the panel, filtered by what is typed in the search box. The entries keep their coordinates in JS only. */
+  fillTeleport(query = '') {
+    if (!this.teleList) return;
+    const groups = search(this.teleGroups || [], query);
+    this.teleShown = [];
+    let html = '';
+    for (const g of groups) {
+      html += `<section><h4>${esc(g.area)}</h4>`;
+      for (const p of g.items) html += `<button type="button" class="tele-go" data-i="${this.teleShown.push(p) - 1}">${esc(p.to)}</button>`;
+      html += '</section>';
+    }
+    this.teleList.innerHTML = html || '<p class="tele-none">Δεν βρέθηκε μέρος.</p>';
+  }
+  /** Sends the cab to a place from the panel, through main.js. Closes the map on success so the street there is in front of the driver. */
+  async jumpTo(place) {
+    if (!place || this.teleBusy || !this.car) return false;
+    this.teleBusy = true;
+    this.teleBtn?.classList.add('busy');
+    if (this.teleSay) this.teleSay.textContent = `Πηγαίνω ${place.to}…`;
+    let ok = false;
+    try {
+      ok = !!(await this.onTeleport?.(place));
+    } catch {
+      ok = false;
+    }
+    this.teleBusy = false;
+    this.teleBtn?.classList.remove('busy');
+    if (!ok) {
+      if (this.teleSay) this.teleSay.textContent = 'Δεν βρέθηκε δρόμος για εκεί.';
+      return false;
+    }
+    if (this.teleSay) this.teleSay.textContent = '';
+    this.openTeleport(false);
+    this.view = null;
+    this.pinned = null;
+    this.part = partOf(this.car, CITY.heart);
+    this.toggle(false);
+    return true;
+  }
   toggle(on = !this.open) {
     this.open = on;
     this.rested = false; // see free
@@ -561,11 +761,20 @@ export class PaperMap {
     clearTimeout(this.later);
     this.c.classList.toggle('on', on);
     if (this.pieces) this.pieces.ms = on ? 8 : 2; // who looks at the map waits for its streets, and does not drive
+    if (!on) {
+      this.shutGate?.(); // a passphrase half typed is not left over the street
+      this.openTeleport(false);
+      this.hereCard?.classList.remove('on');
+    }
     if (!on && this.here) (this.here = null), this.spot.classList.remove('on');
     if (!on) return;
     if (this.pinned?.el) this.pinned = null; // that no street goes there they have read
     if (this.car && !this.mark) this.turn();
-    this.view ??= this.mark ? this.both() : { ...this.part, k: Math.min(innerWidth, innerHeight) / 6200 };
+    const home = () => ({ ...this.part, k: Math.min(innerWidth, innerHeight) / 6200 });
+    this.view ??= this.mark ? this.both() : home();
+    if (this.car && !this.here && !this.mark && !this.inSight()) this.view = home(); // the cab is always in sight when its map opens
+    this.hereCard?.classList.add('on');
+    this.sayHere();
     this.draw();
     this.onOpen?.();
   }
@@ -692,7 +901,66 @@ export class PaperMap {
       g.fillStyle = '#16150f';
       g.fillText(c.licence, a, b + 1);
     }
-    if (this.guide && !this.here) cab(g, (this.car.x - x) * k + W / 2, (this.car.z - z) * k + H / 2, this.car.h, 0.7); // it knows where it is
+    if (this.car && !this.here) this.markHere(g, W, H); // where the driver is, turned the way the cab faces
+    if (this.open) this.sayHere();
+  }
+  /** The player's cab on the map: a red arrow turned with its heading with «Είστε εδώ». The destination is a blue pen circle and the other cabs yellow plates. */
+  markHere(g, W, H) {
+    const { car, view } = this, a = (car.x - view.x) * view.k + W / 2, b = (car.z - view.z) * view.k + H / 2;
+    if (a < -36 || a > W + 36 || b < -36 || b > H + 36) return this.markEdge(g, a, b, W, H); // out of sight: point to it from the edge
+    const RED = '#da2e1c';
+    g.save();
+    g.translate(a, b);
+    g.fillStyle = 'rgba(218,46,28,.14)';
+    g.beginPath();
+    g.arc(0, 0, 46, 0, 7);
+    g.fill();
+    g.fillStyle = 'rgba(218,46,28,.22)';
+    g.beginPath();
+    g.arc(0, 0, 32, 0, 7);
+    g.fill();
+    g.rotate(car.h || 0);
+    g.beginPath();
+    g.moveTo(25, 0), g.lineTo(-14, 16), g.lineTo(-7, 0), g.lineTo(-14, -16);
+    g.closePath();
+    g.lineJoin = 'round';
+    g.strokeStyle = '#fff';
+    g.lineWidth = 6;
+    g.stroke();
+    g.fillStyle = RED;
+    g.fill();
+    g.strokeStyle = '#7d1a11';
+    g.lineWidth = 1.5;
+    g.stroke();
+    g.restore();
+    const text = 'Είστε εδώ';
+    g.font = `800 15px ${FONT}`;
+    const half = g.measureText(text).width / 2 + 9, lx = Math.min(Math.max(a, half + 8), W - half - 8), ly = b < 68 ? Math.min(b + 40, H - 16) : b - 34;
+    this.label(g, text, lx, ly, RED);
+  }
+  /** When the cab is off the visible paper: a red disc on the nearest edge, its arrow pointing to where the cab is. */
+  markEdge(g, a, b, W, H) {
+    const pad = 34, cx = Math.min(Math.max(a, pad), W - pad), cy = Math.min(Math.max(b, pad), H - pad), RED = '#da2e1c';
+    g.save();
+    g.translate(cx, cy);
+    g.fillStyle = RED;
+    g.strokeStyle = '#fff';
+    g.lineWidth = 5;
+    g.beginPath();
+    g.arc(0, 0, 17, 0, 7);
+    g.fill();
+    g.stroke();
+    g.rotate(Math.atan2(b - cy, a - cx));
+    g.beginPath();
+    g.moveTo(11, 0), g.lineTo(-4, 6.5), g.lineTo(-4, -6.5);
+    g.closePath();
+    g.fillStyle = '#fff';
+    g.fill();
+    g.restore();
+    const text = 'Είστε εδώ';
+    g.font = `800 15px ${FONT}`;
+    const half = g.measureText(text).width / 2 + 9, lx = Math.min(Math.max(cx + (cx > W / 2 ? -(half + 24) : half + 24), half + 8), W - half - 8), ly = Math.min(Math.max(cy + (cy > H / 2 ? -30 : 30), 24), H - 24);
+    this.label(g, text, lx, ly, RED);
   }
   /** What the GPS has in mind, in pen: the way, and the pin that the driver has put there. */
   way(g, X, Z) {
