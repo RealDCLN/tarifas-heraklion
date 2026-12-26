@@ -601,6 +601,10 @@ for (const e of els.values()) if (e.type === 'node' && e.tags?.natural === 'tree
 
 // Business signs, placed on the nearest wall.
 const pois = [];
+if (PLACE.shopPois) {
+  // Heraklion: live OpenStreetMap businesses (data/raw/heraklion/shops.json) and the curated list of tools/cities/heraklion-shops.mjs.
+  pois.push(...PLACE.shopPois({ els, osm: asked('shops.json'), toXY: (lat, lon) => [G.toX(lon), G.toZ(lat)], bounds: [G.X0, G.Z0, G.X0 + G.NCX * G.CHUNK, G.Z0 + G.NCZ * G.CHUNK], log }).pois);
+} else
 for (const e of els.values()) {
   const t = e.tags;
   if (e.type !== 'node' || !t?.name || !(t.shop || t.amenity || t.tourism)) continue;
@@ -735,9 +739,9 @@ const bins = new Map();
 const inWater = SEA && waters(coast);
 if (SEA) fs.writeFileSync(path.join(OUT, 'boats.json'), JSON.stringify(boats(coast, inWater, SOUTH ? BERTHS : PLACE.berths || [], PLACE.boats)));
 const water = (i, j) => inWater(G.X0 + i * G.CHUNK - M, G.Z0 + j * G.CHUNK - M, G.X0 + (i + 1) * G.CHUNK + M, G.Z0 + (j + 1) * G.CHUNK + M);
-const bin = (x0, z0, x1, z1, field, v) => {
-  for (let i = Math.floor((x0 - M - G.X0) / G.CHUNK); i <= Math.floor((x1 + M - G.X0) / G.CHUNK); i++)
-    for (let j = Math.floor((z0 - M - G.Z0) / G.CHUNK); j <= Math.floor((z1 + M - G.Z0) / G.CHUNK); j++) {
+const bin = (x0, z0, x1, z1, field, v, m = M) => {
+  for (let i = Math.floor((x0 - m - G.X0) / G.CHUNK); i <= Math.floor((x1 + m - G.X0) / G.CHUNK); i++)
+    for (let j = Math.floor((z0 - m - G.Z0) / G.CHUNK); j <= Math.floor((z1 + m - G.Z0) / G.CHUNK); j++) {
       if (!made(i, j)) continue;
       const k = i + '_' + j;
       let c = bins.get(k);
@@ -767,7 +771,18 @@ for (const p of parks) bin(...bbOf(p.ring), 'parks', p);
 for (const p of fields) bin(...p.bb, 'fields', p);
 for (const p of trees) bin(p[0], p[1], p[0], p[1], 'trees', p);
 for (const f of fences) bin(Math.min(f[0], f[2]), Math.min(f[1], f[3]), Math.max(f[0], f[2]), Math.max(f[1], f[3]), 'fences', f);
-for (const p of pois) bin(p.x, p.z, p.x, p.z, 'pois', p);
+// A shop's board is hung by the chunk that owns the house it stands in (a house belongs to the chunk of its middle): so a shop
+// near the edge of a chunk is binned with its house, once, and not in every chunk whose margin reaches it. Kiosks stand on their own.
+for (const p of pois) {
+  let bx = p.x, bz = p.z;
+  if (p.kind !== 3)
+    for (const b of bHash.query(p.x, p.z, p.x, p.z))
+      if (p.x >= b.bb[0] && p.x <= b.bb[2] && p.z >= b.bb[1] && p.z <= b.bb[3] && G.pointInRing(p.x, p.z, b.rings[0])) {
+        (bx = b.cx), (bz = b.cz);
+        break;
+      }
+  bin(bx, bz, bx, bz, 'pois', p, 0);
+}
 // on bridges and in underpasses there are no signs, no zebra crossings, and nobody on foot
 const decks = new Decks(nav), raisedAt = (p) => Math.abs(decks.find(p.x, p.z, Math.atan2(p.dz, p.dx))) > LEVEL, raisedNode = (n, id) => n.e.some((e) => Math.abs(liftAt(e, e.a === id ? 0 : e.len)) > LEVEL);
 for (const p of signposts) if (!raisedAt(p)) bin(p.x, p.z, p.x, p.z, 'signposts', p);

@@ -1,6 +1,7 @@
 // Heraklion, for the tools that make its map: what no map data says, and what this city has that others do not. See athens.mjs and thessaloniki.mjs.
 // The first cut of Heraklion's map: nothing is modelled by hand yet, the land is as the Copernicus surface has it, and the hills are not drawn.
 import * as G from '../geo.mjs';
+import { shopPois } from './heraklion-shops.mjs';
 
 const at = (x, z) => [G.toLat(z), G.toLon(x)];
 
@@ -181,7 +182,9 @@ export default {
   buses: 'ΟΑΣ',
   psv: false,
   metro: { lines: {}, line: [], latin: {}, short: {}, old: new Set(), house: new Set(), posts: [], open: {}, doors: {} },
+  /** Signs: the curated list of famous places, and the shops and businesses of the streets (tools/cities/heraklion-shops.mjs). */
   signs: { places: {}, avenues: [] },
+  shopPois,
   courts: [],
   fast: (t) => /^(motorway|trunk)/.test(t.highway || '') && /^motorway/.test(t.highway || ''),
   wild: { suburbs: -Infinity, lawn: () => false, port: [] },

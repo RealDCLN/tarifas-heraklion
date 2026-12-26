@@ -150,4 +150,17 @@ await cached('stops.json', `[out:json][timeout:200][bbox:${box}];
 out geom qt;
 relation["type"="route"]["route"~"^(bus|trolleybus)$"];
 out body;`, 'stops');
+// Businesses with names: every shop, and the food, drink, lodging, services, offices and crafts a street front may show.
+// Ways and relations come as their centre. tools/cities/heraklion-shops.mjs turns them into the boards of the map.
+await cached('shops.json', `[out:json][timeout:180][bbox:${box}];
+(
+  nwr["shop"]["name"];
+  nwr["amenity"~"^(restaurant|cafe|bar|pub|fast_food|ice_cream|bakery|pharmacy|bank|fuel|car_rental|car_wash|driving_school|dentist|doctors|clinic|veterinary|post_office|money_transfer|bureau_de_change|nightclub|food_court|marketplace|internet_cafe|studio|photo_studio|tattoo|spa|casino|cinema|theatre|nightclub)$"]["name"];
+  nwr["craft"]["name"];
+  nwr["office"]["name"];
+  nwr["tourism"~"^(hotel|guest_house|hostel|motel|apartment)$"]["name"];
+  nwr["leisure"~"^(fitness_centre|sports_centre|bowling_alley|escape_game|amusement_arcade|dance|hackerspace|adult_gaming_centre)$"]["name"];
+  nwr["healthcare"~"^(pharmacy|optician|dentist|doctor|clinic|physiotherapist|podiatrist|audiologist|alternative|laboratory|midwife|nurse)$"]["name"];
+);
+out center qt;`, 'shops');
 console.log('done');

@@ -163,6 +163,19 @@ function build(c) {
   const pedW = { pedestrian: 3.6, footway: 1.1, path: 0.8, steps: 1.3, cycleway: 1.2, track: 1.4 };
   const ped = ribbons(c.peds.filter((p) => !p.area).map((p) => [toC(p.pts, ox, oz), pedW[p.kind]]))
     .concat(c.peds.filter((p) => p.area).map((p) => orient(toC(p.pts, ox, oz))));
+  // Pedestrian streets and squares: the old town's shopping streets are mostly these, so the houses along them have fronts like any other street's
+  const PED = { cls: 5, hw: pedW.pedestrian, one: false, name: 0, speed: 20 }, pedFronts = new G.Hash(20);
+  for (const f of c.peds) {
+    if (f.kind !== 'pedestrian') continue;
+    if (f.area) {
+      const xs = f.pts.map((p) => p[0]), zs = f.pts.map((p) => p[1]);
+      pedFronts.insert(Math.min(...xs) - 3, Math.min(...zs) - 3, Math.max(...xs) + 3, Math.max(...zs) + 3, { area: true, pts: f.pts });
+    } else
+      for (let k = 1; k < f.pts.length; k++) {
+        const a = f.pts[k - 1], b = f.pts[k], m = 9;
+        pedFronts.insert(Math.min(a[0], b[0]) - m, Math.min(a[1], b[1]) - m, Math.max(a[0], b[0]) + m, Math.max(a[1], b[1]) + m, { a, b });
+      }
+  }
   const road = op(ctUnion, asphalt, walks);
   const layers = {};
   let used = op(ctUnion, road, ped);
@@ -555,6 +568,29 @@ function build(c) {
             }
           }
         }
+        // fronts on a pedestrian street or square: the same, for these are streets too
+        if (flag === 2 && pedFronts.m.size) {
+          for (const s of pedFronts.query(mx, mz, mx, mz)) {
+            if (s.area) {
+              if (G.pointInRing(mx + nx * 0.9, mz + nz * 0.9, s.pts) && !inB(mx + nx * 0.9, mz + nz * 0.9, b)) {
+                (flag = 1), (on = PED);
+                break;
+              }
+              continue;
+            }
+            const sx = s.b[0] - s.a[0], sz = s.b[1] - s.a[1], sl = Math.hypot(sx, sz) || 1;
+            if (Math.abs((nx * sx + nz * sz) / sl) > 0.75) continue; // wall is side-on to this street
+            const t = Math.min(Math.max(((mx - s.a[0]) * sx + (mz - s.a[1]) * sz) / (sl * sl || 1), 0), 1);
+            const ex = s.a[0] + sx * t - mx, ez = s.a[1] + sz * t - mz, d = Math.hypot(ex, ez);
+            if (d > pedW.pedestrian + 4.2 || (ex * nx + ez * nz) / (d || 1) < 0.6) continue;
+            let open = true;
+            for (let k = 0.6; k < d && open; k += 0.5) open = !inB(mx + (ex / d) * k, mz + (ez / d) * k, b);
+            if (open) {
+              (flag = 1), (on = PED);
+              break;
+            }
+          }
+        }
         // fronts across a square or a wide pavement, with nothing in between
         if (flag === 2 && l > 3) {
           for (const s of rh.query(mx - 22, mz - 22, mx + 22, mz + 22)) {
@@ -617,33 +653,68 @@ function build(c) {
   inB = shut;
 
   // ---- shop signs
-  const shops = [], kiosks = [];
-  for (const p of c.pois) {
+  const shops = [], kiosks = [], MOST = 150; // named boards in one chunk (the atlas is 2048 px wide and 4096 high, room for 150 boards of the widest); the other fronts still get a trade of their own
+  // Only houses the page draws shop bays on (bayOf in src/world/signs.js) and only fronts of this chunk's own houses:
+  // blocks of flats, offices, hotels, shops and public buildings of two storeys and more.
+  const bay = (w) => {
+    if (!w.own || w.b.levels < 2 || (w.b.style !== 0 && w.b.style !== 2 && w.b.style !== 5)) return false;
+    return w.b.style !== 0 || w.l >= 4.7; // a single bay of a block of flats is its front door
+  }, frontsBy = new Map();
+  for (const w of walls) {
+    if (!bay(w)) continue;
+    let g = frontsBy.get(w.b);
+    if (!g) frontsBy.set(w.b, (g = []));
+    g.push(w);
+  }
+  const ranked = c.pois.slice().sort((a, b) => (b.rank || 0) - (a.rank || 0));
+  for (const p of ranked) {
+    // One board: a shop that stands in a house was binned with the chunk that owns the house, and hangs on the house's own front.
     if (p.kind === 3) {
       if (!mine(p.x, p.z)) continue;
       const near = kiosks.some((k) => Math.hypot(k[0] - rel(p.x, ox), k[1] - rel(p.z, oz)) < 5 * Q);
       if (!near && !inB(p.x, p.z) && roadDist(p.x, p.z) > (p.w ? 0.4 : 1)) kiosks.push([rel(p.x, ox), rel(p.z, oz), q3(p.a ?? G.rnd(p.x, p.z) * 3), Math.round((p.w ?? 2.8) * 100)]);
       continue;
     }
-    let bd = 14, hit = null;
-    for (const w of walls) {
-      if (w.l < 2.6) continue;
-      const t = Math.min(Math.max((p.x - w.p[0]) * w.dx + (p.z - w.p[1]) * w.dz, 0), w.l);
-      const d = Math.hypot(w.p[0] + w.dx * t - p.x, w.p[1] + w.dz * t - p.z);
-      if (d < bd) (bd = d), (hit = { w, t });
+    if (shops.length >= MOST) continue;
+    const nearestOn = (list, best) => {
+      for (const w of list) {
+        const t = Math.min(Math.max((p.x - w.p[0]) * w.dx + (p.z - w.p[1]) * w.dz, 0), w.l);
+        const d = Math.hypot(w.p[0] + w.dx * t - p.x, w.p[1] + w.dz * t - p.z);
+        if (d < best.d) (best.d = d), (best.hit = { w, t });
+      }
+      return best;
+    };
+    // first the house the shop stands in (a shop in the middle of a deep or big building is far from its own front),
+    // and, if the shop is not inside any, the nearest front of the chunk within 22 m
+    let best = { d: 22, hit: null };
+    for (const [b, list] of frontsBy) {
+      const bb = b.bb;
+      if (p.x < bb[0] - 1 || p.x > bb[2] + 1 || p.z < bb[1] - 1 || p.z > bb[3] + 1) continue;
+      if (!G.pointInRing(p.x, p.z, b.rings[0])) continue;
+      best = { d: 90, hit: null };
+      nearestOn(list, best);
+      break;
     }
-    // shops go with the house they are in; a modelled building has no place for a board
-    if (!hit || !hit.w.own || hit.w.b.style === 6 || hit.w.b.style === 4) continue;
+    if (!best.hit) {
+      best = { d: 22, hit: null };
+      for (const list of frontsBy.values()) nearestOn(list, best);
+    }
+    const hit = best.hit;
+    if (!hit) continue;
     const { w } = hit;
+    if (w.l < 2.4) continue;
     const width = Math.min(Math.max(p.name.length * 0.27, 1.8), 4.6, w.l - 0.4);
     const half = width / 2 + 0.15;
     let spot = null;
-    for (let s = 0; s < w.l && spot === null; s += 0.5)
-      for (const t of [hit.t + s, hit.t - s])
-        if (t >= half && t <= w.l - half && w.used.every((u) => Math.abs(u[0] - t) > u[1] + half)) {
+    for (let s = 0; s <= w.l && spot === null; s += 0.4)
+      for (const raw of [hit.t + s, hit.t - s]) {
+        const t = Math.min(Math.max(raw, half), w.l - half);
+        if (Math.abs(t - raw) > 0.8) continue;
+        if (w.used.every((u) => Math.abs(u[0] - t) > u[1] + half)) {
           spot = t;
           break;
         }
+      }
     if (spot === null) continue;
     w.used.push([spot, half]);
     shops.push([rel(w.p[0] + w.dx * spot, ox), rel(w.p[1] + w.dz * spot, oz), q3(Math.atan2(w.nz, w.nx)), Math.round(width * 100), p.name, p.kind]);
