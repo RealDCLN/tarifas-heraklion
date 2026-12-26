@@ -10,11 +10,17 @@ import festiveTall from '../xmas-tall.avif';
 import festiveWide from '../xmas-wide.avif';
 
 const BRAND = 'Ταρίφας Αθήνα', LATIN = 'Tarifas Athens';
+/** The Athens card in the fork's own style, over a tracked screenshot of the Athens game. tools/brand.mjs draws it again. */
+const PICTURE = { url: '/icons/share-athens.jpg?v=1', width: 1200, height: 630, alt: 'Ταρίφας Αθήνα: μέσα από ένα κίτρινο ταξί στους δρόμους της Αθήνας' };
+const BASE = shared('Ταρίφας Αθήνα: οδηγείτε ταξί στην αληθινή Αθήνα', ABOUT, '/athens', PICTURE);
 
 export const metadata: Metadata = {
-  ...shared('Ταρίφας Αθήνα: οδηγείτε ταξί στην αληθινή Αθήνα', ABOUT, '/athens'),
+  ...BASE,
   title: 'Ταρίφας Αθήνα: το παιχνίδι που σας κάνει ταξιτζή στην Αθήνα',
   description: `Ο πελάτης θέλει Κυψέλη. GPS δεν έχει, κομπολόι έχει. ${SOLO ? 'Σε αυτή τη δωρεάν έκδοση οδηγείτε μόνος, με την κίνηση της πόλης.' : 'Τα άλλα ταξί τα οδηγούν παίκτες.'} Ανοίγει στον browser, χωρίς κατέβασμα, και οδηγείτε δωρεάν.`,
+  applicationName: BRAND,
+  appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: BRAND },
+  openGraph: { ...BASE.openGraph, siteName: BRAND },
 };
 
 /** For search engines. The original Athens game, kept in this fork at /athens. */
@@ -23,7 +29,8 @@ const CARD = {
   '@graph': [
     { '@type': 'WebSite', name: BRAND, alternateName: LATIN, url: `${SITE}/athens`, inLanguage: 'el' },
     {
-      '@type': ['VideoGame', 'WebApplication'], name: BRAND, alternateName: LATIN, description: `Παιχνίδι οδήγησης στον browser. ${ABOUT}`, url: `${SITE}/athens`, image: `${SITE}/icons/share.jpg`, inLanguage: 'el',
+      '@type': ['VideoGame', 'WebApplication'], name: BRAND, alternateName: LATIN, description: `Παιχνίδι οδήγησης στον browser. ${ABOUT}`, url: `${SITE}/athens`,
+      image: { '@type': 'ImageObject', url: `${SITE}/icons/share-athens.jpg`, width: 1200, height: 630, caption: PICTURE.alt }, inLanguage: 'el',
       genre: 'Προσομοίωση οδήγησης', gamePlatform: 'Web browser', applicationCategory: 'GameApplication', operatingSystem: 'Any', playMode: SOLO ? 'SinglePlayer' : 'MultiPlayer',
       offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' },
     },

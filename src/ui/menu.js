@@ -5,7 +5,7 @@ import { called, driver } from '../game/driver.js';
 import { REPO_URL, UPSTREAM, UPSTREAM_URL } from '../links.js';
 import { lasts } from '../game/lasts.js';
 import { CALM, fell, restarted } from '../level.js';
-import { CREST, bare, buttonList, cap, el, esc, euro, keyList } from './bits.js';
+import { CREST, bare, buttonList, cap, el, esc, euro, keyList, passName } from './bits.js';
 import { put } from './cabs.js';
 import { codePage } from './code.js';
 import { buy, early, euros, till } from './pay.js';
@@ -274,9 +274,10 @@ export class Menu {
     if (!paid) return;
     const { name, code, until, fine } = paid;
     e.classList.toggle('fine', !!name);
-    e.innerHTML = `<p><b>${name ? CREST + esc(name) : think ? 'Παίζετε με κουβέντα' : 'Παίζετε χωρίς ουρά'}</b><span>ως ${till(name ? fine : until)}</span></p>
+    e.innerHTML = `<p><b>${name ? CREST + esc(passName(name)) : think ? 'Παίζετε με κουβέντα' : 'Παίζετε χωρίς ουρά'}</b><span>ως ${till(name ? fine : until)}</span></p>
       ${name && until - fine > 60e3 ? `<p class="then">Μετά συνεχίζετε με το απλό πάσο, ως ${till(until)}.</p>` : ''}
       ${code ? `<div><span>Κωδικός για άλλη συσκευή</span><strong>${esc(code)}</strong><button>Αντιγραφή</button></div>` : ''}`;
+    if (name) e.querySelector('b').title = name; // the whole name of the pass on hover; «Excellence» fits where it stands
     const b = e.querySelector('button');
     if (b) b.onclick = async () => {
       if (!(await navigator.clipboard?.writeText(code).then(() => true, () => false))) return void prompt('Ο κωδικός σας:', code);
@@ -288,7 +289,7 @@ export class Menu {
   offer({ passes, fine, paid, plain }) {
     const list = DEAF ? [] : [
       passes && { kind: 'talk', name: plain ? 'Με κουβέντα' : 'Χωρίς ουρά', says: plain ? 'Τους μιλάτε, σας απαντούν.' : 'Μπαίνετε αμέσως.', price: passes[0].cents, hours: lasts(passes[0].hours) }, // the page behind it has the longer one
-      fine && { kind: 'fine', name: fine.name.replace(/^Ταρίφας(?: Ηράκλειο)? /, ''), says: `${paid ? 'Από τώρα και' : passes ? 'Τα ίδια,' : 'Κουβέντα,'} ${fine.brief}.`, price: fine.cents, hours: `${paid ? '+' : ''}${lasts(fine.hours)}` },
+      fine && { kind: 'fine', name: passName(fine.name), says: `${paid ? 'Από τώρα και' : passes ? 'Τα ίδια,' : 'Κουβέντα,'} ${fine.brief}.`, price: fine.cents, hours: `${paid ? '+' : ''}${lasts(fine.hours)}` },
     ].filter(Boolean), e = this.at('.offer'), into = e.lastChild;
     e.hidden = !list.length;
     into.className = 'tickets ' + (list.length === 1 ? 'one' : 'two');

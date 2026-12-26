@@ -9,6 +9,8 @@ export const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<
 export const bare = (to) => to.replace(/^(στ[ηο]ν?|στους|στις|στα) /, ''); // a place without its article
 export const euro = (v) => v.toFixed(2).replace('.', ',') + ' €';
 export const CREST = '<svg class="crest" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2.2"/><path d="M2.5 10.5h7.4M14.1 10.5h7.4M12 14.4v7.4"/></svg>'; // our own: a steering wheel
+/** The short name of a pass, for the tickets and the pass where the wordmark already stands beside it: «Excellence» for «Ταρίφας Ηράκλειο Excellence». */
+export const passName = (name) => String(name ?? '').replace(/^Ταρίφας(?: Ηράκλειο)? /, '');
 
 export const KEYS = [['W A S D', 'Οδήγηση'], ['Κλικ', 'Κοιτάτε γύρω'], ['Space', 'Μιλάτε'], ['T', 'Βέλος, με μισή κούρσα'], ['R', 'Ξανά η διεύθυνση'], ['1 2', 'Απαντάτε'], ['M', 'Χάρτης'], ['N', 'Ραδιόφωνο, άλλος σταθμός'], ['+ −', 'Ένταση ραδιοφώνου'], ['0', 'Κλείνει το ραδιόφωνο'], ['F', 'Τσιγάρο, και το πετάτε'], ['J', 'Φρέντο, μια γουλιά'], ['G', 'Σβήνει και ανοίγει το GPS'], ['K', 'Με ή χωρίς φωνές'], ['H', 'Κόρνα'], ['Z X', 'Φλας, μαζί αλάρμ'], ['Q E', 'Ματιά στο πλάι'], ['B', 'Ματιά πίσω'], ['Shift', 'Χειρόφρενο'], ['U', 'Πλήρης οθόνη'], ['?', 'Αυτή η λίστα']];
 /** The same on a controller, by the names of src/ui/pad.js. */

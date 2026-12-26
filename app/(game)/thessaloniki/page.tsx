@@ -10,7 +10,14 @@ const { is, path } = SIGNS.thessaloniki, BRAND = `Ταρίφας ${is}`, ABOUT =
 
 export async function generateMetadata(): Promise<Metadata> {
   if (!(await opened()).includes('thessaloniki')) return { robots: { index: false, follow: false } };
-  return { ...shared(`${BRAND}: οδηγείτε ταξί στην αληθινή ${is}`, ABOUT, path), title: `${BRAND}: το παιχνίδι που σας κάνει ταξιτζή στη ${is}` };
+  const base = shared(`${BRAND}: οδηγείτε ταξί στην αληθινή ${is}`, ABOUT, path, null); // no share picture of its own yet: it does not borrow Heraklion's
+  return {
+    ...base,
+    title: `${BRAND}: το παιχνίδι που σας κάνει ταξιτζή στη ${is}`,
+    applicationName: BRAND,
+    appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: BRAND },
+    openGraph: { ...base.openGraph, siteName: BRAND },
+  };
 }
 
 /** Thessaloniki. Until it opens nobody else hears that there is one. */

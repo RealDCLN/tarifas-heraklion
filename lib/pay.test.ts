@@ -47,7 +47,7 @@ const PASS = { hours: 4, cents: 120, fine: false }, URL = { url: 'https://checko
 test('the page at Stripe has our name and picture, and there is one all the same if Stripe does not take them', async () => {
   const good = till(), bad = till((p) => !!p.branding_settings && no('no branding here')), cut = till(() => new S.errors.StripeConnectionError({ message: 'gone', type: 'api_error' }));
   assert.deepEqual(await checkout(A, PASS, false, good.at), URL);
-  assert.match(good.asked[0].branding_settings!.display_name!, /^Ταρίφας/);
+  assert.match(good.asked[0].branding_settings!.display_name!, /^Ταρίφας Ηράκλειο/);
   assert.deepEqual(await checkout(A, PASS, false, bad.at), URL);
   const { branding_settings: _, expires_at: __, ...rest } = good.asked[0], { expires_at: ___, ...plain } = bad.asked[1];
   assert.deepEqual([bad.asked.length, plain], [2, rest]);

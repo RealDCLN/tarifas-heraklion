@@ -31,7 +31,7 @@ export default async function Page() {
           <p className="soft">Ανοίγει το Claude με το όνομα και τη διεύθυνση συμπληρωμένα. Πατήστε εκεί «Add» και «Connect», και εδώ «Ναι, να συνδεθεί». Από τότε το έχετε και στο κινητό και στον υπολογιστή.</p>
           <p>Αλλιώς βάλτε μόνοι σας αυτή τη διεύθυνση, στο Claude στα Connectors, «Add custom connector»:</p>
           <p className="made" style={{ marginTop: 0 }}><code>{RESOURCE}</code><Copy text={RESOURCE}>Αντιγραφή</Copy></p>
-          <details><summary>Για το Claude Code</summary><p className="made"><code>claude mcp add --transport http tarifas {RESOURCE}</code><Copy text={`claude mcp add --transport http tarifas ${RESOURCE}`}>Αντιγραφή</Copy></p><p className="soft small" style={{ marginTop: 8 }}>Μετά γράψτε /mcp και διαλέξτε το.</p></details>
+          <details><summary>Για το Claude Code</summary><p className="made"><code>claude mcp add --transport http tarifas-heraklion {RESOURCE}</code><Copy text={`claude mcp add --transport http tarifas-heraklion ${RESOURCE}`}>Αντιγραφή</Copy></p><p className="soft small" style={{ marginTop: 8 }}>Μετά γράψτε /mcp και διαλέξτε το.</p></details>
         </section>
         <section>
           <h2>Συνδεδεμένα {all.length > 0 && <span className="soft">{all.length}</span>}</h2>

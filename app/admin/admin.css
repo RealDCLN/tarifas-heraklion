@@ -387,7 +387,7 @@ a.plate { text-decoration: none; }
 .search input { border: 1px solid #a5a29a; border-radius: 3px; padding: 6px 11px; width: min(260px, 52vw); }
 .login { min-height: 100dvh; display: grid; place-content: center; padding: 24px; }
 .login form { width: min(340px, 86vw); }
-.login h1 { font-size: 58px; margin-bottom: 8px; }
+.login h1 { font-size: clamp(18px, calc((100vw - 48px) / 10.5), 58px); line-height: 1.05; margin-bottom: 8px; } /* «ΤΑΡΙΦΑΣ ΗΡΑΚΛΕΙΟ» is 10.5em wide: one line from the smallest phone up */
 
 /* a program asks to be let in */
 .ask { grid-template-columns: min(520px, 100%); gap: 18px; }

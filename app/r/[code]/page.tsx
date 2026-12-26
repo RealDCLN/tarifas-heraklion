@@ -11,10 +11,14 @@ type Props = { params: Promise<{ code: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { code } = await params, s = await slip(code).catch(() => null);
   if (!s) return { robots: { index: false } };
-  const said = s.title ? `«${s.title}»` : s.remark;
+  const said = s.title ? `«${s.title}»` : s.remark, { is, in: place } = SIGNS[s.city], brand = `Ταρίφας ${is}`;
+  const meta = shared(`Απόδειξη ταξί: ${s.to ? `${bare(s.to)}, ` : ''}${euro(s.total)}, ${starry(s.stars)}`, `${said}${/[.;!]$/.test(said) ? '' : '.'} Οδηγείτε κι εσείς ταξί ${place}, χωρίς GPS.`, `/r/${code}`,
+    { url: `/r/${code}/picture`, width: 1200, height: 630, alt: `Απόδειξη από κούρσα στο ${brand}` });
   return {
-    ...shared(`Απόδειξη ταξί: ${s.to ? `${bare(s.to)}, ` : ''}${euro(s.total)}, ${starry(s.stars)}`, `${said}${/[.;!]$/.test(said) ? '' : '.'} Οδηγείτε κι εσείς ταξί στην αληθινή ${SIGNS[s.city].is}, χωρίς GPS.`, `/r/${code}`,
-      { url: `/r/${code}/picture`, width: 1200, height: 630, alt: 'Απόδειξη από κούρσα στο Ταρίφας Ηράκλειο' }),
+    ...meta,
+    applicationName: brand, // the slip belongs to the city it was written in, not only to Heraklion
+    appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: brand },
+    openGraph: { ...meta.openGraph, siteName: brand },
     robots: { index: false },
   };
 }
@@ -30,13 +34,13 @@ const note = (code: string, stars: number) => `try{var k='tarifas-sent',s=sessio
 export default async function Page({ params }: Props) {
   const { code } = await params, s = await slip(code).catch(() => null);
   if (!s) redirect('/');
-  const { is, path } = SIGNS[s.city], { cab, ink, red } = colours(s);
+  const { sign, is, in: place, path } = SIGNS[s.city], { cab, ink, red } = colours(s);
   return (
     <main>
       <style>{`:root { --cab: ${cab}; --ink: ${ink}; --red: ${red}; }`}</style>
       <header>
-        <h1>ΤΑΡΙΦΑΣ ΗΡΑΚΛΕΙΟ</h1>
-        <p>Παιχνίδι στον browser: οδηγείτε ταξί στην αληθινή {is}, χωρίς GPS. Αυτή την κούρσα την έκανε κάποιος παίκτης.</p>
+        <h1 aria-label={`Ταρίφας ${is}`}><span>ΤΑΡΙΦΑΣ</span><em>{sign}</em></h1>
+        <p>Παιχνίδι στον browser: οδηγείτε ταξί {place}, χωρίς GPS. Αυτή την κούρσα την έκανε κάποιος παίκτης.</p>
       </header>
       <div className="paper"><Paper s={s} size={19} /></div>
       {s.title || s.remark ? (

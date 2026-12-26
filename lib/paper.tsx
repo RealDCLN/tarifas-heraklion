@@ -67,7 +67,7 @@ const Name = ({ s, size }: { s: Slip; size: number }) => {
   return (
     <div style={{ display: 'flex', alignItems: 'baseline', gap: size * 0.12, lineHeight: 0.9 }}>
       <span style={{ fontFamily: 'Oi', color: red, fontSize: size }}>ΤΑΡΙΦΑΣ</span>
-      <span style={{ fontFamily: 'Commissioner, sans-serif', fontWeight: 900, color: ink, fontSize: size * 0.25, letterSpacing: '0.12em' }}>ΗΡΑΚΛΕΙΟ</span>
+      <span style={{ fontFamily: 'Commissioner, sans-serif', fontWeight: 900, color: ink, fontSize: size * 0.25, letterSpacing: '0.12em' }}>{SIGNS[s.city].sign}</span>
     </div>
   );
 };

@@ -1,5 +1,6 @@
 // The two pages about what one can buy: the pass with which the passengers answer, and the one with the better cab as well. Only downloaded where something is for sale, with their looks and their pictures.
 import { lasts } from '../game/lasts.js';
+import { passName } from './bits.js';
 import { TICKET, finer } from './finer.js';
 import { euros } from './pay.js';
 import { closed, refused } from './where.js';
@@ -16,7 +17,7 @@ const PAGES = {
     ${foot(passes, small('', ' <a href="/aporrito" target="_blank">Τι κρατάμε</a>'), TICKET)}`,
   fine: ({ fine, paid }) => `<img class="beads" src="/cab/beads.webp" alt="Χρυσό κομπολόι με μπλε φούντα" width="394" height="1718">
     <div class="page">
-    <h2 aria-label="${fine.name}"><span>ΤΑΡΙ</span><span>ΦΑΣ</span><em>ΗΡΑΚΛΕΙΟ</em><em>${fine.name.replace(/^Ταρίφας(?: Ηράκλειο)? /, '')}</em></h2>
+    <h2 aria-label="${fine.name}"><span>ΤΑΡΙ</span><span>ΦΑΣ</span><em>ΗΡΑΚΛΕΙΟ</em><em>${passName(fine.name)}</em></h2>
     <p class="lead">${paid ? 'Πιο γρήγορο ταξί, με χρυσό κομπολόι.' : 'Κουβέντα, χωρίς ουρά, και πιο γρήγορο ταξί.'}</p>
     <img class="dash" src="/cab/dash.webp" alt="Το ταμπλό από τη θέση του οδηγού: δέρμα με χρυσή ραφή, ταξίμετρο, και στην άκρη του καπό ένα όρθιο αστέρι" width="1100" height="630"></div>
     ${foot([fine], small(paid ? ' Αρχίζει τώρα, και το πάσο που έχετε συνεχίζει μετά.' : ''))}`,
