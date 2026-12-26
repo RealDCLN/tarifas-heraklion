@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CITY } from '#here';
-import { SIDES, partOf, passName, sideOf } from './bits.js';
+import { SIDES, partOf, passName, sideOf, talkless } from './bits.js';
 
 const at = (degrees, was) => SIDES[sideOf((degrees * Math.PI) / 180, was && SIDES.indexOf(was))];
 
@@ -30,4 +30,9 @@ test('the map opens on the part of the city that the cab is in, and does not say
 
 test('a pass on a ticket or beside the wordmark drops the brand that is already written there', () => {
   assert.deepEqual(['Ταρίφας Ηράκλειο Excellence', 'Ταρίφας Excellence', 'Excellence', '', undefined].map(passName), ['Excellence', 'Excellence', 'Excellence', '', '']);
+});
+
+test('no talking at all is told apart from a driver who can buy a pass', () => {
+  const off = { hear: false, speak: false, quick: false, think: false, plain: true }, open = { hear: true, speak: true, quick: true, think: true, paid: null, plain: true };
+  assert.deepEqual([off, { think: false }, open, { think: true }, { hear: true }, { ...off, plain: false }, null, undefined].map(talkless), [true, true, false, false, false, true, true, true]);
 });

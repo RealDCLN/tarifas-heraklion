@@ -1,4 +1,3 @@
-import { maybeDb } from '@/lib/db';
 import { html, shown, when } from '@/lib/updates';
 
 const MOST = 8; // the page /nea has all of them
@@ -7,7 +6,8 @@ const MOST = 8; // the page /nea has all of them
 export async function GET(req: Request) {
   void req.headers; // at every request: the answer changes
   try {
-    if (await maybeDb()) return Response.json((await shown(MOST)).map((u) => ({ title: u.title, day: when(u), pinned: u.pinned, html: html(u.text) })), { headers: { 'cache-control': 'public, max-age=0, s-maxage=20, stale-while-revalidate=40' } });
+    // from the database where there is one, otherwise the fork's built-in updates (lib/updates.ts)
+    return Response.json((await shown(MOST)).map((u) => ({ title: u.title, day: when(u), pinned: u.pinned, html: html(u.text) })), { headers: { 'cache-control': 'public, max-age=0, s-maxage=20, stale-while-revalidate=40' } });
   } catch (e) {
     console.warn('[updates]', (e as Error).message);
   }

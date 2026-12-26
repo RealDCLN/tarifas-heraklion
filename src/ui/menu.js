@@ -5,7 +5,7 @@ import { called, driver } from '../game/driver.js';
 import { REPO_URL, UPSTREAM, UPSTREAM_URL } from '../links.js';
 import { lasts } from '../game/lasts.js';
 import { CALM, fell, restarted } from '../level.js';
-import { CREST, bare, buttonList, cap, el, esc, euro, keyList, passName } from './bits.js';
+import { CREST, bare, buttonList, cap, el, esc, euro, keyList, passName, talkless } from './bits.js';
 import { put } from './cabs.js';
 import { codePage } from './code.js';
 import { buy, early, euros, till } from './pay.js';
@@ -16,12 +16,15 @@ import { CAN, turn, whole } from './whole.js';
 /** It drives along the start button while the game loads. When it is there, the sign on its roof lights up. */
 const CAB = '<svg aria-hidden="true" viewBox="0 0 92 36"><rect class="lamp" x="41" width="15" height="6" rx="1.4"/><path fill-rule="evenodd" d="M3 28c-1.6-7 .6-10.5 5.5-11.6L24 13.8C30 8 36 5.5 45 5.5h8c8.5 0 13.5 3 18.5 8.6l12 2.2c4.5 1 6 4 6 8.2 0 1.8-.5 3.5-1.5 3.5H80a9 9 0 0 0-17 0H31a9 9 0 0 0-17 0H3ZM31 14.3h13V9c-6 .2-9.5 1.8-13 5.3Zm17 0h18.5C63 10.6 59 9 53 9h-5v5.3Z"/><circle cx="22.5" cy="29.7" r="6.3"/><circle cx="71.5" cy="29.7" r="6.3"/></svg><small aria-hidden="true"></small>';
 const WORN = 'Τα γραφικά ζορίστηκαν και ξαναφόρτωσαν πιο ελαφριά.';
+const SOLO = process.env.NEXT_PUBLIC_SOLO === '1';
+const NO_TALK = 'Με πάσο του μιλάτε στο μικρόφωνο και σας απαντάει. Ο ασύρματος είναι για τους άλλους ταρίφες, δωρεάν.';
+const NO_TALK_OFF = 'Χωρίς κουβέντα: ο πελάτης σας λέει πού πάει και τον πάτε εσείς.'; // solo edition, or a server without keys: no pass and no wireless to speak of
 
 const BLANK = '<button class="tick"><span><b>&nbsp;</b><i>&nbsp;<br>&nbsp;</i></span><em></em></button>'; // keeps the room until the server has said what there is
-const HOW = `<div class="page"><h2>Πώς παίζεται</h2><ol>
+const HOW = (noTalk) => `<div class="page"><h2>Πώς παίζεται</h2><ol>
   <li>Κάποιος σηκώνει το χέρι στο πεζοδρόμιο; Σταματήστε κοντά του και θα μπει.</li>
   <li class="with-talk"><span class="for-keys">Κρατήστε το <kbd>Space</kbd></span><span class="for-pad">Κρατήστε το ${cap('lb')}</span><span class="for-touch">Πατήστε «Μιλήστε»</span> και πείτε του μια ιστορία. Όσο πιο τρελή, τόσο μεγαλύτερο το τιπ.</li>
-  <li class="no-talk">Με πάσο του μιλάτε στο μικρόφωνο και σας απαντάει. Ο ασύρματος είναι για τους άλλους ταρίφες, δωρεάν.</li>
+  <li class="no-talk">${noTalk}</li>
   <li>Τον πάτε εκεί που λέει, από τις ταμπέλες και από μνήμης. GPS δεν έχει.</li>
   <li>Χαθήκατε; <span class="with-talk">Ρωτήστε τον, ή πατήστε</span><span class="no-talk">Πατήστε</span> <span class="for-keys"><kbd>T</kbd></span><span class="for-pad">${cap('up')}</span><span class="for-touch">«Βέλος ως εκεί»</span>, με μισή κούρσα. Το βέλος δείχνει πού είναι, όχι από ποιον δρόμο. Στην πρώτη είναι δωρεάν.</li></ol>
   <p class="all for-keys">${keyList()}</p><p class="all for-pad">${buttonList()}</p>
@@ -66,14 +69,14 @@ const READ = 1000; // milliseconds in which nobody has read why there is no micr
 export class Menu {
   /** hud: what the game has given it to call, onAllow and the others. was: the shift to go back to, or null. start(again). */
   constructor(hud, start, was) {
-    Object.assign(this, { hud, start, again: !!was, fit: false, going: false, may: false, can: null });
+    Object.assign(this, { hud, start, again: !!was, fit: false, going: false, may: false, can: null, talkless: SOLO });
     const from = cameFrom(); // on the way here from another city: then the page counts the kilometres that are left
     this.trip = from && way(from, CITY.id);
     const last = JSON.parse(document.documentElement.dataset.news || 'null'); // what is new in the game: app/(game)/layout.tsx
     const m = (this.e = el('div', 'menu', `
       <div class="panel">
         <div class="about"><h1 aria-label="Ταρίφας Ηράκλειο"><span>ΤΑΡΙ</span><span>ΦΑΣ</span><em>ΗΡΑΚΛΕΙΟ</em></h1>
-        <p class="lead"><span>Οδηγείτε ταξί ${SIGNS[CITY.id].in ?? 'στην αληθινή ' + SIGNS[CITY.id].is}, χωρίς GPS.</span> <span>${process.env.NEXT_PUBLIC_SOLO === '1' ? 'Σε αυτή τη δωρεάν έκδοση οδηγείτε μόνος, με την κίνηση της πόλης.' : 'Τα άλλα ταξί τα οδηγούν παίκτες.'}</span></p>
+        <p class="lead"><span>Οδηγείτε ταξί ${SIGNS[CITY.id].in ?? 'στην αληθινή ' + SIGNS[CITY.id].is}, χωρίς GPS.</span> <span>${SOLO ? 'Σε αυτή τη δωρεάν έκδοση οδηγείτε μόνος, με την κίνηση της πόλης.' : 'Τα άλλα ταξί τα οδηγούν παίκτες.'}</span></p>
         ${last?.fresh ? `<a class="fresh" href="/nea" data-page="news"><b>Νέο</b><span>${esc(last.title)}</span>${last.more ? ` <em><span>+ ${last.more} <i>${last.more > 1 ? 'αλλαγές' : 'αλλαγή'} </i>ακόμα<i> το τελευταίο 24ωρο</i></span></em>` : ''}</a>` : ''}</div>
         <div class="set">
         <p class="pal" role="status"></p>
@@ -85,7 +88,7 @@ export class Menu {
         <p class="need" role="status"></p>
         <p class="nokeys">Η κουβέντα είναι κλειστή προς το παρόν. Μπορείτε όμως να οδηγήσετε.</p>
         <section class="offer"><div class="tickets two">${BLANK}${BLANK}</div></section>
-        <nav class="more"><a href="/odigos" data-page="how">Πώς παίζεται</a>${last ? '<a href="/nea" data-page="news">Τα νέα</a>' : ''}<button data-page="code">Έχω κωδικό</button><button data-page="own" hidden>Τα κλειδιά σας</button><button class="who"></button></nav>
+        <nav class="more"><a href="/odigos" data-page="how">Πώς παίζεται</a>${last ? '<a href="/nea" data-page="news">Τα νέα</a>' : ''}<button data-page="code"${SOLO ? ' hidden' : ''}>Έχω κωδικό</button><button data-page="own" hidden>Τα κλειδιά σας</button><button class="who"></button></nav>
         <p class="foot"><a href="${UPSTREAM_URL}" target="_blank" rel="noopener">Fork του ${UPSTREAM}</a> <a href="${REPO_URL}" target="_blank" rel="noopener">Πηγαίος κώδικας</a> <a href="/aporrito" target="_blank">Τι κρατάμε</a></p></div>
       </div>
       ${CAN ? '<button class="help whole"></button>' : ''}
@@ -245,7 +248,8 @@ export class Menu {
   /** Whether they talk to the passengers, and with whose keys. passes: what it costs to be in at once, by how long that lasts. fine: the dearer pass, if they can have it. paid: { until, code, link, free, and of the dearer one fine (until when) and name }. told: what went wrong with a payment or a code.
       plain: they have none of that and drive for nothing, and the menu offers them the rest. */
   talks(can) {
-    const { think, own, paid, told, air, plain } = (this.can = can), m = this.e;
+    const { think, own, paid, told, air, plain } = (this.can = can), m = this.e, off = talkless(can);
+    this.talkless = off;
     m.classList.add('told');
     m.classList.toggle('mute', !think && !plain);
     m.classList.toggle('mine', !!own);
@@ -253,17 +257,22 @@ export class Menu {
     this.pass(paid, think);
     this.offer(can);
     this.at('.pal').textContent = paid ? '' : told || sentWord();
-    this.at('[data-page=code]').hidden = !!paid || DEAF;
+    this.at('[data-page=code]').hidden = !!paid || DEAF || off;
+    if (this.sheets.kind === 'how' && this.sheets.e) this.sheets.e.querySelector('li.no-talk').textContent = this.noTalk();
     if (DEAF) this.at('.chrome').href = chrome();
     this.at('[data-page=own]').hidden = !own; // whoever has none yet finds the way on the page for codes
     if (!this.need.classList.contains('no')) this.need.textContent = [fell && !paid && 'Το κινητό έκλεισε τη σελίδα πριν πληρώσετε. Αν ξαναδοκιμάσετε, ανοίγει κατευθείαν η σελίδα της Stripe.', { card: WORN, late: WORN, map: 'Ο χάρτης ανανεώθηκε.', update: 'Έχετε τη νέα έκδοση.' }[restarted], think && beforehand(!!paid || own)].filter(Boolean).join(' ');
     this.label();
     this.letter(paid);
   }
+  /** What the how-to page says to somebody who does not talk to the passengers. */
+  noTalk() {
+    return SOLO || this.talkless ? NO_TALK_OFF : NO_TALK;
+  }
   /** Somebody has opened the link in the letter with their code: the page for it, where one press brings the pass here. Not if it is here already. */
   letter(paid) {
     const code = posted();
-    if (!code || DEAF) return; // there the way to Chrome takes it along
+    if (!code || DEAF || this.talkless) return; // there the way to Chrome takes it along, and without talk no code can be used
     history.replaceState(history.state, '', location.pathname + location.search);
     if (!this.gone && !this.sheets.e && paid?.code !== code) this.page('code', this.at('.start'), code);
   }
@@ -309,7 +318,7 @@ export class Menu {
   page(kind, from, code) {
     const { hud } = this;
     hud.onUse?.(code ? 'code from a letter' : 'menu ' + kind);
-    if (kind === 'how') return void this.sheets.show('how', from, HOW);
+    if (kind === 'how') return void this.sheets.show('how', from, HOW(this.noTalk()));
     if (kind === 'news') return void this.news(this.sheets.show('news', from, NEWS));
     if (kind === 'own') return this.own(this.sheets.show('own', from, OWN));
     const e = codePage(this.sheets, from, async (text) => (await hud.heard, hud.onCode(text)), code);

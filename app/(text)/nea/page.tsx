@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
-import { maybeDb } from '@/lib/db';
 import { shared } from '@/lib/site';
 import { html, shown, when } from '@/lib/updates';
 
@@ -8,7 +7,7 @@ export const metadata: Metadata = shared('Ταρίφας Ηράκλειο: τα 
 
 export default async function Page() {
   await connection(); // at every visit
-  const all = (await maybeDb()) ? await shown() : [];
+  const all = await shown(); // from the database where there is one, otherwise the fork's built-in updates
   return (
     <main>
       <h1>Τα νέα του παιχνιδιού</h1>

@@ -3,7 +3,7 @@ import { ABOUT, NAME } from '@/lib/site';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: NAME, short_name: NAME, description: ABOUT, lang: 'el', categories: ['games'],
+    name: NAME, short_name: NAME, description: ABOUT, lang: 'el', dir: 'ltr', id: '/', scope: '/', categories: ['games'],
     start_url: '/', display: 'fullscreen', orientation: 'landscape', background_color: '#0d1016', theme_color: '#0d1016',
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },

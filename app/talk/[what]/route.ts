@@ -67,7 +67,7 @@ function lines(req: Request, work: (out: (m: object) => void, gone: AbortSignal)
 export async function GET(_: Request, { params }: RouteContext<'/talk/[what]'>) {
   if ((await params).what !== 'status') return json({ error: 'no such thing' }, 404);
   try {
-    if (!secret() || !(await maybeDb())) return json(OFF);
+    if (!secret() || !(await maybeDb())) return json({ ...OFF, plain: true });
     const jar = await cookies(), S = own(jar), player = signed(jar.get(PLAYER)?.value, 'player'), paid = await held(player);
     const { fine, radio } = await settled(), air = { ...(radio && { air: radio }), apart: true }; // no radio: not a word about it. apart: only pages that were opened on 24 December 2026 or before still read it
     const pass = paid && { until: paid.until, free: paid.free, ...(paid.fine && { fine: paid.fine, name: FINE.NAME }), ...(paid.code && { code: shown(paid.code), link: link(paid.code) }) };

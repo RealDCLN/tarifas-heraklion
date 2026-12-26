@@ -21,6 +21,8 @@ export const cap = (pad, key = '') => `<kbd class="cap" style="--cap: var(--pad-
 const only = (a) => ({ Space: ' class="with-talk"', lb: ' class="with-talk"', G: ' class="with-gps"', r3: ' class="with-gps"' })[a] || '';
 export const buttonList = () => BUTTONS.map(([a, b]) => `<span${only(a)}><i>${a.split(' ').map((id) => cap(id)).join('')}</i>${b}</span>`).join('');
 export const keyList = () => KEYS.map(([a, b]) => `<span${only(a)}><kbd>${a}</kbd>${b}</span>`).join('');
+/** Nothing to talk to and nothing to buy: the solo edition, or a server that has no keys or no database and says OFF. */
+export const talkless = (can) => !can || !(can.think || can.hear || can.speak || can.quick);
 
 export const SIDES = ['μπροστά', 'δεξιά', 'πίσω', 'αριστερά'];
 /** Which of SIDES an angle is on, from straight ahead to the right. was: the one said last. It stays until the angle is well past its edge, or the word would flicker there. */

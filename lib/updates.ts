@@ -4,8 +4,9 @@ import { randomBytes } from 'node:crypto';
 import { type SQL, desc, eq, sql } from 'drizzle-orm';
 import { updates } from '../db/schema';
 import { moment } from './crowd';
-import { db } from './db';
+import { db, maybeDb } from './db';
 import { handy } from './handy';
+import { STATIC_UPDATES } from './updates-static';
 
 export type Update = typeof updates.$inferSelect;
 export const LONGEST = { title: 60, text: 500 }; // letters. The title has one line in the menu and in the game, and the text is a few short sentences: this is no blog
@@ -15,8 +16,19 @@ const DAY = 86400e3, MANY = 40; // the menu counts those of the last day
 
 /** For the admin: also the drafts, which come first. */
 export const everyUpdate = async (): Promise<Update[]> => (await db()).select().from(updates).orderBy(sql`${updates.at} desc nulls first`, desc(updates.createdAt));
-/** Those that are out, the last one first. */
-export const out = async (most = 200, ...first: SQL[]): Promise<Update[]> => (await db()).select().from(updates).where(sql`${updates.at} <= now()`).orderBy(...first, desc(updates.at), desc(updates.createdAt)).limit(most);
+/** The fork's own recent updates, for a build without a database (the solo edition): those already out, pinned first and then the newest. */
+const staticOut = (most: number) => STATIC_UPDATES.filter((u) => u.at && +u.at <= Date.now()).sort((a, b) => Number(b.pinned) - Number(a.pinned) || +b.at! - +a.at!).slice(0, most);
+/** Those that are out, the last one first. Without a database, or when it cannot be read, the built-in list stands in. */
+export const out = async (most = 200, ...first: SQL[]): Promise<Update[]> => {
+  try {
+    const d = await maybeDb();
+    if (!d) return staticOut(most);
+    return await d.select().from(updates).where(sql`${updates.at} <= now()`).orderBy(...first, desc(updates.at), desc(updates.createdAt)).limit(most);
+  } catch (e) {
+    console.warn('[updates]', (e as Error).message);
+    return staticOut(most);
+  }
+};
 /** The same as the page has them: the pinned one before the others. */
 export const shown = (most?: number) => out(most, desc(updates.pinned));
 

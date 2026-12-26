@@ -46,7 +46,7 @@ async function* rows(res) {
 
 const DEALT = 'tarifas-deal'; // where it is written down that they know of the pass for less
 /** What the server says about conversations for this player, or null. */
-export const status = () => fetch('talk/status').then((r) => (r.ok && /json/.test(r.headers.get('content-type')) ? r.json() : null)).then((v) => v && { ...v, plain: v.paid !== undefined && !v.think }).catch(() => null);
+export const status = () => fetch('talk/status').then((r) => (r.ok && /json/.test(r.headers.get('content-type')) ? r.json() : null)).then((v) => v && { ...v, plain: v.plain ?? (v.paid !== undefined && !v.think) }).catch(() => null);
 
 // ---------------------------------------------------------------- hearing
 const TAP = `registerProcessor('tap', class extends AudioWorkletProcessor {
@@ -268,7 +268,7 @@ export class Talk {
     ready = fares.g.record.ready;
     this.learn();
     this.ready = this.bought().then(() => this.look());
-    ready.then((on) => on || (this.can = {})); // nobody to write it down: no conversations
+    ready.then((on) => on || ((this.can = { ...this.can, hear: false, speak: false, quick: false, think: false, plain: true }), this.g.hud.plain(true))); // nobody to write it down: no conversations, and the page says so
   }
   /** What passengers may bring up, and where the recordings of the new ones are. If nobody answers, what the game came with. */
   learn() {

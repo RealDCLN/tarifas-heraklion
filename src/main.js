@@ -67,7 +67,8 @@ import { Own } from './cab/own.js';
 
 const DEBUG = import.meta.env.DEV || !!process.env.NEXT_PUBLIC_DEBUG; // window.dbg, for the tests
 const params = new URLSearchParams(location.search);
-const ALONE = process.env.NEXT_PUBLIC_SOLO === '1' || (DEBUG && params.has('alone')); // no city server, no other players: the public mode on Vercel (NEXT_PUBLIC_SOLO=1), or for tests at home (?alone)
+const SOLO = process.env.NEXT_PUBLIC_SOLO === '1'; // the public edition on Vercel: no city server, no database, nobody to talk to
+const ALONE = SOLO || (DEBUG && params.has('alone')); // no city server, no other players: the public mode on Vercel (NEXT_PUBLIC_SOLO=1), or for tests at home (?alone)
 const DATE = (DEBUG && Date.parse(params.get('date') + '+02:00')) || undefined; // for tests, with ?alone: ?date=2026-12-31T23:59:40
 const Q = LEVELS[LEVEL];
 
@@ -97,7 +98,9 @@ hud.onUpdate = () => {
 hud.menu((again) => enter(again), was);
 listen(() => record.use('full screen'));
 // what the menu says depends on whether they will talk, and the city takes a while to load. Whoever brings a pass will, and hands it in after that
-if (/[?&](k|pay|code)=/.test(location.search)) hud.talks({ think: true });
+const SILENT = { hear: false, speak: false, quick: false, think: false, plain: true }; // no talking, no pass to buy: the solo build, or a server that says OFF
+if (SOLO) hud.talks(SILENT);
+else if (/[?&](k|pay|code)=/.test(location.search)) hud.talks({ think: true });
 else void status().then((v) => v && hud.talks(v));
 
 const clock = new Clock(undefined, DATE); // the city's: the hour, the weather, the traffic lights and the date
