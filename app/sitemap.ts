@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { opened } from '@/lib/cities';
 import { sells } from '@/lib/pay';
 import { SITE } from '@/lib/site';
 import { out } from '@/lib/updates';
@@ -6,8 +7,9 @@ import { CHECKED } from './(text)/tarifes/fares';
 
 export const dynamic = 'force-dynamic';
 
-/** The pages of the fork. `/` is Heraklion; `/athens` is the original city. */
+/** The pages of the fork. `/` is Heraklion; `/athens` is the original city; `/thessaloniki` is the newer one, when it is built and open. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [news] = await out(1).catch(() => []); // the other pages are there also without a database
-  return [{ url: `${SITE}/` }, { url: `${SITE}/athens` }, { url: `${SITE}/odigos` }, { url: `${SITE}/nea`, lastModified: news?.at ?? undefined }, { url: `${SITE}/tarifes`, lastModified: CHECKED }, { url: `${SITE}/aporrito` }, ...(sells() ? [{ url: `${SITE}/oroi` }] : [])];
+  const open = await opened();
+  return [{ url: `${SITE}/` }, { url: `${SITE}/athens` }, ...(open.includes('thessaloniki') ? [{ url: `${SITE}/thessaloniki` }] : []), { url: `${SITE}/odigos` }, { url: `${SITE}/nea`, lastModified: news?.at ?? undefined }, { url: `${SITE}/tarifes`, lastModified: CHECKED }, { url: `${SITE}/aporrito` }, ...(sells() ? [{ url: `${SITE}/oroi` }] : [])];
 }
