@@ -1,11 +1,13 @@
 // Engine, rain, wipers and horn are synthesised. The radio plays stations live, and a cassette.
+import { CITY } from '#here';
 import { TALK } from '#talk';
 import { file, load, whole } from '../files.js';
 import { aloud } from './aloud.js';
-import { key, levelled } from './cast.js';
+import { HIS, HER, key, levelled } from './cast.js';
 import { Relay } from './flash.js';
 import { Rain } from './rain.js';
-import { Speech, fallback, language, seconds as spoken } from './speech.js';
+import { Speech, language, placeRemainder, seconds as spoken } from './speech.js';
+const GREEK_VOICES = [...HIS, ...HER]; // anna, chrysa, stavros, miltiadis: the voices of Greek passengers
 const ERT = 'https://radiostreaming.ert.gr/ert-';
 /** What can be heard in every city. */
 const STATE = [
@@ -28,6 +30,7 @@ const VOLUME = 'tarifas-volume'; // kept in the browser
 const FM = 0.8, HISS = 0.012; // adverts: makes up for what the station's compressor adds, and how much hiss there is
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const NAME = /^(στ[ηο]ν?|συνεχίζει [ηο]|along|onto|staying on) [^,]+, /; // of a street, in the middle of a sentence
+const ASK = /^(?:καλησπέρα|γεια σας|γεια σου|to )/; // how a passenger asks for a place (src/game/asks.js), the only lines whose missing place phrase the browser may say
 const PATIENCE = 800; // milliseconds that a direction waits for the name of the street. Then it is said without
 const SILENCE = 4e3; // milliseconds without a byte until a recording is asked for once more, by the other way
 const STALE = 10e3; // milliseconds after which a line is not said any more: «εδώ δεξιά» three streets later sends people the wrong way
@@ -80,13 +83,17 @@ export class Sound {
   spots = new Set(); // those of one break, each with its own volume
   volume = kept(); // the radio's, which its knob sets; everything else in the cab stays as loud as it is
   report() {} // (what, more): something for the record
-  speech = new Speech(); // the browser's own voice, for what has no recording (speech.js)
+  speech = new Speech(); // the browser's own voice, for the place phrase that no clip covers (speech.js)
+  names = null; // the place-name clips of a draft city: public/voices/<city>/names.json (loadNames)
   start() {
     if (this.ctx) return this.ctx.resume();
     const A = new AudioContext();
     this.build(A);
     this.loadVoices();
-    if (TALK.draft) this.speech.unlock(); // still called from the tap on Play: see speech.js
+    if (TALK.draft) {
+      this.loadNames(); // the city's own place-name clips, beside the shared recordings
+      this.speech.unlock(); // still called from the tap on Play: see speech.js
+    }
     // a call or a locked screen stops the sound on phones
     const wake = () => !document.hidden && A.state !== 'running' && A.resume().catch(() => {});
     A.addEventListener('statechange', wake);
@@ -393,18 +400,51 @@ export class Sound {
     const all = (this.cast[who] ??= new Map());
     if (all.get(key(text))?.url !== clip.url) all.set(key(text), clip);
   }
-  /** The recordings that make up a line. Only the streets that come up most are recorded, each together with what to do there. Without that «Εδώ δεξιά στη Σταδίου, και αμέσως αριστερά.» is spoken as «Εδώ δεξιά, και αμέσως αριστερά». left: how many letters at the end nobody hears. */
+  /**
+   * The place-name clips of a draft city (public/voices/<city>/names.json, tools/heraklion-voice-names.py): recorded greetings stay where they
+   * are, and these fill in the place phrase that the shared pack lacks. Added to every Greek voice, so that clips() finds one after the other.
+   */
+  addNames(data) {
+    let n = 0;
+    for (const who of GREEK_VOICES) for (const part of ['famous', 'landmarks', 'streets', 'numbers']) {
+      for (const [text, [id, secs]] of Object.entries(data?.[part] || {})) {
+        if (!id || !secs) continue;
+        this.learn(who, text, { url: file(`voices/${CITY.id}/${id}.mp3`), secs });
+        n++;
+      }
+    }
+    if (data) this.names = data;
+    return n;
+  }
+  /** Reads that list once, when a draft city starts. */
+  async loadNames() {
+    if (this.names) return this.names;
+    const data = await load(`voices/${CITY.id}/names.json`, 'json').catch((e) => {
+      this.report('fault', { where: 'sound', why: `names ${e.message}` });
+      return null;
+    });
+    if (data) this.addNames(data);
+    return data;
+  }
+  /** The recordings that make up a line. Only the streets that come up most are recorded, each together with what to do there. Without that «Εδώ δεξιά στη Σταδίου, και αμέσως αριστερά.» is spoken as «Εδώ δεξιά, και αμέσως αριστερά». left: how many letters at the end nobody hears. rest: what is left of the line after the recordings that do cover it. */
   clips(text, who) {
-    const all = this.cast[who], out = Object.assign([], { left: all ? 0 : text.length });
+    const all = this.cast[who], out = Object.assign([], { left: all ? 0 : text.length, rest: all ? '' : key(text) });
     for (let rest = key(text); all && rest; ) {
+      // a draft city has its own place-name clips: the «πάμε» of «Πάμε Ούλωφ Πάλμε 47;» is only grammar, not part of the name
+      if (TALK.draft) { rest = rest.replace(/^πάμε\s+/, ''); if (!rest) break; }
       const part = /^[^,]*/.exec(rest)[0], at = [0, ...[...part.matchAll(/ /g)].map((m) => m.index + 1)].find((i) => all.get(part.slice(i))?.street), before = at ? this.clips(part.slice(0, at), who) : [];
       let n = rest.length;
       if (at === 0 || before.length) out.push(...before, all.get(part.slice(at))), (n = part.length);
       else {
         while (n > 0 && (!all.has(rest.slice(0, n)) || all.get(rest.slice(0, n)).street || /^[\p{L}\d]/u.test(rest.slice(n)))) n--;
-        const name = !n && out.length && NAME.exec(rest)?.[0].length;
+        const name = !TALK.draft && !n && out.length && NAME.exec(rest)?.[0].length; // in a draft city a missing «στην …» may be the place itself
         if (name) { rest = rest.slice(name); continue; }
-        if (!n) { out.left = rest.length; break; }
+        if (!n) {
+          // a draft city whose shared greeting has not loaded (or has no recording): the place-name clip after it is still found
+          const skip = TALK.draft && !out.length ? /^(?:καλησπέρα|γεια σας|γεια σου)[\s,.;:!?]*|^πάμε\s+/u.exec(rest)?.[0].length : 0;
+          if (skip) { rest = rest.slice(skip); continue; }
+          out.left = rest.length; out.rest = rest; break;
+        }
         out.push(all.get(rest.slice(0, n)));
       }
       rest = rest.slice(n).replace(/^[\s,.;!]+/, '');
@@ -442,13 +482,19 @@ export class Sound {
   say(text, who, outside, keep) {
     if (!this.ctx || this.mute) return 0;
     const list = this.clips(text, who), soft = outside === 'soft';
-    // no recording, or a draft city with too little recorded: the browser says the whole line, place name and all
-    if (!this.paused && fallback({ text, clips: list.length, left: list.left, draft: !!TALK.draft, outside: !!outside }) && this.speech.available) return this.utter(text);
+    // A draft city (Heraklion) has no voice pack of its own: the recorded words it has still play (Καλησπέρα, and the place-name clips in cast);
+    // only the place phrase they leave over may be said by a real Greek browser voice, and nothing else is read out as a sentence.
+    const tail = !outside && TALK.draft && list.left > 0 && ASK.test(key(text)) ? placeRemainder(list.rest) : '';
+    const lang = language(tail, who), said = tail && this.speech.supports(lang) ? tail : '';
+    if (!list.length) {
+      if (!outside) this.hushNow();
+      if (!outside && list.left) this.report('unspoken', list.left);
+      return !outside && said ? this.utter(said, who) : 0;
+    }
     if (!outside) this.hushNow();
     if (!outside && list.left) this.report('unspoken', list.left);
-    if (!list.length) return 0;
-    const A = this.ctx, secs = list.reduce((s, c) => s + c.secs + 0.1, 0), asked = performance.now();
-    const turn = { on: [], secs, giveUp: asked + 5000 };
+    const A = this.ctx, asked = performance.now(), clipSecs = list.reduce((s, c) => s + c.secs + 0.1, 0), secs = clipSecs + (said ? spoken(said) + 0.15 : 0);
+    const turn = { on: [], secs, giveUp: asked + 5000, ...(said && { speech: true }) };
     if (!outside) this.turn = turn;
     if (A.state !== 'running') this.report('fault', { where: 'sound', why: A.state });
     const g = A.createGain(), f = A.createBiquadFilter();
@@ -473,21 +519,42 @@ export class Sound {
         turn.on.push(s);
         keep?.push(b);
       }
-      turn.end = t;
-      if (turn.live) return; // a live voice carries on from here
+      if (turn.live) return void (turn.end = t); // a live voice carries on from here
       const last = turn.on.at(-1);
-      if (last) last.onended = () => this.turn === turn && !turn.live && this.hushNow();
-      else if (this.turn === turn) this.hushNow();
+      if (said) {
+        // the place phrase after the recordings that it has, never over them: a short silent gap, then the browser's Greek voice
+        turn.end = t + spoken(said) + 0.1;
+        const delay = Math.max(0, (t - A.currentTime) * 1000);
+        const timer = setTimeout(() => {
+          turn.tail = 0;
+          if (turn.off || this.turn !== turn || this.mute || this.paused) return;
+          this.speech.speak(said, lang, {
+            onstart: () => { if (this.turn === turn && !turn.off) turn.spoke = true; },
+            onend: () => { if (this.turn === turn) this.hushNow(); },
+            onerror: (e) => {
+              if (this.turn !== turn) return;
+              if (!e?.quiet) this.report('fault', { where: 'sound', why: 'speech ' + (e?.error || e?.message || e || 'failed') });
+              this.hushNow();
+            },
+          });
+        }, delay);
+        timer?.unref?.();
+        turn.tail = timer;
+      } else {
+        turn.end = t;
+        if (last) last.onended = () => this.turn === turn && !turn.live && this.hushNow();
+        else if (this.turn === turn) this.hushNow();
+      }
     });
     return secs;
   }
   /**
-   * A line without a recording of its own, said by the browser in language(text). It is a turn like any other: the next line waits for it,
-   * it gives way to whoever speaks next, and the radio and the street go down while it speaks. Returns how long it should take.
+   * A place phrase without a clip of its own, said by the browser in language(text, who). It is a turn like any other: the next line waits for
+   * it, it gives way to whoever speaks next, and the radio and the street go down while it speaks. Returns how long it should take.
    */
-  utter(text) {
+  utter(text, who = '') {
     this.hushNow(); // also cuts off whatever the browser was saying before
-    const A = this.ctx, secs = spoken(text), lang = language(text), turn = { on: [], secs, giveUp: performance.now() + 5000, speech: true };
+    const A = this.ctx, secs = spoken(text), lang = language(text, who), turn = { on: [], secs, giveUp: performance.now() + 5000, speech: true };
     this.turn = turn;
     this.speech.speak(text, lang, {
       onstart: () => {
@@ -499,7 +566,7 @@ export class Sound {
       onend: () => { if (this.turn === turn) this.hushNow(); },
       onerror: (e) => {
         if (this.turn !== turn) return;
-        this.report('fault', { where: 'sound', why: 'speech ' + (e?.error || e?.message || e || 'failed') });
+        if (!e?.quiet) this.report('fault', { where: 'sound', why: 'speech ' + (e?.error || e?.message || e || 'failed') });
         this.hushNow();
       },
     });
@@ -552,6 +619,8 @@ export class Sound {
     this.speech?.cancel();
     if (this.turn) {
       this.turn.off = true;
+      clearTimeout(this.turn.tail); // a place phrase still waiting for the recordings to finish is never started
+      this.turn.tail = 0;
       for (const s of this.turn.on) s.onended = null, s.stop();
       this.turn.cut?.();
       this.turn = null;

@@ -1,7 +1,8 @@
-// The browser's own voice for lines without recordings: which language and voice it picks, when it is used at all, and that a line cut off stays cut off.
+// The browser's own voice for the place phrase that no clip covers: which language and voice it picks, when it is used at all, what is left of a
+// line after its recordings, and that Greek words are never handed to an English voice.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bestVoice, fallback, language, seconds, Speech } from './speech.js';
+import { bestVoice, language, placeRemainder, seconds, Speech } from './speech.js';
 
 class FakeUtterance {
   constructor(text) { this.text = text; this.lang = ''; this.voice = null; this.volume = 1; }
@@ -35,15 +36,21 @@ async function withEngine(synth, fn) {
     if (u) Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', u); else delete globalThis.SpeechSynthesisUtterance;
   }
 }
+const EL = { name: 'Stefanos', lang: 'el-GR', localService: true }, EN = { name: 'Daniel', lang: 'en-GB', localService: true };
 
-test('Greek words are spoken as Greek, a tourist\'s English as English', () => {
+test('Greek words are spoken as Greek, a tourist\'s English as English, and digits a Greek says are Greek too', () => {
   assert.equal(language('Καλησπέρα! Στην Κνωσό, παρακαλώ.'), 'el-GR');
   assert.equal(language('Καλησπέρα! Στην Κλινική Creta InterClinic, παρακαλώ.'), 'el-GR'); // a Latin name inside a Greek line does not change the voice
   assert.equal(language('To Knossos, please.'), 'en-GB');
   assert.equal(language(''), 'en-GB');
+  assert.equal(language('47', 'anna'), 'el-GR', 'a bare house number is said by a Greek voice');
+  assert.equal(language('Knossos', 'anna'), 'el-GR', 'so is a Latin name that a Greek passenger asks for');
+  assert.equal(language('47', 'sloane'), 'en-GB');
+  assert.equal(language('Knossos', 'sloane'), 'en-GB');
+  assert.equal(language('47'), 'en-GB');
 });
 
-test('the voice is chosen by language: the same region first, a local voice before a remote one', () => {
+test('the voice is chosen by language: the same region first, a local voice before a remote one, and never another language', () => {
   const V = (name, lang, localService = true) => ({ name, lang, localService });
   const all = [V('Stefanos', 'el-GR'), V('Google Ελληνικά', 'el-GR', false), V('Daniel', 'en-GB'), V('Greek US', 'el-US'), V('Catalan', 'ca-ES')];
   assert.equal(bestVoice(all, 'el-GR').name, 'Stefanos');
@@ -52,22 +59,36 @@ test('the voice is chosen by language: the same region first, a local voice befo
   assert.equal(bestVoice([V('Greek US', 'el-US')], 'el-GR').name, 'Greek US');
   assert.equal(bestVoice(all, 'en-GB').name, 'Daniel');
   assert.equal(bestVoice([V('underscore', 'el_GR')], 'el-GR').name, 'underscore');
-  assert.equal(bestVoice([V('Greek US', 'el-US'), V('Stefanos', 'el-GR')], 'en-US'), null, 'never another language');
+  assert.equal(bestVoice([V('Greek US', 'el-US'), V('Stefanos', 'el-GR')], 'en-US'), null, 'an English request does not get the Greek voice');
+  assert.equal(bestVoice(all, 'fr-FR'), null);
+  assert.equal(bestVoice([V('Greek', '')], 'el-GR').name, 'Greek', 'a voice without lang is trusted by its name');
+  assert.equal(bestVoice([V('English', '')], 'el-GR'), null, 'an unnamed language is never given Greek words');
   assert.equal(bestVoice([], 'el-GR'), null);
   assert.equal(bestVoice(undefined, 'el-GR'), null);
 });
 
-test('the browser voice is only for what the recordings cannot say, and a draft city never plays a bare greeting alone', () => {
-  const attr = { text: 'Καλησπέρα! Στην Κνωσό, παρακαλώ.', clips: 1, left: 22, draft: true };
-  assert.equal(fallback(attr), true, 'draft city, only Καλησπέρα recorded: the whole line goes to the browser');
-  assert.equal(fallback({ ...attr, left: 0 }), false, 'a line that is completely recorded is played as recorded');
-  assert.equal(fallback({ ...attr, draft: false }), false, 'recorded city, partly recorded line: the recordings alone, as before');
-  assert.equal(fallback({ ...attr, clips: 0, draft: false }), true, 'no recording at all: the browser voice, in any city');
-  assert.equal(fallback({ ...attr, outside: 1 }), false, 'a shout in the street is not a passenger line');
-  assert.equal(fallback({ ...attr, outside: 'soft' }), false);
-  assert.equal(fallback({ text: '   ', clips: 0 }), false);
-  assert.equal(fallback({ text: '', clips: 0, left: 0, draft: true }), false);
-  assert.equal(fallback(), false);
+test('only the place phrase is left after the parts that are recorded, never the greeting or the politeness around it', () => {
+  const cases = [
+    ['καλησπέρα! στην κνωσό, παρακαλώ', 'στην κνωσό'],
+    ['καλησπέρα! στα κτελ, στον σταθμό λιμένος, παρακαλώ', 'στα κτελ, στον σταθμό λιμένος'],
+    ['καλησπέρα. la palma, παρακαλώ. είναι στην οδό αγίου ραφαήλ', 'la palma'],
+    ['καλησπέρα. πανεπιστήμιο κρήτης, παρακαλώ. είναι στην οδό καλοκαιρινού ανδρ.', 'πανεπιστήμιο κρήτης'],
+    ['καλησπέρα! πάμε ούλωφ πάλμε 47;', 'ούλωφ πάλμε 47'],
+    ['καλησπέρα, ούλωφ πάλμε 47', 'ούλωφ πάλμε 47'],
+    ['παρακαλώ', ''],
+    ['παρακαλώ. είναι στην οδό βαγίας', ''],
+    ['είναι στην οδό βαγίας', ''],
+    ['ούλωφ πάλμε 47, παρακαλώ', 'ούλωφ πάλμε 47'],
+    ['47, παρακαλώ', '47'],
+    ['to knossos, please', 'knossos'],
+    ['to la palma (hotel), please. it\'s on βαγίας.', 'la palma'],
+    ['to knossos, please. it\'s on the street.', 'knossos'],
+    ['ελευθερίου βενιζέλου 216, please.', 'ελευθερίου βενιζέλου 216'],
+    ['', ''],
+    ['   ', ''],
+    [null, ''],
+  ];
+  for (const [rest, want] of cases) assert.equal(placeRemainder(rest), want, `${JSON.stringify(rest)} → ${JSON.stringify(want)}`);
 });
 
 test('the length of a spoken line grows with its words and is always usable', () => {
@@ -80,24 +101,56 @@ test('the list of voices arrives late, as on Chrome and Android, and the line wa
   await withEngine(synth, async () => {
     const speech = new Speech(), heard = [];
     assert.equal(speech.available, true);
-    speech.speak('Καλησπέρα! Στην Κνωσό, παρακαλώ.', 'el-GR', { onstart: () => heard.push('start'), onend: () => heard.push('end') });
+    assert.equal(speech.supports('el-GR'), false, 'no Greek voice yet');
+    speech.speak('Στην Κνωσό', 'el-GR', { onstart: () => heard.push('start'), onend: () => heard.push('end') });
     await tick();
     assert.equal(synth.made.length, 0, 'nothing is said before the voices are known');
-    synth.getVoices = () => [{ name: 'Stefanos', lang: 'el-GR', localService: true }, { name: 'Daniel', lang: 'en-GB', localService: true }];
+    synth.getVoices = () => [EL, EN];
     synth.fire('voiceschanged');
     await tick(10);
+    assert.equal(speech.supports('el-GR'), true);
     assert.equal(synth.made.length, 1);
     const u = synth.made[0];
-    assert.deepEqual([u.text, u.lang, u.voice.name, u.volume], ['Καλησπέρα! Στην Κνωσό, παρακαλώ.', 'el-GR', 'Stefanos', 1]);
+    assert.deepEqual([u.text, u.lang, u.voice.name, u.volume], ['Στην Κνωσό', 'el-GR', 'Stefanos', 1]);
     synth.start(u);
-    assert.deepEqual(heard, ['start']);
+    synth.end(u);
+    assert.deepEqual(heard, ['start', 'end']);
+  });
+});
+
+test('Greek words are never handed to an English voice (the American voice that spells every letter), and no voice means no words', async () => {
+  const synth = engine([{ name: 'Microsoft Zira Desktop', lang: 'en-US', localService: true }]);
+  await withEngine(synth, async () => {
+    const speech = new Speech(10), errors = [], heard = [];
+    assert.equal(speech.supports('el-GR'), false, 'an American English voice is not a Greek voice');
+    assert.equal(speech.supports('en-US'), true);
+    speech.speak('Στην Κνωσό', 'el-GR', { onstart: () => heard.push('start'), onerror: (e) => errors.push(e) });
+    await tick(25);
+    assert.deepEqual([synth.made.length, heard], [0, []], 'not a Greek syllable goes to the English voice');
+    assert.equal(synth.speaking, false);
+    assert.equal(synth.pending, false);
+    assert.equal(synth.cancelled, 0);
+    assert.equal(errors[0].error, 'voice-unavailable');
+    assert.equal(errors[0].quiet, true);
+    // even a caller that labels Greek as English does not get the American voice
+    speech.speak('Καλησπέρα! Στην Κνωσό, παρακαλώ.', 'en-GB', { onerror: (e) => errors.push(e) });
+    await tick(25);
+    assert.equal(synth.made.length, 0);
+    assert.equal(errors.length, 2);
+    // English words may go to the English voice, and only those
+    speech.speak('Knossos', 'en-GB', { onstart: () => heard.push('start'), onend: () => heard.push('end') });
+    await tick(25);
+    assert.equal(synth.made.length, 1);
+    const u = synth.made[0];
+    assert.deepEqual([u.text, u.lang, u.voice.name], ['Knossos', 'en-GB', 'Microsoft Zira Desktop']);
+    synth.start(u);
     synth.end(u);
     assert.deepEqual(heard, ['start', 'end']);
   });
 });
 
 test('a line that is cut off can neither start, end nor fail after the one that took its place', async () => {
-  const synth = engine([{ name: 'Stefanos', lang: 'el-GR', localService: true }]);
+  const synth = engine([EL]);
   await withEngine(synth, async () => {
     const speech = new Speech(), log = [];
     speech.speak('Πρώτη γραμμή.', 'el-GR', { onstart: () => log.push('one start'), onend: () => log.push('one end'), onerror: () => log.push('one error') });
@@ -126,7 +179,7 @@ test('a line that is cut off can neither start, end nor fail after the one that 
 });
 
 test('a voice that refuses a line reports it and leaves the engine ready for the next', async () => {
-  const synth = engine([{ name: 'Stefanos', lang: 'el-GR', localService: true }]);
+  const synth = engine([EL]);
   await withEngine(synth, async () => {
     const speech = new Speech(), heard = [];
     speech.speak('Καλησπέρα.', 'el-GR', { onend: () => heard.push('end'), onerror: (e) => heard.push('error ' + e.error) });
@@ -143,18 +196,19 @@ test('a voice that refuses a line reports it and leaves the engine ready for the
 
 test('without speechSynthesis there is nothing to speak with, and nothing throws', async () => {
   await withEngine(null, async () => {
-    const speech = new Speech(), heard = [];
+    const speech = new Speech(10), heard = [];
     assert.equal(speech.available, false);
+    assert.equal(speech.supports('el-GR'), false);
     speech.unlock();
     speech.cancel();
     speech.speak('Καλησπέρα.', 'el-GR', { onerror: (e) => heard.push(e.message) });
-    await tick(10);
+    await tick(25);
     assert.deepEqual(heard, ['no speech']);
   });
 });
 
 test('the tap on Play unlocks the engine once, with a silent blank', async () => {
-  const synth = engine([{ name: 'Stefanos', lang: 'el-GR', localService: true }]);
+  const synth = engine([EL]);
   await withEngine(synth, async () => {
     const speech = new Speech();
     speech.unlock();

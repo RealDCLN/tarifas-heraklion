@@ -19,8 +19,9 @@ const { Pieces, ROUND } = await import('../../game/pieces.js');
 const { Fares } = await import('../../game/fares.js');
 const { Way, called } = await import('../../game/way.js');
 const { SPAWNS } = await import('./roads.js');
-const { language, fallback } = await import('../../game/speech.js');
+const { language, placeRemainder } = await import('../../game/speech.js');
 const talk = (await import('./talk.js')).default;
+const names = JSON.parse(readFileSync(new URL('../../../public/voices/heraklion/names.json', import.meta.url), 'utf8'));
 const GREEK = /\p{Script=Greek}/u, ATH_EL = /Αθήνα|Αθηναί|Περιστέρι|Πάρνηθα|Σύνταγμα|Ομόνοια|Πλάκα|Ακρόπολη|Υμηττ/;
 
 const files = cut(graph, places, stops);
@@ -104,8 +105,10 @@ function aloud(text, where) {
   assert.match(text, GREEK, `${where}: not Greek: ${text}`);
   assert.doesNotMatch(text, ATH_EL, `${where}: Athens in Heraklion: ${text}`);
   assert.equal(language(text), 'el-GR', `${where}: not Greek voice: ${text}`);
-  assert.equal(fallback({ text, clips: 0, left: text.length, draft: talk.draft }), true, `${where}: not spoken when nothing is recorded`);
-  assert.equal(fallback({ text, clips: 1, left: 8, draft: talk.draft }), true, `${where}: a recorded greeting alone would leave out the place`);
+  assert.equal(language(text, 'anna'), 'el-GR', `${where}: not a Greek passenger voice: ${text}`);
+  const phrase = placeRemainder(text.toLowerCase());
+  assert.ok(phrase.length > 0 && phrase !== text.toLowerCase(), `${where}: no place phrase in ${text}`);
+  assert.doesNotMatch(phrase, ATH_EL, `${where}: Athens in the place phrase: ${phrase}`);
 }
 
 test('every famous place of Heraklion is asked for by its Greek name, aloud and with nothing of Athens in it', () => {
@@ -117,9 +120,11 @@ test('every famous place of Heraklion is asked for by its Greek name, aloud and 
   for (const [to, en] of PLACES) { // the places of doors.js are part of the amended famous list
     const dest = nav.places.famous.find((f) => f[1] === en);
     assert.ok(dest && dest[0] === to, `PLACES ${to} (${en}) is not a destination`);
+    assert.ok(names.famous[to], `no Greek place-name clip for PLACES «${to}»`);
     aloud(asks(to)[0], `PLACES ${to}`);
   }
   for (const [to, en] of nav.places.famous) {
+    assert.ok(names.famous[to], `no Greek place-name clip for famous «${to}» (tools/heraklion-voice-names.py)`);
     for (const form of asks(to)) {
       aloud(form, `famous ${to}`);
       assert.ok(form.includes(to.slice(1)), `${to}: ${form} does not name the place`);
@@ -138,6 +143,7 @@ test('landmarks and street addresses are asked for in Greek too, never by their 
     const text = asksPlace(name, called(nav.names[si])[0]);
     aloud(text, `landmark ${name}`);
     assert.ok(text.includes(name), `landmark ${name}: ${text}`);
+    assert.ok(names.landmarks[name], `no Greek name clip for landmark «${name}»`);
     landmarks++;
   }
   for (const a of nav.places.addresses) {
@@ -147,6 +153,7 @@ test('landmarks and street addresses are asked for in Greek too, never by their 
     const text = asksDoor(st[0], a[1], at);
     aloud(text, `address ${st[0]} ${a[1]}`);
     assert.ok(text.includes(`${st[0]} ${a[1]}`), `address ${st[0]} ${a[1]}: ${text}`);
+    assert.ok(names.streets[st[0]] && names.numbers[a[1]], `no Greek clip for address «${st[0]} ${a[1]}»`);
     doors++;
   }
   assert.ok(landmarks >= 20, `${landmarks} landmarks`);

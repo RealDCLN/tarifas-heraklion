@@ -1,38 +1,55 @@
-// The browser's own voice (Web Speech API) for passengers whose lines have no recording. A draft city such as Heraklion ships no
-// voice pack yet: a destination written only on the subtitle would never be heard. Recorded voices stay in audio.js; this is the fallback.
+// The browser's own voice (Web Speech API), only for the place phrase that neither the shared recordings nor the place-name clips cover.
+// A draft city such as Heraklion ships no voice pack yet: a destination written only on the subtitle would never be heard. Recorded voices stay
+// in audio.js; this is the fallback, and it never hands Greek words to a voice that does not speak Greek.
 
 const GREEK = /[\u0370-\u03ff\u1f00-\u1fff]/;
+const GREEK_VOICES = new Set(['anna', 'chrysa', 'stavros', 'miltiadis']); // src/game/cast.js: the voices of Greek passengers
 const WAIT = 450; // milliseconds to wait for the voices that Chrome and Android list only after they are asked for the first time
 const AGAIN = 80; // milliseconds after a cancel before the next utterance, for Chrome drops one that follows in the same tick
+const NAMED = { el: /greek|ελλην/i, en: /english|αγγλ/i }; // for a voice that gives no lang, only a name that says it
 
-/** The language a line is spoken in: Greek for Greek words, English for the English of a tourist. */
-export const language = (text) => (GREEK.test(String(text)) ? 'el-GR' : 'en-GB');
+/** The language a line is spoken in: the Greek of a Greek passenger (even when only digits or a Latin name are left), the English of a tourist. */
+export const language = (text, who) => {
+  if (who === 'sloane') return 'en-GB';
+  if (GREEK.test(String(text)) || GREEK_VOICES.has(who)) return 'el-GR';
+  return 'en-GB';
+};
 
 /** How many seconds a line takes to say, more or less. The browser does not tell, so this is only a little longer than most voices need. */
 export const seconds = (text) => Math.min(30, Math.max(1.2, 0.9 + String(text).length * 0.08));
 
 /**
- * Whether a line goes to the browser's voice instead of the recordings.
- * text: what is to be said. clips: recordings found for it. left: letters that no recording covers.
- * draft: a city with no recorded voice pack yet. outside: a voice of the street, not the passenger in the cab.
+ * What is left of a passenger's destination line after the recordings and place-name clips that cover it: only the place phrase itself, never the
+ * greeting or the politeness around it. rest: the key() form of the line (lower case, no trailing full stop). '' when nothing is left to say.
+ *   «Καλησπέρα! Στην Κνωσό, παρακαλώ.» with only Καλησπέρα recorded → «στην κνωσό»
+ *   «Καλησπέρα. La Palma, παρακαλώ. Είναι στην οδό …» with only Καλησπέρα recorded → «la palma»
+ *   «Καλησπέρα! Πάμε Ούλωφ Πάλμε 47;» with nothing recorded → «ούλωφ πάλμε 47»
+ *   «Καλησπέρα! Στην Κνωσό, παρακαλώ.» with Στην Κνωσό already played → «» (only παρακαλώ is left)
+ *   «To Knossos, please.» (a tourist) → «knossos»
  */
-export function fallback({ text = '', clips = 0, left = 0, draft = false, outside = false } = {}) {
-  if (outside || !String(text).trim()) return false;
-  if (clips && !left) return false; // completely recorded: the recordings
-  if (clips && !draft) return false; // partly recorded in a city with a pack: as before, the recordings alone
-  return true; // nothing recorded, or a draft city where the bare greeting alone would leave out the place
+export function placeRemainder(rest) {
+  let s = String(rest || '').trim();
+  if (!s) return '';
+  s = s.replace(/^(?:καλησπέρα|γεια σας|γεια σου|γεια|hello|hi|good (?:evening|morning|afternoon))[\s,.;:!?]*/iu, '');
+  s = s.replace(/^(?:πάμε|to|let'?s go)\s+/iu, '');
+  s = s.replace(/\s*,?\s*παρακαλώ(?!\p{L})[\s\S]*$/u, ''); // παρακαλώ, and the «Είναι στην οδό …» that follows a landmark's name
+  s = s.replace(/\s*\.?\s*είναι\s+(?:στην|στον|στη|στα|στο|στις|στους)(?!\p{L})[\s\S]*$/u, '');
+  s = s.replace(/[\s,]*\bplease\b[\s\S]*$/i, '');
+  s = s.replace(/\s*,?\s*it'?s on\b[\s\S]*$/i, '');
+  s = s.replace(/\s*\([^)]*\)\s*$/u, ''); // the kind of a landmark, as the English ask adds it: «La Palma (hotel)»
+  s = s.replace(/^[\s,.;:!?·-]+|[\s,.;:!?·-]+$/gu, '');
+  return /^(?:παρακαλώ|σας παρακαλώ|please)$/iu.test(s) ? '' : s;
 }
 
 const norm = (l) => String(l || '').trim().toLowerCase().replace(/_/g, '-');
 
-/** The best voice for a language: the same region first, then another region of the same language; a local voice before a remote one. */
+/** The best voice for a language: the same region first, then another region of the same language; a local voice before a remote one. Never another language. */
 export function bestVoice(voices, lang) {
   const want = norm(lang), stem = want.split('-')[0];
   let best = null, top = 0;
   for (const v of voices || []) {
     const l = norm(v?.lang);
-    if (!l) continue;
-    const fit = l === want ? 2 : l.split('-')[0] === stem ? 1 : 0;
+    const fit = l ? (l === want ? 2 : l.split('-')[0] === stem ? 1 : 0) : NAMED[stem]?.test(String(v?.name || '')) ? 1 : 0;
     if (!fit) continue;
     const score = fit * 2 + (v.localService !== false ? 1 : 0);
     if (score > top) best = v, top = score;
@@ -53,6 +70,9 @@ export class Speech {
   waiters = [];
   asked = new Set(); // languages for which the list of voices has already been waited for once
   failsafe = 0;
+  waitMs = WAIT;
+
+  constructor(wait = WAIT) { this.waitMs = wait; }
 
   get synth() {
     try { return globalThis.speechSynthesis || null; } catch { return null; }
@@ -79,7 +99,13 @@ export class Speech {
   wake() {
     for (const f of this.waiters.splice(0)) f();
   }
-  /** Resolves as soon as a voice for lang is known, or after WAIT: a missing voice must not hold the game. */
+  /** Whether a real voice for this language is known now. Greek is never given to an English voice, and no voice at all gets no words. */
+  supports(lang) {
+    if (!this.available) return false;
+    this.load();
+    return !!bestVoice(this.voices, lang);
+  }
+  /** Resolves as soon as a voice for lang is known, or after waitMs: a missing voice must not hold the game. */
   ready(lang) {
     this.load();
     if (bestVoice(this.voices, lang) || !this.available) return Promise.resolve();
@@ -94,7 +120,7 @@ export class Speech {
         this.waiters = this.waiters.filter((f) => f !== finish);
         resolve();
       };
-      const timer = setTimeout(finish, WAIT);
+      const timer = setTimeout(finish, this.waitMs);
       this.waiters.push(finish);
     });
   }
@@ -129,14 +155,17 @@ export class Speech {
   }
   /** Says text in lang. onstart, onend and onerror are called only while this utterance is still the current one. */
   speak(text, lang, { onstart, onend, onerror } = {}) {
+    // Greek words are only ever given to the Greek voice, however the caller labelled them.
+    const sayLang = GREEK.test(String(text)) ? 'el-GR' : lang;
+    if (sayLang !== lang) return this.speak(text, sayLang, { onstart, onend, onerror });
     this.cancel();
     const mine = ++this.token;
-    this.ready(lang).then(() => {
+    this.ready(sayLang).then(() => {
       if (mine !== this.token) return;
       const start = () => {
         if (mine !== this.token) return;
         const s = this.synth;
-        if (!s) return void onerror?.(new Error('no speech'));
+        if (!s) return void onerror?.(Object.assign(new Error('no speech'), { quiet: true, error: 'voice-unavailable' }));
         let over = false;
         const finish = (how, e) => {
           if (over || mine !== this.token) return;
@@ -148,10 +177,12 @@ export class Speech {
           else onerror?.(e);
         };
         try {
-          const voice = bestVoice(this.voices.length ? this.voices : this.refresh(), lang);
+          const voice = bestVoice(this.voices.length ? this.voices : this.refresh(), sayLang);
+          // no voice for this language: say nothing rather than let the default (often American English) voice spell Greek letters one by one
+          if (!voice) return void finish('onerror', Object.assign(new Error(`no ${sayLang} voice`), { quiet: true, error: 'voice-unavailable' }));
           const u = new globalThis.SpeechSynthesisUtterance(String(text));
-          u.lang = lang;
-          if (voice) u.voice = voice;
+          u.lang = sayLang;
+          u.voice = voice;
           u.volume = 1;
           u.onstart = () => { if (mine === this.token) onstart?.(); };
           u.onend = () => finish('onend');

@@ -1,8 +1,11 @@
-// Heraklion has no recorded voice pack yet: a destination without a recording is said by the browser's own voice, place name and all.
+// Heraklion has no recorded voice pack yet: its destination lines play the recorded words they have (Καλησπέρα, …) and the generated Greek
+// place-name clips after them, in one turn through WebAudio. Only a place phrase that no clip covers may go to a real Greek browser voice,
+// and when the device has no Greek voice nothing is said at all instead of an American voice spelling Greek letters one by one.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-process.env.CITY_ID = 'heraklion'; // before audio.js reads #talk: this is the draft city
+process.env.CITY_ID = 'heraklion'; // before audio.js reads #here and #talk: this is the draft city
 globalThis.location = new URL('http://localhost/?q=light');
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 const kept = new Map();
@@ -10,6 +13,8 @@ globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v)
 
 const { Sound } = await import('../../game/audio.js');
 const { TALK } = await import('#talk');
+const NAMES = JSON.parse(readFileSync(new URL('../../../public/voices/heraklion/names.json', import.meta.url), 'utf8'));
+const GREET = { url: 'voices/anna/el95.mp3', secs: 0.05 };
 const tick = (ms = 5) => new Promise((ok) => setTimeout(ok, ms));
 
 class FakeUtterance {
@@ -41,8 +46,9 @@ async function withEngine(synth, fn) {
     if (u) Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', u); else delete globalThis.SpeechSynthesisUtterance;
   }
 }
-/** A Sound without a loudspeaker: what plays through Web Audio is written down, not heard. */
-function set() {
+const node = () => ({ connect: (to) => to, frequency: {}, gain: {} });
+/** A Sound without a loudspeaker: what plays through Web Audio is written down, not heard. clips: whether the generated place-name clips are loaded. */
+function set({ clips = true, greet = true } = {}) {
   const s = new Sound(), played = [], ducked = [], reported = [];
   s.voice = {};
   s.master = { gain: { setTargetAtTime() {} } };
@@ -51,112 +57,219 @@ function set() {
   s.report = (what, more) => reported.push([what, more]);
   s.ctx = {
     state: 'running', currentTime: 0,
+    createGain: node, createBiquadFilter: node,
     createBuffer: (_, n, rate) => ({ duration: n / rate, getChannelData: () => new Float32Array(n) }),
-    createBufferSource: () => { const b = { connect() {}, start: () => played.push(b), stop() {}, end: () => b.onended?.() }; return b; },
+    createBufferSource: () => {
+      const b = { connect() {}, start: () => played.push(b), stop() {}, end: () => b.onended?.() };
+      return b;
+    },
   };
+  s.clip = async (c) => ({ duration: c.secs, url: c.url }); // no network, no decoding: the clip's own seconds and address
+  if (greet) s.learn('anna', 'Καλησπέρα.', GREET);
+  if (clips) s.addNames(NAMES);
   return { s, played, ducked, reported };
 }
+const ids = (list) => list.map((b) => b.url.split('/').pop().split('?')[0]);
 
-test('Heraklion is a draft city, and the Athens recordings cover only the greeting of a Heraklion destination', () => {
+test('Heraklion is a draft city, and its generated place-name clips exist for every destination kind', () => {
   assert.equal(TALK.draft, true);
-  const { s } = set();
-  s.learn('anna', 'Καλησπέρα.', { url: 'hello', secs: 1 }); // what the shared pack has for «Καλησπέρα! Στην Κνωσό, παρακαλώ.»
-  const text = 'Καλησπέρα! Στην Κνωσό, παρακαλώ.', list = s.clips(text, 'anna');
-  assert.ok(list.length > 0 && list.left > 0, 'only Καλησπέρα is recorded: the place name would be left out');
+  assert.ok(Object.keys(NAMES.famous).includes('στην Κνωσό'));
+  assert.ok(Object.keys(NAMES.landmarks).includes('La Palma'));
+  assert.ok(Object.keys(NAMES.streets).includes('Ούλωφ Πάλμε'));
+  assert.ok(Object.keys(NAMES.numbers).includes('47'));
+  assert.equal(Object.keys(NAMES.famous).length, 133);
+  assert.equal(Object.keys(NAMES.landmarks).length, 72);
+  for (const c of Object.values(NAMES).filter((v) => v && typeof v === 'object')) for (const [text, [id, secs]] of Object.entries(c)) {
+    assert.match(id, /^[0-9a-f]{16}$/, text);
+    assert.ok(secs > 0.2, `${text}: ${secs}`);
+  }
 });
 
-test('a Heraklion destination that has only the greeting recorded is said whole, in Greek, and not as the bare greeting', async () => {
+test('the recorded greeting plays first, then only the generated Greek place-name clip: not a whole-line TTS, not the bare greeting alone', async () => {
   const synth = engine();
   await withEngine(synth, async () => {
-    const { s, played, ducked } = set();
-    s.learn('anna', 'Καλησπέρα.', { url: 'hello', secs: 1 });
+    const { s, played, ducked } = set(), keep = [];
     const text = 'Καλησπέρα! Στην Κνωσό, παρακαλώ.';
-    const secs = s.say(text, 'anna');
-    assert.ok(secs > 1, `${secs} s`);
+    const secs = s.say(text, 'anna', undefined, keep);
     await tick();
-    assert.equal(played.length, 0, 'the recorded greeting is not played on its own');
-    assert.equal(synth.made.length, 1);
-    const u = synth.made[0];
-    assert.deepEqual([u.text, u.lang, u.voice.name, u.volume], [text, 'el-GR', 'Stefanos', 1], 'the whole line, place name and all, in Greek');
-    assert.equal(s.turn?.speech, true, 'the line is a turn of its own, so nothing talks over it');
-    assert.equal(ducked.at(-1), false, 'not yet speaking: the radio is still up');
-    synth.start(u);
-    assert.equal(ducked.at(-1), true, 'while it speaks the radio and the street go down');
-    assert.ok(s.left > 0, 'the talk waits for the browser voice');
-    synth.end(u);
+    assert.deepEqual(ids(keep), ['el95.mp3', NAMES.famous['στην Κνωσό'][0] + '.mp3'], 'recorded Καλησπέρα, then the Greek clip for «Στην Κνωσό»');
+    assert.equal(synth.made.length, 0, 'the browser voice is not used when the place clip is there');
+    assert.equal(played.length, 2);
+    assert.ok(secs >= GREET.secs + NAMES.famous['στην Κνωσό'][1], `${secs} s`);
+    assert.equal(s.turn?.speech, undefined, 'two clips, no browser speech');
+    assert.equal(ducked.at(-1), true, 'the radio and the street go down while they play');
+    assert.ok(s.left > 0, 'the turn is still going');
+    played.at(-1).end(); // last clip ended
     assert.deepEqual([s.turn, s.left, ducked.at(-1)], [null, 0, false]);
-    // a line that is completely covered by recordings would never get here: fallback says so (speech.test.js)
   });
 });
 
-test('a tourist\'s English destination is said in English, and a Greek one never gets the English voice', async () => {
+test('a landmark gets the recorded greeting plus its own Greek name clip, and an address gets greeting + street + number, in order', async () => {
   const synth = engine();
   await withEngine(synth, async () => {
     const { s } = set();
-    s.say('To Knossos, please.', 'sloane');
+    const lm = [], ad = [], an = [];
+    s.say('Καλησπέρα. La Palma, παρακαλώ. Είναι στην οδό Αγίου Ραφαήλ.', 'anna', undefined, lm);
     await tick();
-    const en = synth.made[0];
-    assert.deepEqual([en.text, en.lang, en.voice.name], ['To Knossos, please.', 'en-GB', 'Daniel']);
-    synth.end(en);
-    s.say('Καλησπέρα! Στην Κνωσό, παρακαλώ.', 'sloane');
+    assert.deepEqual(ids(lm), ['el95.mp3', NAMES.landmarks['La Palma'][0] + '.mp3']);
+    s.say('Καλησπέρα! Πάμε Ούλωφ Πάλμε 47;', 'anna', undefined, ad);
     await tick();
-    const el = synth.made[1];
-    assert.deepEqual([el.lang, el.voice.name], ['el-GR', 'Stefanos'], 'Greek words get the Greek voice, whoever the passenger is');
-    synth.end(el);
+    assert.deepEqual(ids(ad), ['el95.mp3', NAMES.streets['Ούλωφ Πάλμε'][0] + '.mp3', NAMES.numbers['47'][0] + '.mp3'], 'no «πάμε» clip, just greeting, street and number');
+    s.say('Καλησπέρα, Ανδρέα Παπανδρέου 123.', 'anna', undefined, an);
+    await tick();
+    assert.deepEqual(ids(an), ['el95.mp3', NAMES.streets['Ανδρέα Παπανδρέου'][0] + '.mp3', NAMES.numbers['123'][0] + '.mp3']);
+    assert.equal(synth.made.length, 0, 'all of it comes from real clips');
   });
 });
 
-test('the next line cuts off the browser voice; a mute, a pause or a hush does too, and an error does not hang the turn', async () => {
+test('with no Greek voice on the device, nothing Greek goes to the English voice: recorded clips play, the rest stays silent', async () => {
+  const synth = engine([{ name: 'Microsoft Zira Desktop', lang: 'en-US', localService: true }]);
+  await withEngine(synth, async () => {
+    // 1. a known place: Greek clips, no browser voice
+    const known = set(), kk = [];
+    known.s.say('Καλησπέρα! Στην Κνωσό, παρακαλώ.', 'anna', undefined, kk);
+    await tick();
+    assert.deepEqual(ids(kk), ['el95.mp3', NAMES.famous['στην Κνωσό'][0] + '.mp3']);
+    // 2. an unknown place with only the recorded greeting: the greeting is heard, no English voice spells «στην καινούργια πλατεία»
+    const { s, played } = set({ clips: false }), keep = [];
+    s.say('Καλησπέρα! Στην Καινούργια Πλατεία, παρακαλώ.', 'anna', undefined, keep);
+    await tick(220);
+    assert.deepEqual(ids(keep), ['el95.mp3'], 'the recorded greeting still plays');
+    assert.equal(synth.made.length, 0, 'no American voice is ever handed Greek words');
+    assert.equal(synth.cancelled, 0);
+    played.at(-1).end();
+    assert.equal(s.turn, null);
+    // 3. an unknown place with nothing recorded and no Greek voice: nothing is spoken, and nothing throws
+    const bare = set({ clips: false, greet: false });
+    assert.equal(bare.s.say('Καλησπέρα! Στην Καινούργια Πλατεία, παρακαλώ.', 'anna'), 0);
+    await tick(50);
+    assert.equal(synth.made.length, 0);
+  });
+});
+
+test('with a real Greek voice, only the place phrase that no clip covers is spoken, after the recorded greeting', async () => {
+  const synth = engine([{ name: 'Stefanos', lang: 'el-GR', localService: true }]);
+  await withEngine(synth, async () => {
+    const { s, played, ducked } = set({ clips: false }), keep = [];
+    const text = 'Καλησπέρα! Στην Καινούργια Πλατεία, παρακαλώ.';
+    const secs = s.say(text, 'anna', undefined, keep);
+    assert.ok(secs > 1, `${secs} s: includes the place phrase`);
+    await tick(30);
+    assert.equal(synth.made.length, 0, 'the greeting plays first; the place phrase waits for it to finish');
+    await tick(220);
+    assert.deepEqual(ids(keep), ['el95.mp3']);
+    assert.equal(synth.made.length, 1);
+    const u = synth.made[0];
+    assert.deepEqual([u.text, u.lang, u.voice.name], ['στην καινούργια πλατεία', 'el-GR', 'Stefanos'], 'only the place phrase, in Greek, not the whole sentence');
+    assert.ok(!/καλησπέρα|παρακαλώ/.test(u.text));
+    synth.start(u);
+    assert.equal(ducked.at(-1), true);
+    assert.ok(s.left > 0);
+    synth.end(u);
+    assert.deepEqual([s.turn, s.left, ducked.at(-1)], [null, 0, false]);
+  });
+});
+
+test('a line with no recorded words at all speaks only its place phrase, and a tourist\'s English only the English place name', async () => {
+  const synth = engine([{ name: 'Stefanos', lang: 'el-GR', localService: true }, { name: 'Microsoft Zira Desktop', lang: 'en-US', localService: true }]);
+  await withEngine(synth, async () => {
+    const bare = set({ clips: false, greet: false });
+    bare.s.say('Καλησπέρα! Στην Καινούργια Πλατεία, παρακαλώ.', 'anna');
+    await tick();
+    assert.equal(synth.made.length, 1);
+    assert.equal(synth.made[0].text, 'στην καινούργια πλατεία');
+    synth.end(synth.made[0]);
+    const tourist = set({ clips: false, greet: false });
+    tourist.s.say('To Knossos, please.', 'sloane');
+    await tick();
+    assert.equal(synth.made.length, 2);
+    const en = synth.made[1];
+    assert.deepEqual([en.text, en.lang, en.voice.name], ['knossos', 'en-GB', 'Microsoft Zira Desktop']);
+    synth.end(en);
+  });
+});
+
+test('the generated place-name clips still play when the shared recordings are not loaded', async () => {
   const synth = engine();
   await withEngine(synth, async () => {
-    const { s, played, ducked, reported } = set();
-    s.say('Καλησπέρα! Στην Κνωσό, παρακαλώ.', 'anna');
+    const { s } = set({ clips: true, greet: false }), keep = [];
+    s.say('Καλησπέρα! Στην Κνωσό, παρακαλώ.', 'anna', undefined, keep);
     await tick();
-    synth.start();
-    const first = synth.made[0];
-    s.say('Γεια σας, πάμε στην Κνωσό;', 'anna');
-    synth.end(first); // stale: the first line was cut off, it cannot end the second
-    assert.equal(s.turn?.speech, true, 'the second line is still the turn');
-    await tick(120); // the short pause after cancelling
-    assert.equal(synth.made.length, 2);
-    assert.equal(synth.made[1].text, 'Γεια σας, πάμε στην Κνωσό;');
-    assert.ok(synth.cancelled >= 1, 'the browser was told to stop the first');
-    synth.fail('not-allowed');
-    assert.deepEqual([s.turn, ducked.at(-1), played.length], [null, false, 0]);
-    assert.ok(reported.some(([what, more]) => what === 'fault' && /not-allowed/.test(more.why)), JSON.stringify(reported));
-
-    // mute: nothing is said, and a line already speaking is cut off
-    s.say('Καλησπέρα! Στην Κνωσό, παρακαλώ.', 'anna');
+    assert.deepEqual(ids(keep), [NAMES.famous['στην Κνωσό'][0] + '.mp3'], 'the place name is heard even without Καλησπέρα');
+    const ad = set({ clips: true, greet: false }), keep2 = [];
+    ad.s.say('Καλησπέρα! Πάμε Ούλωφ Πάλμε 47;', 'anna', undefined, keep2);
     await tick();
-    synth.start();
-    s.quiet(true);
-    assert.deepEqual([s.turn, s.mute], [null, true]);
-    await tick(10);
-    const before = synth.made.length;
-    assert.equal(s.say('Καλησπέρα! Στην Κνωσό, παρακαλώ.', 'anna'), 0);
-    await tick(10);
-    assert.equal(synth.made.length, before, 'muted: the browser is not asked to say a word');
-    s.quiet(false);
-
-    // pause: the film holds its breath, and so does the browser voice
-    s.say('Καλησπέρα! Στην Κνωσό, παρακαλώ.', 'anna');
-    await tick();
-    synth.start();
-    s.pause(true);
-    assert.equal(s.turn, null);
-    await tick(10);
-    const parked = synth.made.length;
-    s.say('Καλησπέρα! Στην Κνωσό, παρακαλώ.', 'anna');
-    await tick(10);
-    assert.equal(synth.made.length, parked, 'while the film runs, no browser voice');
-    s.pause(false);
-
-    // hush: the driver speaks or the ride ends, and the passenger stops
-    s.say('Καλησπέρα! Στην Κνωσό, παρακαλώ.', 'anna');
-    await tick();
-    synth.start();
-    s.hushNow();
-    assert.equal(s.turn, null);
-    assert.equal(ducked.at(-1), false);
+    assert.deepEqual(ids(keep2), [NAMES.streets['Ούλωφ Πάλμε'][0] + '.mp3', NAMES.numbers['47'][0] + '.mp3'], 'and so are street and number');
+    assert.equal(synth.made.length, 0);
   });
+});
+
+test('the next line, a hush, mute or pause cuts off a place phrase that is still waiting for the clips or speaking', async () => {
+  const synth = engine([{ name: 'Stefanos', lang: 'el-GR', localService: true }]);
+  await withEngine(synth, async () => {
+    // pending tail timer: cut before the greeting ends
+    const one = set({ clips: false });
+    one.s.say('Καλησπέρα! Στην Καινούργια Πλατεία, παρακαλώ.', 'anna');
+    await tick(40);
+    one.s.hushNow();
+    await tick(200);
+    assert.equal(synth.made.length, 0, 'the waiting place phrase is never started after a hush');
+    assert.equal(one.s.turn, null);
+    // a new line replaces the old tail
+    const two = set({ clips: false });
+    two.s.say('Καλησπέρα! Στην Καινούργια Πλατεία, παρακαλώ.', 'anna');
+    await tick(20);
+    two.s.say('Καλησπέρα! Σε Άλλο Μέρος, παρακαλώ.', 'anna');
+    await tick(230);
+    assert.equal(synth.made.length, 1, 'only the second line speaks');
+    assert.equal(synth.made[0].text, 'σε άλλο μέρος');
+    synth.start(synth.made[0]);
+    two.s.quiet(true); // mute while the place phrase speaks
+    assert.deepEqual([two.s.turn, two.s.mute], [null, true]);
+    synth.end(synth.made[0]); // stale end cannot revive anything
+    two.s.quiet(false);
+    // pause while it is speaking
+    const three = set({ clips: false });
+    three.s.say('Καλησπέρα! Στην Καινούργια Πλατεία, παρακαλώ.', 'anna');
+    await tick(230);
+    assert.equal(synth.made.length, 2);
+    synth.start(synth.made[1]);
+    three.s.pause(true);
+    assert.equal(three.s.turn, null);
+    assert.equal(three.s.paused, true);
+    three.s.pause(false);
+  });
+});
+
+test('a direction or other line is never read out by the browser: only the recordings it has', async () => {
+  const synth = engine([{ name: 'Stefanos', lang: 'el-GR', localService: true }]);
+  await withEngine(synth, async () => {
+    const { s } = set({ clips: false }), keep = [];
+    s.learn('anna', 'Εδώ δεξιά.', { url: 'voices/anna/right.mp3', secs: 0.05 });
+    s.say('Εδώ δεξιά στη Σταδίου, και αμέσως αριστερά.', 'anna', undefined, keep);
+    await tick(220);
+    assert.deepEqual(ids(keep), ['right.mp3'], 'the recorded part plays');
+    assert.equal(synth.made.length, 0, 'the missing street name of a direction is not handed to browser TTS');
+  });
+});
+
+test('loadNames reads the list once and adds the place-name clips to every Greek voice', async () => {
+  const was = globalThis.fetch, asked = [];
+  globalThis.fetch = async (url) => (asked.push(String(url)), new Response(JSON.stringify(NAMES), { status: 200, headers: { 'content-type': 'application/json' } }));
+  try {
+    const { s } = set({ clips: false, greet: false });
+    const data = await s.loadNames();
+    assert.equal(data, s.names);
+    assert.equal(asked.length, 1);
+    assert.ok(asked[0].endsWith('/voices/heraklion/names.json'), asked[0]);
+    for (const who of ['anna', 'chrysa', 'stavros', 'miltiadis']) {
+      assert.equal(s.cast[who].get('στην κνωσό').url.endsWith(NAMES.famous['στην Κνωσό'][0] + '.mp3'), true, who);
+      assert.equal(s.cast[who].get('47').url.endsWith(NAMES.numbers['47'][0] + '.mp3'), true, who);
+    }
+    assert.equal(s.cast.sloane, undefined, 'Greek clips are only for the Greek voices');
+    await s.loadNames();
+    assert.equal(asked.length, 1, 'read once');
+  } finally {
+    globalThis.fetch = was;
+  }
 });
