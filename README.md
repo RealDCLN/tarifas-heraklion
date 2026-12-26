@@ -58,13 +58,13 @@ Heraklion is at `/` · Athens is at [/athens](https://tarifas-heraklion.vercel.a
 - **Performance, SEO and PWA**:
   - Cache headers, Greek 404, 308 redirects, metadata and JSON-LD, manifest and static `/aporrito`.
   - Solo talking UI fixes, and real static `/nea` news with 13 items.
-- **Checks and sync**: `npm run hygiene` guards public-repo hygiene, CI runs tests and build, and a workflow runs every two hours (`sync-upstream.yml`) to merge `upstream/main` only when hygiene, tests and build pass; conflicts or failures update the open `upstream-sync` issue in place.
+- **Checks and sync**: `npm run hygiene` guards public-repo hygiene and CI runs tests and build. A workflow runs every two hours (`sync-upstream.yml`): `tools/fork/sync.mjs` builds the next tree from the latest `upstream/main` with `git merge-tree` and applies the fork overlay (`tools/fork/overlay.json`, `tools/fork/resolve/*.mjs`); only a clean, resolved result that passes hygiene, tests and build is pushed as one merge commit to `main`. Conflicts or failures push nothing and update the open `upstream-sync` issue in place. This fork is an independent Heraklion edition — its draft upstream PR #417 was closed unmerged — see [docs/upstream-sync.md](docs/upstream-sync.md).
 - **From upstream, untouched by this fork**: Thessaloniki, real cars, passes, multi-city admin and spoken turns all come from upstream merges — see [the upstream repo](https://github.com/christosporios/tarifas).
 
 ## Docs and development
 
 - [docs/heraklion.md](docs/heraklion.md) — full map rebuild, coordinates, details and honest limits.
-- [docs/upstream-pr.md](docs/upstream-pr.md) — plan for offering Heraklion upstream.
+- [docs/upstream-sync.md](docs/upstream-sync.md) — how the fork keeps up with upstream through the overlay sync (manifest, resolvers, workflow; the draft upstream PR #417 was closed unmerged).
 - [docs/free-multiplayer.md](docs/free-multiplayer.md) — play with friends from your PC for free: `npm run friends` prints one temporary link they open in a browser (no account or install for them).
 - [CREDITS.md](CREDITS.md) — attribution, licences and data credits.
 - [AGENTS.md](AGENTS.md) — working rules, public-repo safety and checks.

@@ -1,8 +1,11 @@
 name: sync upstream
 
-# Keeps this fork close to christosporios/tarifas. Every two hours it tries to merge upstream/main into main.
-# A clean merge that still passes the tests and builds is pushed (Vercel then redeploys); conflicts or a failed
-# check open or update in place an issue labelled upstream-sync with what needs a hand. Run it by hand from the Actions tab too.
+# Keeps this fork close to christosporios/tarifas through the fork overlay sync engine (tools/fork/sync.mjs).
+# Every two hours (and on manual dispatch) git merge-tree builds a candidate merge tree, the rules and resolver hooks in
+# tools/fork/overlay.json settle fork-owned conflicts automatically, and the result is applied as a two-parent merge
+# commit (no rebase, no replaying the map pieces). Hygiene, tests and the production solo build must pass before main
+# is pushed and Vercel redeploys. Unresolved conflicts or a failed check open or update in place the issue labelled
+# upstream-sync with what needs a hand.
 on:
   schedule:
     - cron: '23 */2 * * *'
@@ -29,8 +32,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Merge upstream/main
-        id: merge
+      - name: Sync upstream/main with the fork overlay
+        id: sync
         env:
           UPSTREAM: https://github.com/christosporios/tarifas.git
         run: |
@@ -48,52 +51,55 @@ jobs:
             git fetch --no-tags --unshallow origin main || true
             git fetch --no-tags --unshallow upstream main || true
           fi
-          if git merge-base --is-ancestor upstream/main HEAD; then
-            echo "Already up to date with upstream/main."
-            echo "state=uptodate" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "upstream/main has $(git rev-list --count HEAD..upstream/main) new commit(s)."
-          if git merge --no-ff --no-edit upstream/main > /tmp/merge.log 2>&1; then
-            echo "Merged upstream/main cleanly."
+          before=$(git rev-parse HEAD)
+          rm -f /tmp/report.md /tmp/sync.log
+          set +e
+          node tools/fork/sync.mjs --upstream upstream/main --apply --report /tmp/report.md > /tmp/sync.log 2>&1
+          code=$?
+          set -e
+          cat /tmp/sync.log
+          after=$(git rev-parse HEAD)
+          if [ "$code" -eq 0 ] && [ "$before" != "$after" ]; then
             echo "state=merged" >> "$GITHUB_OUTPUT"
+            echo "Merged upstream/main into main as $after."
+          elif [ "$code" -eq 0 ]; then
+            echo "state=uptodate" >> "$GITHUB_OUTPUT"
+            echo "Already up to date with upstream/main."
           else
-            files=$(git diff --name-only --diff-filter=U || true)
-            git merge --abort || true
-            {
-              echo "The automatic upstream sync could not merge \`christosporios/tarifas@main\` into \`main\`."
-              echo
-              echo "Conflicted files:"
-              echo '```'
-              echo "$files"
-              echo '```'
-              echo
-              echo "Merge output:"
-              echo '```'
-              tail -n 40 /tmp/merge.log || true
-              echo '```'
-            } > /tmp/report.md
             echo "state=conflict" >> "$GITHUB_OUTPUT"
-            echo "Merge conflicts; the report is in /tmp/report.md."
+            if [ ! -s /tmp/report.md ]; then
+              {
+                echo "The automatic upstream sync could not merge \`christosporios/tarifas@main\` into \`main\`."
+                echo
+                echo "tools/fork/sync.mjs exited with code $code."
+                echo
+                echo '```'
+                tail -n 80 /tmp/sync.log || true
+                echo '```'
+              } > /tmp/report.md
+            fi
+            echo "Sync needs attention (exit $code); the report is in /tmp/report.md."
           fi
-      - name: Test and build the merged tree
-        if: steps.merge.outputs.state == 'merged'
+      - name: Test and build the synced tree
+        if: steps.sync.outputs.state == 'merged'
         env:
           NEXT_PUBLIC_SOLO: '1'
           SITE_URL: https://tarifas-heraklion.vercel.app
           NEXT_TELEMETRY_DISABLED: '1'
         run: |
           set -o pipefail
+          rm -f /tmp/build.log
           node tools/check-public.mjs 2>&1 | tee -a /tmp/build.log
           npm ci --no-audit --no-fund 2>&1 | tee -a /tmp/build.log
           npm test 2>&1 | tee -a /tmp/build.log
           npm run build 2>&1 | tee -a /tmp/build.log
       - name: Push to main
-        if: success() && steps.merge.outputs.state == 'merged'
+        if: success() && steps.sync.outputs.state == 'merged'
         run: |
-          git push origin HEAD:main
+          set -o pipefail
+          git push origin HEAD:main 2>&1 | tee -a /tmp/build.log
       - name: Report what needs attention
-        if: failure() || steps.merge.outputs.state == 'conflict'
+        if: failure() || steps.sync.outputs.state == 'conflict'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -103,17 +109,23 @@ jobs:
             echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo "Upstream commit: https://github.com/christosporios/tarifas/commit/$(git rev-parse upstream/main 2>/dev/null || echo main)"
             echo
-            if [ "${{ steps.merge.outputs.state }}" = "conflict" ]; then
-              cat /tmp/report.md
-            else
-              echo "The merge was clean, but the tests or the build of the fork failed."
+            if [ "${{ steps.sync.outputs.state }}" = "conflict" ]; then
+              cat /tmp/report.md 2>/dev/null || echo "The sync reported unresolved conflicts, but no report file was written."
+            elif [ -s /tmp/build.log ]; then
+              echo "The sync merged in CI, but a check (hygiene, tests, build) or the push failed."
               echo
               echo '```'
-              tail -n 80 /tmp/build.log 2>/dev/null || true
+              tail -n 80 /tmp/build.log || true
+              echo '```'
+            else
+              echo "The sync workflow failed before a report could be written."
+              echo
+              echo '```'
+              tail -n 80 /tmp/sync.log 2>/dev/null || true
               echo '```'
             fi
             echo
-            echo "The fork stays as is; nothing was pushed or deployed."
+            echo "The fork stays as it is; nothing was pushed or deployed."
             echo
             echo "_This issue is updated in place on later sync runs (latest run above); it is not commented on again._"
           } > /tmp/issue.md

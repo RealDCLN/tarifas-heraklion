@@ -7,6 +7,8 @@
 
 This repository is a fork of it, made for Heraklion, Crete. It is not affiliated with or endorsed by the original author. Almost all of the engine, the game logic, the writing, the voices, the models and the visual design come from the upstream repository; the Heraklion edition adds the city and the changes listed in the [README](README.md). Upstream's Thessaloniki (built map, street speech, marches) and real-car models arrived in the 26 December 2026 merge and remain upstream work.
 
+The fork is its own independent Heraklion edition, not a pending upstream contribution: its draft upstream pull request (#417) was closed without being merged. Later upstream work arrives through the automated overlay sync described in [docs/upstream-sync.md](docs/upstream-sync.md), and upstream's attribution stays here.
+
 **Upstream licence: none was declared.** As of 26 December 2026 the upstream repository has no `LICENSE` file, which means the code and assets there remain © their authors with all rights reserved. Forking on GitHub is allowed by GitHub's terms, but if you plan to publish, redistribute or commercialise this fork beyond what GitHub's terms allow, ask the original author for permission or a licence first. If you do not have it, do not present the original's brand, artwork or recorded voices as your own.
 
 `package.json` says `UNLICENSED` for that reason: this fork does not grant a licence to the upstream work either.
@@ -17,6 +19,7 @@ This repository is a fork of it, made for Heraklion, Crete. It is not affiliated
 - Fork brand artwork and tooling: `tools/icon.svg` (the fork's Heraklion cab and ΤΑΡΙΦΑΣ / ΗΡΑΚΛΕΙΟ logo) and `tools/brand.mjs`, which draws the app/PWA icons and favicon from it and the Athens share card `public/icons/share-athens.jpg` over the tracked Athens screenshot. The Heraklion share card (`public/icons/share.jpg`), first-page pictures and `/odigos` pictures come from the local `data/raw/heraklion/make-images.cjs`.
 - Heraklion street content and audio: the curated real shop/business list and shop boards (`tools/cities/heraklion-shops-data.mjs`, `tools/cities/heraklion-shops.mjs`), street life and Christmas decorations (`src/cities/heraklion/life.js`), weekly markets/night checks/bells, the draft passenger talk and Cretan dialect (`src/cities/heraklion/talk.js`), the map "you are here" locator (`src/ui/locate.js`) and generated Greek place-name and line clips (`public/voices/heraklion/`, `tools/heraklion-voice-names.py`).
 - Removing the original author's social accounts, contact address, advertising page and server scripts, making Heraklion the first city, and adding this attribution.
+- The overlay upstream sync (`tools/fork/sync.mjs`, `tools/fork/overlay.json`, `tools/fork/resolve/*.mjs`, `.github/workflows/sync-upstream.yml`), which merges new upstream work into `main` without rebasing and keeps Heraklion-first, the solo edition, fork cleanup and attribution; see [docs/upstream-sync.md](docs/upstream-sync.md).
 - These additions are offered under the same terms as the upstream work (no separate licence).
 
 ## Data and assets
