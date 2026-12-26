@@ -1,11 +1,11 @@
 name: sync upstream
 
-# Keeps this fork close to christosporios/tarifas. Every six hours it tries to merge upstream/main into main.
+# Keeps this fork close to christosporios/tarifas. Every two hours it tries to merge upstream/main into main.
 # A clean merge that still passes the tests and builds is pushed (Vercel then redeploys); conflicts or a failed
-# check open or update an issue labelled upstream-sync with what needs a hand. Run it by hand from the Actions tab too.
+# check open or update in place an issue labelled upstream-sync with what needs a hand. Run it by hand from the Actions tab too.
 on:
   schedule:
-    - cron: '17 */6 * * *'
+    - cron: '23 */2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -106,13 +106,17 @@ jobs:
             if [ "${{ steps.merge.outputs.state }}" = "conflict" ]; then
               cat /tmp/report.md
             else
-              echo "The merge was clean, but the tests or the build of the fork failed. Nothing was pushed or deployed."
+              echo "The merge was clean, but the tests or the build of the fork failed."
               echo
               echo '```'
               tail -n 80 /tmp/build.log 2>/dev/null || true
               echo '```'
             fi
+            echo
+            echo "The fork stays as is; nothing was pushed or deployed."
+            echo
+            echo "_This issue is updated in place on later sync runs (latest run above); it is not commented on again._"
           } > /tmp/issue.md
           gh label create --repo "$GITHUB_REPOSITORY" upstream-sync --color FBCA04 --description "Automatic upstream sync needs attention" --force || true
           num=$(gh issue list --repo "$GITHUB_REPOSITORY" --label upstream-sync --state open --limit 1 --json number --jq '.[0].number')
-          if [ -n "$num" ]; then gh issue comment --repo "$GITHUB_REPOSITORY" "$num" --body-file /tmp/issue.md; else gh issue create --repo "$GITHUB_REPOSITORY" --title "Upstream sync needs attention" --label upstream-sync --body-file /tmp/issue.md; fi
+          if [ -n "$num" ]; then gh issue edit "$num" --repo "$GITHUB_REPOSITORY" --body-file /tmp/issue.md; else gh issue create --repo "$GITHUB_REPOSITORY" --title "Upstream sync needs attention" --label upstream-sync --body-file /tmp/issue.md; fi

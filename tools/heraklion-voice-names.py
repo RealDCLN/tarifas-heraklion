@@ -1,16 +1,24 @@
-"""Records the Greek place-name clips that Heraklion passengers say after the lines already recorded: a draft city has no voice pack of its own,
-so the browser used to read whole sentences, and with no Greek system voice it spelled Greek letters in an American voice.
+"""Records the clips of Heraklion's draft speech: the Greek place-name clips that passengers say after the lines already recorded, and the
+city's own lines (Cretan forms of shared lines, its talks, tourist lines, openers and souvlaki lines) that had no recording at all.
 
-Writes public/voices/heraklion/<id>.mp3 and public/voices/heraklion/names.json, read by src/game/audio.js (addNames/loadNames).
-Needs gTTS (Greek), ffmpeg/ffprobe (32 kbps mono MP3, 24 kHz), Node.js (to read PLACES from doors.js), and no API key:
+A draft city has no voice pack of its own, so the browser used to read whole sentences, and with no Greek system voice it spelled Greek letters in
+an American voice. Now the place names are Greek clips and so are the city's own words; nothing is left to the browser except a place phrase
+that no clip covers.
+
+Writes public/voices/heraklion/<id>.mp3, names.json and lines.json, read by src/game/audio.js (addNames/loadNames, addLines/loadLines).
+Needs gTTS (Greek el and English en-GB), ffmpeg/ffprobe (32 kbps mono MP3, 24 kHz), Node.js (to read PLACES and src/cities/heraklion/talk.js),
+and no API key:
   python -m pip install gTTS
   python tools/heraklion-voice-names.py            (reuse clips already here, record the missing ones)
   python tools/heraklion-voice-names.py --force    (record everything again)
   python tools/heraklion-voice-names.py --head     (read the map from git HEAD, for when the working copy is being rebuilt)
 
-The clips are the place phrases of the map's famous places and doors.js PLACES, the landmark names, and the street names and house numbers of the
-addresses. Each entry in names.json is [id, seconds]; ids are stable for a given voice and text, so a clip that is already there is not recorded
-twice. The spoken text of Latin names is written in Greek letters (READ_* below), so the Greek voice never has to read Latin or an English name.
+names.json holds the place phrases of the map's famous places and doors.js PLACES, the landmark names, and the street names and house numbers of
+the addresses. lines.json holds the city's own lines in `el` (Greek voice, played by every Greek passenger voice) and `en` (English voice,
+played by the tourist voice): every Cretan `dialect` value, the `swap` values, the `say` lines and ask replies of its `talks` (el) and `tourist`
+(en), its `openers` (el) and `openersEn` (en), and its `snack` remarks and lines. Receipt `remarks` and advice `go` lines are written, not spoken.
+Each entry is [id, seconds]; ids are stable for a given language and text, so a clip that is already there is not recorded twice. The spoken
+text of Latin names and words is written in Greek letters (READ_* and READ_LINE_EL below), so a voice never has to read another script.
 """
 import hashlib
 import io
@@ -27,10 +35,21 @@ from gtts import gTTS
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'public', 'voices', 'heraklion')
 VOICE = 'el'  # gTTS Greek voice
+VOICE_EN = 'en-GB'  # gTTS English voice for the tourist's lines in lines.json (tts lang en, tld co.uk)
 RATE = 24000
 BITRATE = 32000
 FORCE = '--force' in sys.argv
 HEAD = '--head' in sys.argv
+
+# Latin words in the Greek lines, as the Greek voice says them (src/cities/heraklion/talk.js: Latin names, acronyms, units).
+READ_LINE_EL = {
+    'FORTH': 'Φορθ',
+    'GPS': 'τζι πι ες',
+    'VOAK': 'Βόακ',
+    'OFI': 'Όφι',
+    'PAGNI': 'Παγνή',
+    'KTEL': 'Κτελ',
+}
 
 # Latin words inside Greek phrases, as a Greek voice says them.
 READ_FAMOUS = {
@@ -181,6 +200,36 @@ def places_js():
     return json.loads(out)
 
 
+def lines_js():
+    """What Heraklion says in its own words, from src/cities/heraklion/talk.js: Greek (el) for the Greek voices and English (en) for the tourist voice."""
+    code = r"""import t from './src/cities/heraklion/talk.js';
+const GREEK = /[\u0370-\u03ff\u1f00-\u1fff]/;
+const el = new Set(), en = new Set();
+const collect = (talk, at, out) => {
+  for (const pair of talk.say || []) if (pair && pair[at]) out.add(pair[at]);
+  for (const branch of talk.ask || []) for (const pair of branch[1] || []) if (pair && pair[at]) out.add(pair[at]);
+};
+for (const v of Object.values(t.dialect || {})) el.add(v);
+for (const v of Object.values(t.swap || {})) (GREEK.test(v) ? el : en).add(v);
+for (const x of t.talks || []) collect(x, 0, el);
+for (const x of t.tourist || []) collect(x, 1, en);
+for (const o of t.openers || []) if (o.el) el.add(o.el);
+for (const o of t.openersEn || []) if (o.en) en.add(o.en);
+for (const r of (t.snack && t.snack.remarks) || []) {
+  const s = r.say;
+  if (Array.isArray(s)) { if (GREEK.test(String(s[0] || ''))) el.add(s[0]); if (s[1] && !GREEK.test(String(s[1]))) en.add(s[1]); }
+}
+for (const arr of Object.values((t.snack && t.snack.say) || {})) for (const line of arr) if (GREEK.test(String(line))) el.add(line);
+console.log(JSON.stringify({ el: [...el].sort(), en: [...en].sort() }));"""
+    out = subprocess.run(['node', '--input-type=module', '-e', code], cwd=ROOT, capture_output=True, check=True, env={**os.environ, 'CITY_ID': 'heraklion'}).stdout.decode('utf8')
+    return json.loads(out)
+
+
+def read_line_el(text):
+    """The Greek voice reads Greek: Latin words and acronyms are written out (READ_LINE_EL), numbers and Greek are left as written."""
+    return re.sub(r'[A-Za-z]+', lambda m: READ_LINE_EL.get(m.group(0), m.group(0)), text)
+
+
 def lists():
     places = head_json('public/heraklion/map/places.json') if HEAD else json.load(open(os.path.join(ROOT, 'public/heraklion/map/places.json'), encoding='utf8'))
     graph = head_json('public/heraklion/map/graph.json') if HEAD else json.load(open(os.path.join(ROOT, 'public/heraklion/map/graph.json'), encoding='utf8'))
@@ -198,13 +247,19 @@ def clip_id(text):
     return hashlib.sha1((VOICE + '\n' + text).encode('utf8')).hexdigest()[:16]
 
 
-def tts(text):
-    """Greek MP3 at 32 kbps mono, 24 kHz. gTTS sends 64 kbps; ffmpeg shrinks it for the public folder."""
+def line_id(lang, text):
+    """Stable id of one of the city's own line clips, kept apart from the place-name ids (a different prefix hashed in)."""
+    return hashlib.sha1((f'line:{lang}\n{text}').encode('utf8')).hexdigest()[:16]
+
+
+def tts(text, lang=VOICE, tld=None):
+    """MP3 at 32 kbps mono, 24 kHz: gTTS Greek (el) or English (en-GB). gTTS sends 64 kbps; ffmpeg shrinks it for the public folder."""
     last = None
-    for k in range(4):
+    for k in range(6):
         try:
             raw = io.BytesIO()
-            gTTS(text, lang=VOICE, slow=False).write_to_fp(raw)
+            voice = gTTS(text, lang=lang, slow=False, **({'tld': tld} if tld else {}))
+            voice.write_to_fp(raw)
             data = raw.getvalue()
             if not data:
                 raise RuntimeError('empty')
@@ -213,7 +268,7 @@ def tts(text):
             return subprocess.run([FF, '-v', 'error', '-i', 'pipe:0', '-ac', '1', '-ar', str(RATE), '-b:a', str(BITRATE // 1000) + 'k', '-map_metadata', '-1', '-f', 'mp3', 'pipe:1'], input=data, capture_output=True, check=True).stdout
         except Exception as e:  # noqa: BLE001 - the service now and then drops a request
             last = e
-    raise RuntimeError(f'gTTS failed for {text!r}: {last}')
+    raise RuntimeError(f'gTTS failed for {lang} {text!r}: {last}')
 
 
 def duration(path):
@@ -247,18 +302,38 @@ def main():
                 raise SystemExit(f'{group}: no Greek in what is to be said for {key!r}: {spoken!r}')
             if re.search(r'[A-Za-z]', spoken):
                 raise SystemExit(f'{group}: Latin letters left in what is to be said for {key!r}: {spoken!r}')
+    # The city's own lines, Greek and English: the text in lines.json is what Sound.clips looks up, the spoken form is what gTTS reads.
+    raw_lines = lines_js()
+    line_groups = {
+        'el': {text: read_line_el(text) for text in raw_lines.get('el', [])},
+        'en': {text: text for text in raw_lines.get('en', [])},
+    }
+    for lang, items in line_groups.items():
+        for key, spoken in items.items():
+            if not spoken:
+                raise SystemExit(f'lines {lang}: nothing to say for {key!r}')
+            if lang == 'el' and not GREEK.search(spoken):
+                raise SystemExit(f'lines {lang}: no Greek in what is to be said for {key!r}: {spoken!r}')
+            if lang == 'el' and re.search(r'[A-Za-z]', spoken):
+                raise SystemExit(f'lines {lang}: Latin letters left in what is to be said for {key!r}: {spoken!r} (add it to READ_LINE_EL)')
+            if lang == 'en' and GREEK.search(spoken):
+                raise SystemExit(f'lines {lang}: Greek in what an English voice is to say for {key!r}: {spoken!r}')
+    # id -> (spoken text, gTTS lang, tld or None)
     jobs = {}
     for group, items in groups.items():
         for text in items.values():
-            jobs[clip_id(text)] = text
+            jobs[clip_id(text)] = (text, VOICE, None)
+    for lang, items in line_groups.items():
+        for key, spoken in items.items():
+            jobs[line_id(lang, key)] = (spoken, 'el' if lang == 'el' else 'en', None if lang == 'el' else 'co.uk')
     os.makedirs(OUT, exist_ok=True)
-    todo = [(i, t) for i, t in sorted(jobs.items()) if FORCE or not (os.path.exists(os.path.join(OUT, i + '.mp3')) and os.path.getsize(os.path.join(OUT, i + '.mp3')) > 0)]
-    print(f'{len(jobs)} clips, {len(todo)} to record, {"ffmpeg" if FF else "no ffmpeg: 64 kbps gTTS mp3"}, {"HEAD map" if HEAD else "working map"}', flush=True)
+    todo = [(i, j) for i, j in sorted(jobs.items()) if FORCE or not (os.path.exists(os.path.join(OUT, i + '.mp3')) and os.path.getsize(os.path.join(OUT, i + '.mp3')) > 0)]
+    print(f'{len(jobs)} clips ({len(groups)} name groups, el {len(line_groups["el"])} / en {len(line_groups["en"])} line groups), {len(todo)} to record, {"ffmpeg" if FF else "no ffmpeg: 64 kbps gTTS mp3"}, {"HEAD map" if HEAD else "working map"}', flush=True)
 
     def make(pair):
-        i, text = pair
+        i, (text, lang, tld) = pair
         path = os.path.join(OUT, i + '.mp3')
-        data = tts(text)
+        data = tts(text, lang, tld)
         with open(path, 'wb') as f:
             f.write(data)
         return i, duration(path)
@@ -268,7 +343,7 @@ def main():
         with ThreadPoolExecutor(max_workers=4) as pool:
             for n, (i, s) in enumerate(pool.map(make, todo), 1):
                 secs[i] = s
-                if n % 50 == 0 or n == len(todo):
+                if n % 25 == 0 or n == len(todo):
                     print(f'  {n}/{len(todo)}', flush=True)
     for i in jobs:
         path = os.path.join(OUT, i + '.mp3')
@@ -283,15 +358,27 @@ def main():
     with open(os.path.join(OUT, 'names.json'), 'w', encoding='utf8', newline='\n') as f:
         json.dump(names, f, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
         f.write('\n')
-    # remove clips no longer named
+    lines = {
+        'voice': f'gTTS el / en-GB ({RATE} Hz, {BITRATE // 1000} kbps mono MP3)',
+        'made': '2026-12-26',
+        'note': 'Generated by tools/heraklion-voice-names.py; do not hand-edit.',
+        **{lang: {key: [line_id(lang, key), secs[line_id(lang, key)]] for key in items} for lang, items in line_groups.items()},
+    }
+    with open(os.path.join(OUT, 'lines.json'), 'w', encoding='utf8', newline='\n') as f:
+        json.dump(lines, f, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+        f.write('\n')
+    # remove clips no longer named in either list
     keep = {i + '.mp3' for i in jobs}
     for f in os.listdir(OUT):
         if f.endswith('.mp3') and f not in keep:
             os.remove(os.path.join(OUT, f))
     total = sum(os.path.getsize(os.path.join(OUT, i + '.mp3')) for i in jobs)
-    print(f'wrote {len(jobs)} clips, {total / 1024:.0f} KB, names.json {os.path.getsize(os.path.join(OUT, "names.json"))} bytes')
+    line_bytes = sum(os.path.getsize(os.path.join(OUT, line_id(lang, key) + '.mp3')) for lang, items in line_groups.items() for key in items)
+    print(f'wrote {len(jobs)} clips, {total / 1024:.0f} KB, names.json {os.path.getsize(os.path.join(OUT, "names.json"))} bytes, lines.json {os.path.getsize(os.path.join(OUT, "lines.json"))} bytes ({len(line_groups["el"]) + len(line_groups["en"])} line clips, {line_bytes / 1024:.0f} KB)')
     for group, items in groups.items():
         print(f'  {group}: {len(items)}')
+    for lang, items in line_groups.items():
+        print(f'  lines {lang}: {len(items)}')
 
 
 if __name__ == '__main__':

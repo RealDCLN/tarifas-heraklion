@@ -41,11 +41,11 @@ Heraklion is at `/` · Athens is at [/athens](https://tarifas-heraklion.vercel.a
   - 953 real shop boards (958 in the current build) from 1,137 curated entries: 953 OpenStreetMap businesses and 184 web-verified local shops.
   - 10 shop kinds, including pedestrian shopping streets.
 - **Draft talk pack**:
-  - 20 passengers and 34 talks (14 landmark, 5 tourist), 19 Cretan dialect lines, 12 Greek and 5 English openers.
-  - 133 places, remarks and snack lines; still `draft: true` with no recordings, and driving works without it.
+  - 20 passengers and 34 talks (14 landmark, 5 tourist), 70 Cretan `dialect` forms of shared small-talk, arrival, paying, goodbye, reaction and receipt lines, 12 Greek and 5 English openers. Heraklion's own openers and talks are preferred in solo (`nextTalk`), so Cretan words appear early and often.
+  - 133 places, remarks and snack lines; still `draft: true` with no recorded voice pack, and driving works without it.
 - **Passenger speech**:
-  - 641 generated Greek place-name clips: the recorded greeting plus the place name.
-  - A genuine Greek browser voice is only a strict fallback; Greek is never sent to an English voice.
+  - 641 generated Greek place-name clips (recorded greeting + place name) and 185 generated line clips (158 Greek + 27 English) for the Cretan lines, Heraklion talks, tourist lines, openers and souvlaki lines (`public/voices/heraklion/lines.json`), ~7.6 MiB in total.
+  - A genuine Greek browser voice is only a strict fallback for an uncovered place phrase; Greek is never sent to an English voice.
 - **«ΕΙΣΤΕ ΕΔΩ» location card** on the map, with Greek street/area and nearest-landmark detail, a live red cab marker with heading, an off-screen pointer and sea/outside fallbacks.
 
 ## Site, brand and fork polish
@@ -57,7 +57,7 @@ Heraklion is at `/` · Athens is at [/athens](https://tarifas-heraklion.vercel.a
 - **Performance, SEO and PWA**:
   - Cache headers, Greek 404, 308 redirects, metadata and JSON-LD, manifest and static `/aporrito`.
   - Solo talking UI fixes, and real static `/nea` news with 13 items.
-- **Checks and sync**: `npm run hygiene` guards public-repo hygiene, CI runs tests and build, and an every-6-hours workflow merges `upstream/main` only when hygiene, tests and build pass.
+- **Checks and sync**: `npm run hygiene` guards public-repo hygiene, CI runs tests and build, and a workflow runs every two hours (`sync-upstream.yml`) to merge `upstream/main` only when hygiene, tests and build pass; conflicts or failures update the open `upstream-sync` issue in place.
 - **From upstream, untouched by this fork**: Thessaloniki, real cars, passes, multi-city admin and spoken turns all come from upstream merges — see [the upstream repo](https://github.com/christosporios/tarifas).
 
 ## Docs and development

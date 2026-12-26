@@ -85,6 +85,7 @@ export class Sound {
   report() {} // (what, more): something for the record
   speech = new Speech(); // the browser's own voice, for the place phrase that no clip covers (speech.js)
   names = null; // the place-name clips of a draft city: public/voices/<city>/names.json (loadNames)
+  lines = null; // the clips of a draft city's own lines (Cretan forms, talks, openers): public/voices/<city>/lines.json (loadLines)
   start() {
     if (this.ctx) return this.ctx.resume();
     const A = new AudioContext();
@@ -92,6 +93,7 @@ export class Sound {
     this.loadVoices();
     if (TALK.draft) {
       this.loadNames(); // the city's own place-name clips, beside the shared recordings
+      this.loadLines(); // and its own words, so Cretan lines are heard and not only read
       this.speech.unlock(); // still called from the tap on Play: see speech.js
     }
     // a call or a locked screen stops the sound on phones
@@ -426,12 +428,41 @@ export class Sound {
     if (data) this.addNames(data);
     return data;
   }
+  /**
+   * The clips of a draft city's own lines (public/voices/<city>/lines.json, tools/heraklion-voice-names.py): its Cretan forms of shared lines,
+   * its talks, tourist lines and openers. Greek clips go to every Greek voice, English clips to the one English voice of tourists.
+   */
+  addLines(data) {
+    let n = 0;
+    for (const [lang, items] of Object.entries(data || {})) {
+      const voices = lang === 'el' ? GREEK_VOICES : lang === 'en' ? ['sloane'] : [];
+      if (!voices.length || !items || typeof items !== 'object') continue;
+      for (const [text, [id, secs]] of Object.entries(items)) {
+        if (!id || !secs) continue;
+        for (const who of voices) this.learn(who, text, { url: file(`voices/${CITY.id}/${id}.mp3`), secs });
+        n++;
+      }
+    }
+    if (data) this.lines = data;
+    return n;
+  }
+  /** Reads the list of a draft city's own line clips once. */
+  async loadLines() {
+    if (this.lines) return this.lines;
+    const data = await load(`voices/${CITY.id}/lines.json`, 'json').catch((e) => {
+      this.report('fault', { where: 'sound', why: `lines ${e.message}` });
+      return null;
+    });
+    if (data) this.addLines(data);
+    return data;
+  }
   /** The recordings that make up a line. Only the streets that come up most are recorded, each together with what to do there. Without that «Εδώ δεξιά στη Σταδίου, και αμέσως αριστερά.» is spoken as «Εδώ δεξιά, και αμέσως αριστερά». left: how many letters at the end nobody hears. rest: what is left of the line after the recordings that do cover it. */
   clips(text, who) {
     const all = this.cast[who], out = Object.assign([], { left: all ? 0 : text.length, rest: all ? '' : key(text) });
     for (let rest = key(text); all && rest; ) {
       // a draft city has its own place-name clips: the «πάμε» of «Πάμε Ούλωφ Πάλμε 47;» is only grammar, not part of the name
-      if (TALK.draft) { rest = rest.replace(/^πάμε\s+/, ''); if (!rest) break; }
+      // (unless the whole line, «Πάμε αύριο στην Κνωσό…», is itself one of the city's own clips)
+      if (TALK.draft && !all?.has(rest)) { rest = rest.replace(/^πάμε\s+/, ''); if (!rest) break; }
       const part = /^[^,]*/.exec(rest)[0], at = [0, ...[...part.matchAll(/ /g)].map((m) => m.index + 1)].find((i) => all.get(part.slice(i))?.street), before = at ? this.clips(part.slice(0, at), who) : [];
       let n = rest.length;
       if (at === 0 || before.length) out.push(...before, all.get(part.slice(at))), (n = part.length);

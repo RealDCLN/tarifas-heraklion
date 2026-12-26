@@ -12,8 +12,10 @@ const kept = new Map();
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, String(v)) };
 
 const { Sound } = await import('../../game/audio.js');
+const { key: keyOf } = await import('../../game/cast.js');
 const { TALK } = await import('#talk');
 const NAMES = JSON.parse(readFileSync(new URL('../../../public/voices/heraklion/names.json', import.meta.url), 'utf8'));
+const LINES = JSON.parse(readFileSync(new URL('../../../public/voices/heraklion/lines.json', import.meta.url), 'utf8'));
 const GREET = { url: 'voices/anna/el95.mp3', secs: 0.05 };
 const tick = (ms = 5) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -251,6 +253,93 @@ test('a direction or other line is never read out by the browser: only the recor
     assert.deepEqual(ids(keep), ['right.mp3'], 'the recorded part plays');
     assert.equal(synth.made.length, 0, 'the missing street name of a direction is not handed to browser TTS');
   });
+});
+
+test('the Cretan forms of shared lines and Heraklion\'s own lines play as real clips, never as whole-sentence browser speech', async () => {
+  const synth = engine();
+  await withEngine(synth, async () => {
+    const { s, played, ducked } = set();
+    const n = s.addLines(LINES);
+    assert.equal(n, Object.keys(LINES.el).length + Object.keys(LINES.en).length);
+    for (const who of ['anna', 'chrysa', 'stavros', 'miltiadis']) {
+      for (const [text, [id]] of Object.entries(LINES.el)) assert.equal(s.cast[who].get(keyOf(text)).url.endsWith(id + '.mp3'), true, `${who}: ${text}`);
+    }
+    for (const [text, [id]] of Object.entries(LINES.en)) assert.equal(s.cast.sloane.get(keyOf(text)).url.endsWith(id + '.mp3'), true, text);
+    // a Cretan form of a recorded shared line: «Ωχ, μανούλα μου!» became «Ωχ, μανά μου!» and now has its own Greek clip
+    const cretan = 'Ωχ, μανά μου!', keep = [];
+    s.learn('anna', 'Ωχ, μανούλα μου!', { url: 'voices/anna/old.mp3', secs: 0.8 }); // the shared recording still stands under the shared words
+    s.say(cretan, 'anna', undefined, keep);
+    await tick();
+    assert.deepEqual(ids(keep), [LINES.el[cretan][0] + '.mp3'], 'the Cretan clip plays, not the shared one and not silence');
+    assert.ok(played.length >= 1 && ducked.at(-1) === true, 'it plays through the normal WebAudio turn and ducks the street');
+    played.at(-1).end();
+    // «όξω» in the laundry line, and a Heraklion talk line starting «Πάμε…» (whole line beats the place-name parser)
+    const laundry = 'Τώρα θυμήθηκα ότι άφησα τη μπουγάδα όξω.', k2 = [];
+    s.say(laundry, 'chrysa', undefined, k2);
+    await tick();
+    assert.deepEqual(ids(k2), [LINES.el[laundry][0] + '.mp3']);
+    played.at(-1).end();
+    const pame = 'Πάμε αύριο στην Κνωσό με το ταξί.';
+    s.learn('anna', pame, { url: 'voices/heraklion/pame.mp3', secs: 1.2 });
+    const k3 = [];
+    s.say(pame, 'anna', undefined, k3);
+    await tick();
+    assert.deepEqual(ids(k3), ['pame.mp3'], 'a whole line starting «Πάμε…» is found before the place-name parser strips «πάμε»');
+    played.at(-1).end();
+    // a tourist's Heraklion talk line: the English clip belongs to sloane and is heard
+    const english = Object.keys(LINES.en).find((t) => t.startsWith('We are going to Knossos tomorrow')), k4 = [];
+    assert.ok(english);
+    s.say(english, 'sloane', undefined, k4);
+    await tick();
+    assert.deepEqual(ids(k4), [LINES.en[english][0] + '.mp3']);
+    played.at(-1).end();
+    // shared words that did not change keep their shared recording; the generated clips did not shadow them
+    s.learn('anna', 'Καλησπέρα!', { url: 'voices/anna/hello.mp3', secs: 0.5 });
+    const k5 = [];
+    s.say('Καλησπέρα!', 'anna', undefined, k5);
+    await tick();
+    assert.deepEqual(ids(k5), ['hello.mp3']);
+    assert.equal(synth.made.length, 0, 'browser speechSynthesis is never asked to read a whole Greek line');
+  });
+});
+
+test('every Cretan dialect form and every audible Heraklion line has a clip in lines.json and on disk', async () => {
+  const { existsSync, statSync } = await import('node:fs');
+  const { TALK } = await import('#talk');
+  for (const [from, to] of Object.entries(TALK.dialect)) {
+    assert.ok(LINES.el[to], `no clip for dialect form: ${to}`);
+    assert.notEqual(to, from);
+  }
+  for (const [text, [id, secs]] of Object.entries({ ...LINES.el, ...LINES.en })) {
+    assert.match(id, /^[0-9a-f]{16}$/, text);
+    assert.ok(secs > 0.2, `${text}: ${secs}`);
+    const path = new URL(`../../../public/voices/heraklion/${id}.mp3`, import.meta.url);
+    assert.ok(existsSync(path) && statSync(path).size > 1000, `missing clip for ${text}`);
+  }
+  for (const x of TALK.talks) for (const pair of x.say) assert.ok(LINES.el[pair[0]], `no clip for talk line: ${pair[0]}`);
+  for (const o of TALK.openers) assert.ok(LINES.el[o.el], `no clip for opener: ${o.id}`);
+  for (const x of TALK.tourist) for (const pair of x.say) assert.ok(LINES.en[pair[1]], `no clip for tourist line: ${pair[1]}`);
+  for (const o of TALK.openersEn) assert.ok(LINES.en[o.en], `no clip for English opener: ${o.id}`);
+});
+
+test('loadLines reads the line list once and gives Greek clips to every Greek voice and English clips to sloane', async () => {
+  const was = globalThis.fetch, asked = [];
+  globalThis.fetch = async (url) => (asked.push(String(url)), new Response(JSON.stringify(LINES), { status: 200, headers: { 'content-type': 'application/json' } }));
+  try {
+    const { s } = set({ clips: false, greet: false });
+    const data = await s.loadLines();
+    assert.equal(data, s.lines);
+    assert.equal(asked.length, 1);
+    assert.ok(asked[0].endsWith('/voices/heraklion/lines.json'), asked[0]);
+    const text = 'Ωχ, μανά μου!', en = 'Here, in Heraklion?';
+    for (const who of ['anna', 'chrysa', 'stavros', 'miltiadis']) assert.equal(s.cast[who].get(keyOf(text)).url.endsWith(LINES.el[text][0] + '.mp3'), true, who);
+    assert.equal(s.cast.sloane.get(keyOf(en)).url.endsWith(LINES.en[en][0] + '.mp3'), true);
+    assert.equal(s.cast.anna.has(keyOf(en)), false, 'English clips are only for the tourist voice');
+    await s.loadLines();
+    assert.equal(asked.length, 1, 'read once');
+  } finally {
+    globalThis.fetch = was;
+  }
 });
 
 test('loadNames reads the list once and adds the place-name clips to every Greek voice', async () => {
