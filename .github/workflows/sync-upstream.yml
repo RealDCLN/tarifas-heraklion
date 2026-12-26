@@ -88,11 +88,10 @@ jobs:
           npm ci --no-audit --no-fund 2>&1 | tee -a /tmp/build.log
           npm test 2>&1 | tee -a /tmp/build.log
           npm run build 2>&1 | tee -a /tmp/build.log
-      - name: Push to main and heraklion
+      - name: Push to main
         if: success() && steps.merge.outputs.state == 'merged'
         run: |
           git push origin HEAD:main
-          git push origin HEAD:heraklion
       - name: Report what needs attention
         if: failure() || steps.merge.outputs.state == 'conflict'
         env:

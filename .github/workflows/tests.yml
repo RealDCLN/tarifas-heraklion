@@ -1,9 +1,10 @@
 name: ci
 
 # Checks that the app builds and its tests pass. Heraklion is the first city of this fork; the Athens map is kept at /athens.
-# main and heraklion mirror each other, so a push updates both: the test job runs once, on main and for pull requests.
+# `main` is the only branch: pushes to main and pull requests run the build and test jobs.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -30,8 +31,6 @@ jobs:
 
   test:
     name: test
-    # main and heraklion are the same commit: do not run the suite twice for one push, but still run it on pull requests.
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -34,7 +34,7 @@ This working tree mixes two things. Before opening a PR, split them by making a 
 - Deleted `app/(text)/diafimistite`, `public/x.html`, `.claude/`, `deploy/`, `src/game/follow.js` + test, rewritten `.github/workflows/tests.yml` and README/CREDITS/`.env.example`.
 - The rewritten Greek texts for `/odigos` and `/tarifes` (they assume Heraklion is the city of this copy; upstream's Athens pages stay theirs).
 
-Git hint: `git diff` of this fork's `heraklion` branch against the upstream base contains both lists. Copy the first list onto a fresh branch from upstream's current `main` (the cities work, including Thessaloniki, has landed there), then squash into one commit and run the full CI.
+Git hint: `git diff` of this fork's `main` branch against the upstream base contains both lists. Copy the first list onto a fresh branch from upstream's current `main` (the cities work, including Thessaloniki, has landed there), then squash into one commit and run the full CI. `main` is the only branch kept in this fork; old mirror branches were removed.
 
 ## Make it more complete first
 
