@@ -51,7 +51,8 @@ echo x > "$to/a.0123ab.bin$([[ $2 != *packed* ]] || echo .br)"; echo x > "$to/in
     [Symbol.dispose]: () => rmSync(at, { recursive: true, force: true }),
   };
 }
-const short = (commit: string) => commit.slice(0, 7), only = { skip: process.platform !== 'linux' && 'the droplet is a Linux' };
+const short = (commit: string) => commit.slice(0, 7),
+  only = { skip: (process.platform !== 'linux' && 'the droplet is a Linux') || (!existsSync('deploy/first-boot.sh') && 'this fork has no deploy/ scripts') };
 
 test('a commit whose image is there goes online, and nothing is built', only, () => {
   using d = droplet();
