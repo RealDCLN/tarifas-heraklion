@@ -13,7 +13,7 @@ This repository is a fork of it, made for Heraklion, Crete. It is not affiliated
 
 ## What this fork adds
 
-- The Heraklion map, built from open data by the upstream tools: `tools/heraklion-osm.mjs`, `tools/fetch-houses.py heraklion`, `tools/unmapped.mjs`, `tools/cities/heraklion.mjs`, `src/cities/heraklion/`, `app/(game)/heraklion/page.tsx` (redirects to `/`) and `public/heraklion/`, plus the north-facing sea support in `tools/coast.mjs` and `tools/build-map.mjs`. See [docs/heraklion.md](docs/heraklion.md).
+- The Heraklion map, built from open data by the upstream tools: `tools/heraklion-osm.mjs`, `tools/fetch-houses.py heraklion`, `tools/unmapped.mjs`, `tools/cities/heraklion.mjs` (including the curated famous-place list), `src/cities/heraklion/` (including `doors.js` destinations), `app/(game)/heraklion/page.tsx` (redirects to `/`) and `public/heraklion/`, plus the north-facing sea support in `tools/coast.mjs` and `tools/build-map.mjs`. See [docs/heraklion.md](docs/heraklion.md).
 - Fork brand artwork and tooling: `tools/icon.svg` (the fork's Heraklion cab and ΤΑΡΙΦΑΣ / ΗΡΑΚΛΕΙΟ logo) and `tools/brand.mjs`, which draws the app/PWA icons and favicon from it and the Athens share card `public/icons/share-athens.jpg` over the tracked Athens screenshot. The Heraklion share card (`public/icons/share.jpg`), first-page pictures and `/odigos` pictures come from the local `data/raw/heraklion/make-images.cjs`.
 - Removing the original author's social accounts, contact address, advertising page and server scripts, making Heraklion the first city, and adding this attribution.
 - These additions are offered under the same terms as the upstream work (no separate licence).
@@ -25,6 +25,7 @@ The map and the 3D city are generated from third-party sources. Their attributio
 | What | Source | Licence |
 | --- | --- | --- |
 | Streets, buildings, addresses, bus stops, coast, boundaries | © OpenStreetMap contributors — <https://www.openstreetmap.org/copyright> | ODbL 1.0 |
+| Curated Heraklion famous places and destinations (`tools/cities/heraklion.mjs` famous list, `src/cities/heraklion/doors.js`) | compiled by this fork from OpenStreetMap and public official sources (municipal, hospital, university and service sites), with coordinates checked against OpenStreetMap | OSM-derived facts © OpenStreetMap contributors, ODbL 1.0; fork-curated selection |
 | Missing outer house footprints (Heraklion and the southern Athens suburbs) | Microsoft building footprints via Overture Maps buildings (release 2026-12-16.0) — <https://overturemaps.org> | ODbL 1.0 |
 | Ground elevation (surface model) | Copernicus DEM GLO-30, © DLR e.V. / Airbus, provided under COPERNICUS by the EU and ESA | free to use with attribution |
 | Elevation tiles for the hills | Mapzen Terrarium on AWS Open Data | free to use with attribution |
