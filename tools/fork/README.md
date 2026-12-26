@@ -17,7 +17,7 @@ There is no rebase, no cherry-pick, no conflict markers left behind, and no `git
 {
   "version": 1,
   "takeMain": ["README.md", "public/icons/**", "app/(game)/page.tsx"],
-  "keepDeleted": ["deploy/**", "src/game/follow.js"],
+  "keepDeleted": ["deploy/**", "src/game/follow.test.js"],
   "resolvers": {
     "src/main.js": "tools/fork/resolve/main.mjs"
   }
