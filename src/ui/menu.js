@@ -72,7 +72,7 @@ export class Menu {
     const last = JSON.parse(document.documentElement.dataset.news || 'null'); // what is new in the game: app/(game)/layout.tsx
     const m = (this.e = el('div', 'menu', `
       <div class="panel">
-        <div class="about"><h1 aria-label="Ταρίφας"><span>ΤΑΡΙ</span><span>ΦΑΣ</span></h1>
+        <div class="about"><h1 aria-label="Ταρίφας Ηράκλειο"><span>ΤΑΡΙ</span><span>ΦΑΣ</span><em>ΗΡΑΚΛΕΙΟ</em></h1>
         <p class="lead"><span>Οδηγείτε ταξί ${SIGNS[CITY.id].in ?? 'στην αληθινή ' + SIGNS[CITY.id].is}, χωρίς GPS.</span> <span>${process.env.NEXT_PUBLIC_SOLO === '1' ? 'Σε αυτή τη δωρεάν έκδοση οδηγείτε μόνος, με την κίνηση της πόλης.' : 'Τα άλλα ταξί τα οδηγούν παίκτες.'}</span></p>
         ${last?.fresh ? `<a class="fresh" href="/nea" data-page="news"><b>Νέο</b><span>${esc(last.title)}</span>${last.more ? ` <em><span>+ ${last.more} <i>${last.more > 1 ? 'αλλαγές' : 'αλλαγή'} </i>ακόμα<i> το τελευταίο 24ωρο</i></span></em>` : ''}</a>` : ''}</div>
         <div class="set">
@@ -288,7 +288,7 @@ export class Menu {
   offer({ passes, fine, paid, plain }) {
     const list = DEAF ? [] : [
       passes && { kind: 'talk', name: plain ? 'Με κουβέντα' : 'Χωρίς ουρά', says: plain ? 'Τους μιλάτε, σας απαντούν.' : 'Μπαίνετε αμέσως.', price: passes[0].cents, hours: lasts(passes[0].hours) }, // the page behind it has the longer one
-      fine && { kind: 'fine', name: fine.name.replace(/^Ταρίφας /, ''), says: `${paid ? 'Από τώρα και' : passes ? 'Τα ίδια,' : 'Κουβέντα,'} ${fine.brief}.`, price: fine.cents, hours: `${paid ? '+' : ''}${lasts(fine.hours)}` },
+      fine && { kind: 'fine', name: fine.name.replace(/^Ταρίφας(?: Ηράκλειο)? /, ''), says: `${paid ? 'Από τώρα και' : passes ? 'Τα ίδια,' : 'Κουβέντα,'} ${fine.brief}.`, price: fine.cents, hours: `${paid ? '+' : ''}${lasts(fine.hours)}` },
     ].filter(Boolean), e = this.at('.offer'), into = e.lastChild;
     e.hidden = !list.length;
     into.className = 'tickets ' + (list.length === 1 ? 'one' : 'two');

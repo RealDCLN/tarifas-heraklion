@@ -26,7 +26,7 @@ async function close() {
   const { plain, to, name } = outside(APP), root = document.getElementById('ui');
   const page = el('div', 'menu shut', `
     <div class="panel">
-      <div class="about"><h1 aria-label="Ταρίφας"><span>ΤΑΡΙ</span><span>ΦΑΣ</span></h1>
+      <div class="about"><h1 aria-label="Ταρίφας Ηράκλειο"><span>ΤΑΡΙ</span><span>ΦΑΣ</span><em>ΗΡΑΚΛΕΙΟ</em></h1>
       <p class="lead">Ανοίξτε το παιχνίδι στον browser του κινητού σας.</p></div>
       <div class="set"><button class="chrome">Άνοιγμα ${name}</button>
       <p class="need">Δεν άνοιξε; Βρείτε το «Άνοιγμα στον browser» στο μενού της εφαρμογής, ή <button class="copy">αντιγράψτε τη διεύθυνση</button>.</p>

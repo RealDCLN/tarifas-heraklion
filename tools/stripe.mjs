@@ -6,7 +6,7 @@ const { STRIPE_SECRET_KEY: key, SITE_URL: site } = process.env;
 if (!key || !site?.startsWith('https://')) throw new Error('STRIPE_SECRET_KEY and an https SITE_URL are needed');
 const stripe = new Stripe(key), url = `${site}/pay/hook`;
 const made = await stripe.webhookEndpoints.create({
-  url, api_version: Stripe.API_VERSION, description: 'Ταρίφας',
+  url, api_version: Stripe.API_VERSION, description: 'Tarifas Heraklion',
   enabled_events: ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'charge.refunded', 'charge.dispute.created'],
 });
 // the secret is shown only when an address is new. One of ours from before goes once there is another: without any we would hear of no payment at all

@@ -7,9 +7,9 @@ import { latest } from '@/lib/updates';
 import '../../src/ui/style.css';
 
 export const metadata: Metadata = {
-  ...shared('Ταρίφας: οδηγείτε ταξί στο αληθινό Ηράκλειο', ABOUT, '/'),
+  ...shared('Ταρίφας Ηράκλειο: οδηγείτε ταξί στο αληθινό Ηράκλειο', ABOUT, '/'),
   // what a search engine shows: nobody there knows yet that this is a game
-  title: 'Ταρίφας: το παιχνίδι που σας κάνει ταξιτζή στο Ηράκλειο',
+  title: 'Ταρίφας Ηράκλειο: το παιχνίδι που σας κάνει ταξιτζή στο Ηράκλειο',
   description: `Ο πελάτης θέλει Κνωσό. GPS δεν έχει, κομπολόι έχει. ${SOLO ? 'Σε αυτή τη δωρεάν έκδοση οδηγείτε μόνος, με την κίνηση της πόλης.' : 'Τα άλλα ταξί τα οδηγούν παίκτες.'} Ανοίγει στον browser, χωρίς κατέβασμα, και οδηγείτε δωρεάν.`,
   appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: NAME },
 };

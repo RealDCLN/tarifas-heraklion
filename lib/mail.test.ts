@@ -31,7 +31,7 @@ test('whoever pays gets one letter with their code, however often we are told', 
   await until(async () => (await count('sent')) > 0);
   const { code } = (await held(A))!, [{ url, key, name, body }] = asked;
   assert.deepEqual([asked.length, url, key, name], [1, 'https://api.resend.com/emails', 'Bearer re_none', 'code/cs_test_somepayment1']);
-  assert.deepEqual([body.to, body.from, read(body.subject.split(': ')[1])], [TO, 'Ταρίφας <noreply@tarifas.cab>', code]); // the sender is noreply@ the host of SITE_URL, not the original author's address
+  assert.deepEqual([body.to, body.from, read(body.subject.split(': ')[1])], [TO, 'Ταρίφας Ηράκλειο <noreply@tarifas.cab>', code]); // the sender is noreply@ the host of SITE_URL, not the original author's address
   assert.equal(await count('sent'), 1);
 });
 test('the pass does not wait for the letter, and does not mind if there is none', async () => {
@@ -91,5 +91,5 @@ test('it says until when, by the clock of Athens, and its link does not take the
     for (const has of ['AEHK-3479', '48 ώρες με κουβέντα και χωρίς ουρά.', '27 Δεκεμβρίου, 02:50', link('AEHK3479')]) assert.ok(t.includes(has), has);
     assert.doesNotMatch(t, /\?code=|undefined|<img/);
   }
-  assert.ok(fine.text.includes('Ταρίφας Excellence: 7 μέρες με κουβέντα και χωρίς ουρά, με καλύτερο ταξί.'));
+  assert.ok(fine.text.includes('Ταρίφας Ηράκλειο Excellence: 7 μέρες με κουβέντα και χωρίς ουρά, με καλύτερο ταξί.'));
 });

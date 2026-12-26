@@ -62,7 +62,15 @@ function Says({ s, size }: { s: Slip; size: number }) {
     </div>
   );
 }
-const Name = ({ s, size }: { s: Slip; size: number }) => <div style={{ display: 'flex', fontFamily: 'Oi', color: colours(s).red, fontSize: size, lineHeight: 0.9 }}>ΤΑΡΙΦΑΣ</div>;
+const Name = ({ s, size }: { s: Slip; size: number }) => {
+  const { ink, red } = colours(s);
+  return (
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: size * 0.12, lineHeight: 0.9 }}>
+      <span style={{ fontFamily: 'Oi', color: red, fontSize: size }}>ΤΑΡΙΦΑΣ</span>
+      <span style={{ fontFamily: 'Commissioner, sans-serif', fontWeight: 900, color: ink, fontSize: size * 0.25, letterSpacing: '0.12em' }}>ΗΡΑΚΛΕΙΟ</span>
+    </div>
+  );
+};
 
 export function picture(s: Slip, tall: boolean) {
   const { cab, ink } = colours(s);

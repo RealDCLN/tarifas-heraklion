@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import { EDITION, ISSUES_URL, MAIL, NAME, REPO_URL, UPSTREAM, UPSTREAM_URL } from '../src/links.js';
+import { EDITION, ISSUES_URL, LATIN, MAIL, NAME, REPO_URL, UPSTREAM, UPSTREAM_URL } from '../src/links.js';
 import { SIGNS } from '../src/cities/signs.js';
 
 // Re-exported so that pages and the server keep reading them from here.
-export { EDITION, ISSUES_URL, MAIL, NAME, REPO_URL, UPSTREAM, UPSTREAM_URL };
+export { EDITION, ISSUES_URL, LATIN, MAIL, NAME, REPO_URL, UPSTREAM, UPSTREAM_URL };
 
 /** Where the game lives. On a server SITE_URL says so; on Vercel it is the project's domain. */
 export const SITE = process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:5180');
@@ -19,7 +19,7 @@ export const ABOUT = about('Ηράκλειο');
 export const ABOUT_ATHENS = about('Αθήνα');
 
 /** A new picture gets the next number in its address. Heraklion behind the wheel of a silver cab. */
-const PICTURE = { url: '/icons/share.jpg?3', width: 1200, height: 630, alt: 'Μέσα από ένα ασημί ταξί στους δρόμους του Ηρακλείου' };
+const PICTURE = { url: '/icons/share.jpg?3', width: 1200, height: 630, alt: 'Ταρίφας Ηράκλειο: μέσα από ένα ασημί ταξί στους δρόμους του Ηρακλείου' };
 
 /** What a page says about itself, also when its link is shared. */
 export function shared(title: string, description: string, path: string, picture: { url: string; width: number; height: number; alt: string } = PICTURE): Metadata {
@@ -29,7 +29,7 @@ export function shared(title: string, description: string, path: string, picture
     applicationName: NAME,
     alternates: { canonical: path },
     robots: { 'max-image-preview': 'large' }, // Google may show the picture beside a result, and not only a stamp of it
-    openGraph: { type: 'website', locale: 'el_GR', siteName: `${NAME} — ${EDITION}`, title, description, url: path, images: [picture] },
+    openGraph: { type: 'website', locale: 'el_GR', siteName: NAME, title, description, url: path, images: [picture] },
     twitter: { card: 'summary_large_image', title, description, images: [picture] },
   };
 }

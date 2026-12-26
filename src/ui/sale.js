@@ -16,7 +16,7 @@ const PAGES = {
     ${foot(passes, small('', ' <a href="/aporrito" target="_blank">Τι κρατάμε</a>'), TICKET)}`,
   fine: ({ fine, paid }) => `<img class="beads" src="/cab/beads.webp" alt="Χρυσό κομπολόι με μπλε φούντα" width="394" height="1718">
     <div class="page">
-    <h2 aria-label="${fine.name}"><span>ΤΑΡΙ</span><span>ΦΑΣ</span><em>${fine.name.replace(/^Ταρίφας /, '')}</em></h2>
+    <h2 aria-label="${fine.name}"><span>ΤΑΡΙ</span><span>ΦΑΣ</span><em>ΗΡΑΚΛΕΙΟ</em><em>${fine.name.replace(/^Ταρίφας(?: Ηράκλειο)? /, '')}</em></h2>
     <p class="lead">${paid ? 'Πιο γρήγορο ταξί, με χρυσό κομπολόι.' : 'Κουβέντα, χωρίς ουρά, και πιο γρήγορο ταξί.'}</p>
     <img class="dash" src="/cab/dash.webp" alt="Το ταμπλό από τη θέση του οδηγού: δέρμα με χρυσή ραφή, ταξίμετρο, και στην άκρη του καπό ένα όρθιο αστέρι" width="1100" height="630"></div>
     ${foot([fine], small(paid ? ' Αρχίζει τώρα, και το πάσο που έχετε συνεχίζει μετά.' : ''))}`,

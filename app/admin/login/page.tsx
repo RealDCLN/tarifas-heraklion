@@ -10,7 +10,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/login'>) 
   if (await isAdmin()) redirect(to);
   return (
     <main className="login">
-      <h1>ΤΑΡΙΦΑΣ</h1>
+      <h1>ΤΑΡΙΦΑΣ ΗΡΑΚΛΕΙΟ</h1>
       {closed() ? (
         <p style={{ maxWidth: '42ch' }}>
           Η διαχείριση είναι κλειστή. Βάλτε έναν κωδικό με 10 χαρακτήρες και πάνω στο <code>ADMIN_PASSWORD</code>

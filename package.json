@@ -76,14 +76,14 @@
     "pngjs": "^7.0.0",
     "typescript": "^5"
   },
-  "description": "Heraklion edition — a fork of christosporios/tarifas, the browser taxi game.",
+  "description": "Tarifas Heraklion — a browser taxi game on the real map of Heraklion, Crete; a fork of christosporios/tarifas.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/RealDCLN/tarifas.git"
+    "url": "git+https://github.com/RealDCLN/tarifas-heraklion.git"
   },
-  "homepage": "https://github.com/RealDCLN/tarifas#readme",
+  "homepage": "https://tarifas-heraklion.vercel.app",
   "bugs": {
-    "url": "https://github.com/RealDCLN/tarifas/issues"
+    "url": "https://github.com/RealDCLN/tarifas-heraklion/issues"
   }
 }

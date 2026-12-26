@@ -17,7 +17,7 @@ export default async function Inside({ children }: { children: React.ReactNode }
     <>
       <Going />
       <header className="bar">
-        <strong>ΤΑΡΙΦΑΣ</strong>
+        <strong>ΤΑΡΙΦΑΣ ΗΡΑΚΛΕΙΟ</strong>
         <Tabs />
         {all.length > 1 && <Town at={at} all={all.map((id) => ({ id, name: SIGNS[id].is }))} />}
         <form action={leave}><button>Έξοδος</button></form>

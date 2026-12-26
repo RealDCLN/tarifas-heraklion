@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const said = s.title ? `«${s.title}»` : s.remark;
   return {
     ...shared(`Απόδειξη ταξί: ${s.to ? `${bare(s.to)}, ` : ''}${euro(s.total)}, ${starry(s.stars)}`, `${said}${/[.;!]$/.test(said) ? '' : '.'} Οδηγείτε κι εσείς ταξί στην αληθινή ${SIGNS[s.city].is}, χωρίς GPS.`, `/r/${code}`,
-      { url: `/r/${code}/picture`, width: 1200, height: 630, alt: 'Απόδειξη από κούρσα στο Ταρίφας' }),
+      { url: `/r/${code}/picture`, width: 1200, height: 630, alt: 'Απόδειξη από κούρσα στο Ταρίφας Ηράκλειο' }),
     robots: { index: false },
   };
 }
@@ -35,7 +35,7 @@ export default async function Page({ params }: Props) {
     <main>
       <style>{`:root { --cab: ${cab}; --ink: ${ink}; --red: ${red}; }`}</style>
       <header>
-        <h1>ΤΑΡΙΦΑΣ</h1>
+        <h1>ΤΑΡΙΦΑΣ ΗΡΑΚΛΕΙΟ</h1>
         <p>Παιχνίδι στον browser: οδηγείτε ταξί στην αληθινή {is}, χωρίς GPS. Αυτή την κούρσα την έκανε κάποιος παίκτης.</p>
       </header>
       <div className="paper"><Paper s={s} size={19} /></div>

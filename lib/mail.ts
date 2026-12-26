@@ -33,7 +33,7 @@ export function letter({ code, fine, hours, until }: Bought) {
 <body style="margin:0;padding:0;background:#e9e4d6">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#e9e4d6"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:480px;background:#fffdf4;color:#1b1a17;font-family:'Avenir Next','Helvetica Neue',Arial,sans-serif;text-align:left">
-<tr><td style="padding:14px 24px;background:#1b1a17;color:#f2b008;font-size:22px;font-weight:900">ΤΑΡΙΦΑΣ</td></tr>
+<tr><td style="padding:14px 24px;background:#1b1a17;color:#f2b008;font-size:22px;font-weight:900">ΤΑΡΙΦΑΣ ΗΡΑΚΛΕΙΟ</td></tr>
 <tr><td style="padding:22px 24px;background:#f2b008"><span style="font-size:14px;font-weight:600">Ο κωδικός σας</span><br><strong style="font-size:38px;line-height:1.2;font-weight:900;white-space:nowrap">${it}</strong></td></tr>
 <tr><td style="padding:22px 24px 8px">${p(`<strong>${what}</strong><br>${ends}`)}${p(here)}
 <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px"><tr><td style="background:#1b1a17"><a href="${to}" style="display:inline-block;padding:14px 22px;color:#f2b008;font-size:17px;font-weight:800;text-decoration:none">Παίξτε σε άλλη συσκευή</a></td></tr></table>

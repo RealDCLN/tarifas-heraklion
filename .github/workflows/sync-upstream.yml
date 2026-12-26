@@ -80,7 +80,7 @@ jobs:
         if: steps.merge.outputs.state == 'merged'
         env:
           NEXT_PUBLIC_SOLO: '1'
-          SITE_URL: https://tarifas-self.vercel.app
+          SITE_URL: https://tarifas-heraklion.vercel.app
           NEXT_TELEMETRY_DISABLED: '1'
         run: |
           set -o pipefail

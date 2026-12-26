@@ -11,14 +11,14 @@ export default async function Page({ searchParams }: PageProps<'/admin/connect'>
   if (!(await isAdmin())) redirect(ask ? `/admin/login?to=${encodeURIComponent(`/admin/connect?ask=${text}`)}` : '/admin/login');
   if (!ask) return (
     <main className="login ask">
-      <h1>ΤΑΡΙΦΑΣ</h1>
+      <h1>ΤΑΡΙΦΑΣ ΗΡΑΚΛΕΙΟ</h1>
       <p>Αυτή η ερώτηση δεν ισχύει πια. Ξεκινήστε πάλι από το Claude, ή από τη σελίδα <a href="/admin/claude">Claude</a> της διαχείρισης.</p>
     </main>
   );
   const claude = CLAUDE.includes(ask.host) && ask.redirect.startsWith('https:'), here = ask.redirect.startsWith('http:');
   return (
     <main className="login ask">
-      <h1>ΤΑΡΙΦΑΣ</h1>
+      <h1>ΤΑΡΙΦΑΣ ΗΡΑΚΛΕΙΟ</h1>
       <h2>Να συνδεθεί το «{ask.name}»;</h2>
       <dl>
         <dt>Η απάντηση θα σταλεί</dt><dd>{here ? <>σε αυτόν τον υπολογιστή, <b>{ask.host}</b></> : <>στο <b>{ask.host}</b></>}</dd>

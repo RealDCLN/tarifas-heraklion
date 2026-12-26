@@ -7,7 +7,7 @@ const TEXT = 'Commissioner, "Helvetica Neue", Arial, sans-serif', PRINT = 'ui-mo
 const INK = '#1b1a17', CAB = '#f2b008', BLUE = '#123f94', SHADE = 'rgba(18,18,22,.78)';
 
 /** The letters of the game have to be there before anything is written with them. */
-export const letters = () => Promise.all([['400 126px Oi', 'Ταρίφας'], ['900 62px Commissioner', 'Ωa'], ['700 42px Commissioner', 'Ωa'], ['500 32px Commissioner', 'Ωa']].map(([font, of]) => document.fonts.load(font, of).catch(() => {})));
+export const letters = () => Promise.all([['400 126px Oi', 'Ταρίφας Ηράκλειο'], ['900 62px Commissioner', 'Ωa'], ['700 42px Commissioner', 'Ωa'], ['500 32px Commissioner', 'Ωa']].map(([font, of]) => document.fonts.load(font, of).catch(() => {})));
 
 /** Words in lines of about the same length, no wider than `most`. */
 function wrap(g, text, most) {
@@ -113,7 +113,9 @@ export class Paint {
     g.fillStyle = CAB;
     g.fillRect(0, 0, 1080, 1920);
     g.fillStyle = INK, (g.textAlign = 'center'), (g.font = '400 126px Oi');
-    g.fillText('Ταρίφας', 540, 845);
+    g.fillText('Ταρίφας', 540, 792);
+    g.font = `800 48px ${TEXT}`;
+    g.fillText('ΗΡΑΚΛΕΙΟ', 540, 888);
     this.sign(g, this.where, 540, 945, 74, [64, 58], 12);
     g.fillStyle = INK, (g.font = `600 44px ${TEXT}`);
     g.fillText('Παίζεται στον browser.', 540, 1225), g.fillText('Μιλάτε με το μικρόφωνό σας.', 540, 1284);

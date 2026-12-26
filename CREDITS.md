@@ -35,7 +35,7 @@ The map and the 3D city are generated from third-party sources. Their attributio
 
 These files still belong to the upstream project's design and are kept only so that the original game continues to work:
 
-- The name "Ταρίφας" and the "ΤΑΡΙ / ΦΑΣ" wordmark, used here as the name of a fork under the upstream author's credit.
+- The name "Ταρίφας" and the "ΤΑΡΙ / ΦΑΣ" wordmark, used here as the base of this fork's name **Tarifas Heraklion (Ταρίφας Ηράκλειο)** under the upstream author's credit.
 - `public/voices/` and `public/spoken/` recordings; `public/photo/` textures; `public/icons/south.svg`, `public/icons/thessaloniki.svg`; `public/cab/`, `public/levels/`, `public/map/`, `public/south/` (the Athens map and its generated files); `lib/fonts/` (Commissioner, Oi and other fonts used by upstream — check their own licences before redistribution).
 - `app/(game)/street-tall.avif`, `street-wide.avif`, `xmas-tall.avif`, `xmas-wide.avif` (screenshots of the Athens game) and `app/(text)/odigos/cabs.avif`, `rain.avif` were replaced or kept as upstream; `public/icons/share.jpg`, `app/icon.png`, `app/apple-icon.png`, `app/favicon.ico` and `public/icons/icon-192.png`, `icon-512.png` were replaced for this fork.
 - The original README is kept verbatim in [docs/upstream/README.md](docs/upstream/README.md); [docs/multiplayer.md](docs/multiplayer.md) is the upstream technical note about the city server, written for the original site.

@@ -1,6 +1,6 @@
 # Working on this fork
 
-This repository is **public** and powers **https://tarifas-self.vercel.app**. Keep it clean, private-free, synchronized and working for everyone who opens it.
+This repository is **public** and powers **https://tarifas-heraklion.vercel.app**. Keep it clean, private-free, synchronized and working for everyone who opens it.
 
 ## Public repo safety
 
@@ -12,11 +12,11 @@ This repository is **public** and powers **https://tarifas-self.vercel.app**. Ke
 
 ## Branches, sync and deployment
 
-- `main` is the default branch and what Vercel deploys. `heraklion` mirrors `main`; keep both at the same commit when publishing so the fork has no stale branches. Delete old upstream `claude/*` branches if they reappear; only `main` and `heraklion` should live on `origin` (`RealDCLN/tarifas`). `upstream` is `christosporios/tarifas`.
+- `main` is the default branch and what Vercel deploys. `heraklion` mirrors `main`; keep both at the same commit when publishing so the fork has no stale branches. Delete old upstream `claude/*` branches if they reappear; only `main` and `heraklion` should live on `origin` (`RealDCLN/tarifas-heraklion`). `upstream` is `christosporios/tarifas`.
 - `.github/workflows/sync-upstream.yml` attempts to merge `upstream/main` every six hours. A clean merge that passes `npm run build` is pushed to `main` and `heraklion`; conflicts or a failed build open/update an `upstream-sync` issue. Never force-push over upstream work; resolve conflicts preserving Heraklion-first, solo mode, fork identity and cleanup (see [docs/upstream-pr.md](docs/upstream-pr.md)).
 - **Deploying is slow**, so do not push every tiny edit to `main`. Work locally or on a short-lived branch; when you want a backup on GitHub, push `heraklion` (preview builds are skipped, so this does not deploy). Batch changes, run checks, then fast-forward `main` to the ready commit, push `main` and `heraklion` together (one production build), and keep them equal when publishing. Vercel's `ignoreCommand` (`tools/ignore-build.mjs`) ignores preview/non-production builds and production commits that only touch docs, README/CREDITS or workflows; production builds happen from `main` only when runtime files change.
 - Keep local `origin`/`upstream` remotes as they are; use `git fetch upstream --prune` (fetching only `upstream/main` is enough for sync).
-- Vercel project: `tarifas` under team DCLN (`prj_io8BKZlH1wXB4sCmmY4Rg4h5xPC9`), production branch `main`, Node 24, env `NEXT_PUBLIC_SOLO=1`. Do not add secrets to that project for the public solo site.
+- Vercel project: `tarifas-heraklion` under team DCLN (`prj_io8BKZlH1wXB4sCmmY4Rg4h5xPC9`), production branch `main`, production domain `tarifas-heraklion.vercel.app`, Node 24, env `NEXT_PUBLIC_SOLO=1` and `SITE_URL=https://tarifas-heraklion.vercel.app`. Do not add secrets to that project for the public solo site.
 
 ## Checks before committing or pushing
 
