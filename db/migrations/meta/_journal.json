@@ -274,6 +274,13 @@
       "when": 1798295662774,
       "tag": "0038_talks_base",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798300079795,
+      "tag": "0039_ranks",
+      "breakpoints": true
     }
   ]
 }

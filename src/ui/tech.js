@@ -1,8 +1,8 @@
-// What the graphics are doing, over the picture: «Λεπτομέρειες» in the list of graphics.js opens it, and so do the key left of the 1 and ?tech.
+// What the graphics are doing, over the picture: «Λεπτομέρειες» in the menu (graphics.js) opens it, and so do the key left of the 1 and ?tech.
 import { chosen, HANDS, LEAN, LEVEL, PLATES, REAL_CARS, WHY } from '../level.js';
 import { NEW } from '../look.js';
 import { el, esc } from './bits.js';
-import { name, small } from './graphics.js';
+import { name, plain, small } from './graphics.js';
 
 const EVERY = 500; // ms between two readings: faster than that nobody can read them
 const WHYS = { chosen: 'το διαλέξατε', asked: 'από τη διεύθυνση (?q)', fell: 'ένα κάτω, η σελίδα έκλεισε από μόνη της', known: 'από την προηγούμενη φορά', guess: 'από την κάρτα γραφικών' };
@@ -44,7 +44,7 @@ export class Tech {
   write({ fps, worst }) {
     const { view, stats } = this, { q, pace, cab, current } = view, { width, height } = view.renderer.domElement, about = this.about(), row = (a, b) => `<span>${a}</span><b>${esc(b)}</b>`;
     this.e.innerHTML = `<p><strong>${n(fps)}</strong> fps</p>
-      <div>${row('Επίπεδο', about === LEVEL ? name(LEVEL) : `${name(LEVEL)}, ο δρόμος ${small(about)}`)}${row('Γιατί', WHYS[chosen && WHY !== 'asked' ? 'chosen' : WHY])}${row('Κάρτα', this.card)}
+      <div>${row('Επίπεδο', about === LEVEL ? name(LEVEL) : `${name(LEVEL)}, ο δρόμος ${small(about)}`)}${row('Γιατί', WHYS[chosen && WHY !== 'asked' ? 'chosen' : WHY])}${row('Κάρτα', plain(this.card) || this.card)}
       ${row('Πιο αργό καρέ', `${n(worst)} ms`)}${row('Επεξεργαστής', `${n(stats.page, 1)} ms ανά καρέ`)}${stats.card ? row('Χρόνος κάρτας', `${n(stats.card, 1)} ms ανά καρέ`) : ''}${row('Οθόνη', `${n(1000 / pace.screen)} Hz${pace.every > 1 ? `, ένα καρέ στα ${pace.every}` : ''}`)}
       ${row('Σχεδιάζονται', `${n(stats.calls)} κομμάτια, ${n(stats.triangles)} χιλ. τρίγωνα`)}
       ${row('Σελίδα', `${width}×${height}`)}${row('Καμπίνα', `${cab.width}×${cab.height}, MSAA ${cab.samples || 'όχι'}`)}${row('Δρόμος', `${current.width}×${current.height}, ανάλυση ${n((view.scale / (pace.most || 1)) * 100)}%`)}

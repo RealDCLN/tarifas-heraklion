@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { angle } from './angle.js';
 import { U } from './world/materials.js';
-import { chosen, higher, lower, PLATES, settle, SMALL, TRIAL } from './level.js';
+import { chosen, higher, LEVELS, lower, meant, PLATES, settle, SMALL, TRIAL } from './level.js';
 import { Pace } from './picture/pace.js';
 import { Timer } from './picture/timer.js';
 import { NEW } from './look.js';
@@ -470,8 +470,8 @@ export class View {
       const to = change();
       if (to) this.onLevel?.(to, why);
     };
-    this.pace = new Pace(q, keptScale(), { rescale: () => this.resize(), keep: keepScale, lower: level('slow', () => lower()), higher: level('spare', higher), settle: level('fits', settle), thin: () => this.thin(), warn: () => this.onSlow?.() }, TRIAL);
-    if (chosen) this.pace.hold(true);
+    this.pace = new Pace(q, keptScale(), { rescale: () => this.resize(), keep: keepScale, lower: level('slow', () => lower()), higher: level('spare', higher), settle: level('fits', settle), thin: () => this.thin(), warn: () => this.onSlow?.(), yields: () => this.onHeavy?.() }, TRIAL);
+    if (chosen) this.pace.hold(true, meant());
     this.timer = SMALL ? null : new Timer(gl); // phones have enough to do
     this.resize();
   }
@@ -542,6 +542,12 @@ export class View {
     this.blur = null;
     this.q.contact = 0;
     this.onThin?.();
+  }
+  /** Another level's pixels, edges and shadows, for one that was built for more: what is drawn less of is main.js's. As finely as this machine had it before. */
+  take({ pixelRatio, pixels, most, screen, sharp, msaa, fine, shadow }) {
+    Object.assign(this.q, { pixelRatio, pixels, most, screen, sharp, msaa, shadow, fine: this.q.fine && (fine || LEVELS.high.fine) });
+    for (const { shadow: s } of this.csm.lights) if (s.mapSize.x > shadow) s.mapSize.setScalar(shadow), s.map?.dispose(), (s.map = null);
+    this.pace.rescale(Math.min(1, keptScale()));
   }
   /** How finely the street is drawn, times what the level says: see picture/pace.js. */
   get scale() {

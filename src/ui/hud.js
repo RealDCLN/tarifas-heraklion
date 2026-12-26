@@ -1,7 +1,8 @@
 import { CITY } from '#here';
-import { SIDES, bare, buttonList, cap, el, esc, euro, keyList, partOf, sideOf } from './bits.js';
+import { SIDES, bare, cap, el, esc, euro, partOf, sideOf } from './bits.js';
 import { Graphics } from './graphics.js';
 import { Menu } from './menu.js';
+import { Options } from './options.js';
 import { TOUCH, hold } from './touch.js';
 import { SYSTEM, leave } from './where.js';
 import { signed } from '../game/doors.js';
@@ -39,15 +40,13 @@ export class Hud {
     this.pr = el('div', 'prompt');
     this.st = el('div', 'stats');
     this.rc = el('div', 'receipt');
-    this.graphics = new Graphics(root, (level) => this.onGraphics?.(level));
-    this.kb = el('div', 'keys', `<div class="corner"><button class="help" aria-expanded="false">${cap('menu', '?')}<span class="for-keys">Πλήκτρα</span><span class="for-pad">Κουμπιά</span></button></div><a class="onair insta update" target="_blank" hidden></a><a class="onair" target="_blank" rel="noopener" hidden></a>` +
+    this.graphics = new Graphics((level) => this.onGraphics?.(level));
+    this.options = new Options(this);
+    this.kb = el('div', 'keys', `<button class="help">${cap('menu', 'Esc')}Μενού</button><a class="onair insta update" target="_blank" hidden></a><a class="onair" target="_blank" rel="noopener" hidden></a>` +
       `<div class="hint"></div>`);
     this.hint = this.kb.lastChild;
-    this.hp = el('div', 'allkeys', `<div class="for-keys">${keyList()}</div><div class="for-pad">${buttonList()}</div>`);
-    const help = this.kb.querySelector('.help');
-    help.onclick = () => (help.blur(), this.help());
-    help.before(this.graphics.button('help level', true));
-    this.hp.onclick = () => this.help(false);
+    const help = this.kb.firstChild;
+    help.onclick = () => (help.blur(), this.onMenu?.(help));
     this.credit = el('div', 'credit', 'Χάρτης © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Microsoft, ESA WorldCover');
     this.jb = el('div', 'job'); // the passenger's note: where to, and the button for the lost
     this.ar = el('div', 'arrow', '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 2 86 44H63V98H37V44H14Z"/></svg><b></b>');
@@ -60,7 +59,7 @@ export class Hud {
     this.tk = el('div', 'talkbar', `<button class="hold">${cap('lb')}<b></b><em aria-label="Τι αξίζει η κουβέντα ως τώρα"></em></button><button class="off" hidden>Οι φωνές είναι κλειστές. <u>Ανοίξτε τες</u></button>`);
     this.tk.lastChild.onclick = () => (this.tk.lastChild.blur(), this.onVoices?.());
     this.ad = el('div', 'advice');
-    root.append(this.fl, this.tk, this.ad, this.sub, this.pr, this.st, this.rc, this.kb, this.hp, this.credit, this.jb, this.ar, this.ch, this.plate);
+    root.append(this.fl, this.tk, this.ad, this.sub, this.pr, this.st, this.rc, this.kb, this.credit, this.jb, this.ar, this.ch, this.plate);
     this.jb.append(this.note, this.new);
   }
   /** under: the same in the player's language. */
@@ -247,10 +246,12 @@ export class Hud {
     this.lone = on;
     this.toast(on ? 'Χάθηκαν οι άλλοι οδηγοί. Ξανασυνδεόμαστε…' : 'Οι άλλοι οδηγοί είναι ξανά εδώ.', on ? 6 : 2.6);
   }
-  prompt(t) {
-    if (t === this.last) return;
-    this.last = t;
-    if (t) this.pr.innerHTML = `<b>${esc(t)}</b>`;
+  /** The blue sign over the road. n: a number that stands large beside the words. */
+  prompt(t, n = '') {
+    if (t + n === this.last) return;
+    this.last = t + n;
+    if (t) this.pr.innerHTML = `${n && `<em aria-hidden="true">${n}</em>`}<b>${esc(t)}</b>`;
+    if (t) this.pr.classList.toggle('no', !!n);
     this.pr.classList.toggle('on', !!t);
   }
   /** What the shift has brought. Nothing before the first passenger has paid. */
@@ -296,22 +297,17 @@ export class Hud {
   visit() {
     this.kb.querySelector('.onair:not([hidden])')?.click();
   }
-  /** Something worth knowing, under the key for the list. pad: the button of a controller, for whoever drives with one. */
+  /** Something worth knowing, under the button for the menu. pad: the button of a controller, for whoever drives with one. */
   tip(key, text, pad) {
     this.hint.innerHTML = `<span>${pad ? cap(pad, key) : key ? `<kbd>${key}</kbd>` : ''}<i>${text}</i></span>`;
     this.hint.classList.add('on');
     clearTimeout(this.hintT);
     this.hintT = setTimeout(() => this.hint.classList.remove('on'), 9000);
   }
-  /** Whether the list of keys is there. */
-  get helps() {
-    return this.hp.classList.contains('on');
-  }
-  /** Every key, over the road, until the same key or Esc. */
-  help(on = !this.helps) {
+  /** The key for whoever is lost: on the first page how it is played, and in the street the menu, with all the keys. */
+  help() {
     if (this.mn) return this.mn.help();
-    this.hp.classList.toggle('on', on);
-    this.kb.querySelector('.help:not(.level)').setAttribute('aria-expanded', on);
+    this.onMenu?.(this.kb.firstChild);
   }
   /** Something else is there to be read. */
   get busy() {
@@ -319,7 +315,7 @@ export class Hud {
   }
   /** And more than a hint in the corner. */
   get full() {
-    return [this.hp, this.ad, this.ch, this.rc].some((e) => e.classList.contains('on')) || !!this.wr || !!this.card;
+    return [this.ad, this.ch, this.rc].some((e) => e.classList.contains('on')) || !!this.wr || !!this.card;
   }
   receipt(r) {
     this.rc.classList.toggle('on', !!r);

@@ -154,6 +154,25 @@ test('what somebody has chosen stays, and a strong card has to show that it is o
     p = await opens(PHONE);
     assert.deepEqual([p.LEVEL, p.chosen, level()], ['light', null, 'light'], 'nor what made it close the page');
 
+    // far too slow: ours to find again, and theirs if they choose it once more
+    const INTEL = 'Intel(R) UHD Graphics 630', of = (p, more) => p.CHOICES.map((l) => p.strains(l, { name: INTEL, ...more }));
+    once = {}, kept = { 'tarifas-graphics': 'high' }, card(INTEL);
+    p = await opens();
+    assert.deepEqual([p.LEVEL, p.meant(), of(p)], ['high', false, [1, 1, 1, 0]], 'its card is known for that');
+    assert.deepEqual([p.yields(INTEL), p.chosen, level(), of(p, { now: 'low' })], ['low', null, undefined, [1, 2, 1, 0]]);
+    assert.deepEqual([p.lower(), (await opens()).LEVEL], ['light', 'light'], 'counted from what there is now');
+    p.choose('high');
+    p = await opens();
+    assert.deepEqual([p.LEVEL, p.meant(), p.choose('medium'), p.meant()], ['high', true, true, false]);
+    kept = { 'tarifas-graphics': 'medium', 'tarifas-level': JSON.stringify({ level: 'ultra', at: Date.now(), climbed: true }) };
+    p = await opens();
+    assert.deepEqual([p.yields(INTEL), level()], ['medium', 'medium'], 'what it was taken for is more still');
+    kept = {}, card('NVIDIA GeForce GTX 1660');
+    p = await opens();
+    assert.deepEqual([of(p), of(p, { short: true })], [[0, 0, 0, 0], [1, 0, 0, 0]]);
+    p.lower();
+    assert.deepEqual(of(await opens()), [1, 1, 0, 0]);
+
     globalThis.localStorage = { getItem: () => null, setItem: () => { throw new Error('not allowed'); }, removeItem: () => { throw new Error('not allowed'); } };
     p = await opens();
     assert.deepEqual([p.choose('low'), p.chosen], [false, null]);

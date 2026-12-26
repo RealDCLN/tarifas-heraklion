@@ -33,6 +33,9 @@ html, body { margin: 0; height: 100%; background: #0d1016; overflow: hidden; fon
 .prompt { position: absolute; left: 50%; top: 9vh; translate: -50% -6px; opacity: 0; transition: opacity .2s, translate .2s; background: var(--plate); outline: 2px solid #fff; outline-offset: -6px; padding: 13px 24px 12px; text-align: center; border-radius: 3px; }
 .prompt.on { opacity: 1; translate: -50% 0; }
 .prompt b { display: block; font: 700 20px/1.2 var(--cond); text-wrap: balance; }
+.prompt.no { display: flex; align-items: center; gap: 16px; text-align: left; width: max-content; max-width: min(480px, 92vw); padding-left: 18px; }
+.prompt.no b { white-space: pre-line; text-wrap: wrap; }
+.prompt em { flex: none; min-width: 46px; padding: 0 8px; background: #fff; color: var(--plate); border-radius: 3px; font: 700 42px/46px var(--cond); text-align: center; font-variant-numeric: tabular-nums; }
 .stats { position: absolute; left: 22px; top: 18px; display: flex; gap: 16px; align-items: baseline; font-size: 14px; font-weight: 600; text-shadow: 0 1px 4px rgba(0,0,0,.8); font-variant-numeric: tabular-nums; }
 .stats[hidden] { display: none; }
 .stats b { font: 700 25px/1 var(--cond); font-variant-numeric: tabular-nums; }
@@ -61,18 +64,12 @@ html, body { margin: 0; height: 100%; background: #0d1016; overflow: hidden; fon
 .onair.update { line-height: 1.45; white-space: normal; }
 .update.late { cursor: pointer; }
 @keyframes slip { from { opacity: 0; translate: 10px 0; } }
-.help:hover, .help[aria-expanded="true"] { background: #000; }
+.help:hover { background: #000; }
 .hint { display: grid; gap: 6px; justify-items: end; opacity: 0; translate: 10px 0; transition: opacity .4s, translate .4s cubic-bezier(.2,.8,.2,1); }
 .hint.on { opacity: 1; translate: 0 0; }
 .hint span { display: flex; align-items: center; gap: 12px; max-width: 340px; padding: 11px 16px 11px 13px; font-size: 15px; font-weight: 600; line-height: 1.35; } /* the key stands beside the words, also when they take two lines */
 .hint i { font-style: normal; text-wrap: balance; }
 .hint kbd { flex: none; margin: 0; }
-.allkeys { position: absolute; right: 22px; top: 58px; max-height: calc(100% - 74px); overflow-y: auto; display: none; gap: 9px; padding: 16px 22px 17px 18px; background: rgba(10,14,22,.94); border-radius: 4px; font-size: 14px; font-weight: 500; z-index: 3; pointer-events: auto; cursor: pointer; }
-.playing .allkeys.on { display: grid; }
-.allkeys span { display: grid; grid-template-columns: 86px 1fr; align-items: center; }
-.allkeys div { display: contents; }
-.allkeys kbd, .allkeys i { justify-self: start; }
-.keys:has(+ .allkeys.on) :is(.hint, .onair) { opacity: 0; }
 .tech { position: absolute; left: 22px; top: 96px; z-index: 4; display: none; gap: 10px; max-width: calc(100vw - 44px); padding: 12px 16px 14px; background: rgba(10,14,22,.66); border-radius: 4px; font: 500 12px/1.45 var(--text); font-variant-numeric: tabular-nums; pointer-events: none; }
 .tech.on { display: grid; }
 .tech p, .tech ul { margin: 0; padding: 0; list-style: none; }
@@ -185,7 +182,7 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .set .need, .set .nokeys, .set .held { margin-top: 10px; font-size: 14px; line-height: 1.4; font-weight: 500; }
 .need.no, .set .held, .own [role=status]:not(:empty) { background: var(--ink); color: #fff; padding: 11px 14px; font-size: 15px; }
 .lead + .need { margin: 12px 0 0; font-size: 16px; font-weight: 700; }
-.menu:not(.mute) .nokeys, .mute .need, .mute [data-page=own] { display: none; }
+.menu:not(.mute) .nokeys, .mute .need { display: none; }
 /* the last shift */
 .old b { font-size: 19px; font-weight: 900; letter-spacing: -.02em; white-space: nowrap; }
 .old p { font-size: 15px; line-height: 1.45; font-weight: 500; }
@@ -265,9 +262,42 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .how ol { display: grid; gap: 15px; margin: 24px 0 0; padding: 0; counter-reset: n; list-style: none; font-size: 17px; line-height: 1.4; font-weight: 500; }
 .how li { display: block; position: relative; padding-left: 44px; counter-increment: n; text-wrap: pretty; }
 .how li::before { content: counter(n); position: absolute; left: 0; top: -.13em; color: var(--cab); font-size: 32px; line-height: 1; font-weight: 900; }
-.sheet .page > .all { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 20px; margin-top: 26px; padding-top: 22px; border-top: 2px solid rgba(243,238,224,.3); font-size: 14px; line-height: 1.3; }
-.all span { display: grid; grid-template-columns: 82px 1fr; align-items: center; }
+.all { margin-top: 26px; padding-top: 22px; border-top: 2px solid rgba(243,238,224,.3); font-size: 14px; line-height: 1.3; font-weight: 500; } /* the keys, or the buttons of a controller: keyList in bits.js */
+.touch:not(.padded) .all { display: none; }
+.all > div { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 20px; }
+.all > div > span { display: grid; grid-template-columns: 82px 1fr; align-items: center; }
 .all kbd { justify-self: start; margin: 0; }
+.all:not(.whole) .rest, .all.whole > button { display: none; }
+.sheet .all > button, .sheet .home, .graphics p button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; cursor: pointer; }
+.all > button { margin-top: 16px; min-height: 32px; }
+
+/* the menu (options.js): in the street, and with less in it behind «Ρυθμίσεις» on the first page */
+@media (min-width: 721px) and (min-height: 521px) { .sheet.options { --edge: max(var(--left) + var(--title) * 3.75 + 26px, min(690px, 66vw)); } } /* on a low screen too, all that there is to choose stands in one row */
+.options .page > :is(.graphics, .switch, .who) { border-top: 2px solid rgba(243,238,224,.3); }
+.options h2 + * { margin-top: clamp(14px, 2.6vh, 26px); }
+.options h3 { margin: 0; font-size: 18px; line-height: 1.2; font-weight: 800; }
+.graphics { padding: 15px 0 14px; }
+.graphics p { margin-top: 9px; font-size: 14px; line-height: 1.4; font-weight: 500; text-wrap: pretty; }
+.graphics p button { margin: 0 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { flex: 1 1 auto; min-height: 44px; padding: 5px min(12px, 2vw); border: 0; background: rgba(243,238,224,.14); color: inherit; font-size: min(15px, 3.9vw); font-weight: 700; white-space: nowrap; cursor: pointer; }
+.chips [aria-pressed=true] { background: var(--cab); color: var(--ink); }
+.chips small { display: block; width: 0; min-width: 100%; margin-top: 2px; font-size: 11.5px; font-weight: 500; line-height: 1.1; white-space: normal; opacity: .8; } /* it makes no button wider */
+.chips small:empty { display: none; }
+.graphics .chips { margin-top: 11px; }
+.who { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 8px 0; border-bottom: 2px solid rgba(243,238,224,.3); }
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; min-height: 58px; padding: 0; border: 0; background: none; color: inherit; font-size: 18px; font-weight: 800; text-align: left; cursor: pointer; }
+.switch kbd { margin-left: 8px; }
+.switch i { flex: none; position: relative; width: 58px; height: 32px; background: rgba(243,238,224,.24); transition: background .15s; }
+.switch i::before { content: ''; position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; background: #f3eee0; transition: translate .15s, background .15s; }
+.switch[aria-checked=true] i { background: var(--cab); }
+.switch[aria-checked=true] i::before { background: var(--ink); translate: 26px 0; }
+@media (max-height: 800px) and (min-width: 721px) { .graphics { padding: 11px 0; } .graphics .chips { margin-top: 8px; } .options .chips button { min-height: 38px; } .switch { min-height: 48px; } .who { padding: 5px 0; } .options .all { padding-top: 16px; } }
+@media (hover: hover) { .chips button:not([aria-pressed=true]):hover { background: rgba(243,238,224,.28); } .switch:hover i { box-shadow: 0 0 0 2px #f3eee0; } }
+.who + .all { margin-top: 0; border-top: 0; }
+.options .tickets { max-width: 430px; margin-top: 24px; }
+.sheet .home { margin-top: 26px; min-height: 32px; font-size: 16px; }
+.sheet .page > .home + .small { margin-top: 5px; }
 .news article { margin-top: 24px; font-size: 16px; line-height: 1.45; font-weight: 500; overflow-wrap: anywhere; }
 .news time { font-size: 13.5px; font-weight: 600; opacity: .75; }
 .news h3 { margin: 2px 0 5px; font-size: 21px; line-height: 1.2; font-weight: 900; letter-spacing: -.02em; text-wrap: balance; }
@@ -562,8 +592,10 @@ body:not(.gps) .with-gps { display: none !important; }
 .pedal.down { background: rgba(242,176,8,.8); }
 .pedal.gas { right: 18px; width: 82px; height: 124px; }
 .pedal.brake { right: 114px; width: 96px; height: 92px; }
-.extras { right: 14px; top: 12px; display: flex; gap: 6px; }
-.extras [data-do="palm"] { position: absolute; right: 0; top: 50px; } /* below the others: a sixth one does not fit beside them on an upright phone. What comes up there keeps clear of it */
+.extras { right: 14px; top: 12px; display: grid; grid-template-columns: repeat(5, 44px); gap: 6px; } /* the menu in the corner, and below it what else does not fit in one row. What comes up there keeps clear of it */
+.extras [data-do="menu"] { grid-area: 1 / 5; }
+.extras [data-do="freddo"] { grid-area: 2 / 5; }
+.extras [data-do="palm"] { grid-area: 3 / 5; }
 .extras button { width: 44px; height: 44px; border: 0; border-radius: 6px; background: rgba(10,14,22,.62); display: grid; place-items: center; }
 .extras svg { width: 23px; fill: #fff; }
 .touch [data-state="unpaid"] .hold i { display: block; margin-top: 1px; font-size: 13px; }
@@ -578,7 +610,7 @@ body:not(.gps) .with-gps { display: none !important; }
 .touch .stats { left: 14px; top: 12px; gap: 11px; font-size: 13px; }
 .touch .new b { font-size: 13.5px; }
 .touch .plate { top: 12px; padding: 7px 15px; }
-.touch .prompt { top: 12px; left: 236px; right: 220px; width: fit-content; margin: 0 auto; translate: 0 -6px; padding: 10px 18px; }
+.touch .prompt { top: 12px; left: 236px; right: 266px; width: fit-content; margin: 0 auto; translate: 0 -6px; padding: 10px 18px; }
 .touch .prompt.on { translate: 0 0; }
 .touch .prompt b { font-size: 17px; }
 .touch .advice { left: 50%; right: auto; top: 62px; translate: -50% -8px; width: min(330px, 44vw); padding: 11px 14px; rotate: 0deg; }
@@ -650,6 +682,11 @@ body:not(.gps) .with-gps { display: none !important; }
   .sheet h2 { font-size: 30px; }
 }
 @media (orientation: portrait) {
+  .extras { grid-template-columns: repeat(4, 44px); } /* what one needs, and below it what one likes */
+  .extras [data-do="menu"] { grid-area: 1 / 4; }
+  .extras [data-do="smoke"] { grid-area: 2 / 2; }
+  .extras [data-do="freddo"] { grid-area: 2 / 3; }
+  .extras [data-do="palm"] { grid-area: 2 / 4; }
   .touch .sub { bottom: 236px !important; width: 90%; }
   .touch .playing:has(.talkbar.on .off:not([hidden])) .sub { bottom: 280px !important; }
   .touch .choices { bottom: 320px; width: 92%; }
@@ -658,35 +695,33 @@ body:not(.gps) .with-gps { display: none !important; }
   /* the stars under the money: beside it they would stand under the buttons */
   .touch .stats { flex-direction: column; gap: 4px; }
   /* one below the other: the buttons, the passenger's note, the sign, a message */
-  .touch .job { top: 66px; }
-  .touch .prompt { top: 70px; }
-  .touch .plate { top: calc(70px + min(100 * var(--said, 0px), 48px) + var(--said, 0px)); } /* below the lines, if there are any: they begin under the open palm */
-  .touch .prompt { left: 14px; right: 64px; }
-  .touch .playing:has(.job.on) .prompt { top: 168px; right: 14px; }
+  .touch .job { top: 66px; max-width: min(210px, 100% - 180px); } /* as far as the buttons */
+  .touch .prompt { top: 116px; left: 14px; right: 14px; }
+  .touch .plate { top: calc(116px + var(--said, 0px)); } /* below the lines, if there are any */
+  .touch .playing:has(.job.on) .prompt { top: 168px; }
   .touch .playing:has(.job.on) .plate { top: calc(168px + var(--said, 0px)); }
-  /* and these under the open palm */
-  .touch :is(.keys, .toast:not(.tuner)) { top: 114px; right: 14px; }
-  .touch .toast:not(.tuner) { top: calc(114px + var(--said, 0px)); }
-  .touch .toast.tuner { top: calc(66px + min(100 * var(--said, 0px), 48px) + var(--said, 0px)); right: calc(64px - min(100 * var(--said, 0px), 50px)); } /* beside the palm, or below the lines */
+  .touch .keys { top: 114px; right: 14px; }
+  .touch .toast { top: calc(114px + var(--said, 0px)); right: 14px; }
   .touch .arrow { top: calc(212px + var(--said, 0px)); }
   .touch .playing:has(.arrow.on) .advice { top: calc(312px + var(--said, 0px)); }
   .touch .receipt { top: 42%; }
   .touch .onair { max-width: 172px; flex-direction: column; align-items: stretch; gap: 1px; position: relative; }
   .touch .onair { padding-left: 32px; }
   .touch .onair .loud { position: absolute; left: 9px; top: calc(50% - 7px); width: 17px; height: 14px; }
-  .touch .playing:has(.job.on, .prompt.on) .toast:not(.tuner) { top: calc(170px + var(--said, 0px)); }
-  .touch .playing:has(.job.on, .prompt.on) .toast.tuner { top: 66px; }
-  .touch .playing:has(.toast.on:not(.tuner)) .plate { opacity: 0; } /* they stand in the same place */
-  .touch .playing:has(.job.on, .prompt.on) .keys { top: 170px; }
-  .touch .playing:has(.job.on):has(.prompt.on) .toast:not(.tuner) { top: calc(238px + var(--said, 0px)); }
+  .touch .playing:has(.prompt.on) .keys { top: 184px; }
+  .touch .playing:has(.prompt.on) .toast { top: calc(184px + var(--said, 0px)); }
+  .touch .playing:has(.job.on) .keys { top: 170px; }
+  .touch .playing:has(.job.on) .toast { top: calc(170px + var(--said, 0px)); }
   .touch .playing:has(.job.on):has(.prompt.on) .keys { top: 238px; }
+  .touch .playing:has(.job.on):has(.prompt.on) .toast { top: calc(238px + var(--said, 0px)); }
+  .touch .toast.tuner { z-index: 1; } /* over the arrow, for as long as somebody turns it */
+  .touch .playing:has(.toast.on, .hint.on) .plate { opacity: 0; } /* they stand in the same place */
   /* side by side with the pedals, never under them: whoever pressed on the right end of the wheel used to brake */
   .touch .talkbar { bottom: 168px; } /* above the button of the wireless, which reaches this far to the right */
   .touch .wheel { width: calc(100% - 192px); height: 220px; }
   .touch .wheel b { left: 14px; width: min(190px, 100% - 22px); }
   .touch .pedal.gas { right: 12px; width: 78px; }
   .touch .pedal.brake { right: 100px; width: 84px; }
-  .touch .toast.tuner { z-index: 1; } /* over the passenger's note and the sign */
 }
 
 /* narrow and upright: the picture above, the poster below it, cut at a slant, and the name across the cut */
@@ -778,11 +813,6 @@ body:not(.gps) .with-gps { display: none !important; }
   #view { transition: none; }
 }
 
-/* the whole screen, for a computer: where the keys are later on (whole.js) */
-.menu > .corner { position: fixed; right: 22px; top: 16px; }
-@media (max-width: 1279px) { .menu > .corner { flex-direction: column; align-items: end; } } /* or they reach the sign to the other city */
-@media (max-width: 1079px) { .menu > .corner { top: 60px; } } /* under the number of those who are driving */
-@media (max-width: 720px), (max-height: 520px) { .menu > .corner { display: none; } }
 /* who else is driving: a blue disc with Athens on it, or just the number where there is no room for one. The radio between them, while it is on, stands beside it (wireless.js) */
 .city { position: fixed; display: flex; gap: 12px; }
 .others { position: relative; margin: 0; background: var(--plate); color: #fff; }
@@ -817,9 +847,9 @@ body:not(.gps) .with-gps { display: none !important; }
   .touch .talkbar { bottom: 165px; } /* between the two */
   .touch .hold { min-height: 44px; padding: 5px 14px; }
 }
-@media (orientation: portrait) and (max-width: 389px) { .extras { right: 10px; gap: 3px; } .touch .toast.tuner { right: 58px; } }
-@media (orientation: landscape) and (max-height: 350px) { .extras [data-do="palm"] { position: static; } .touch :is(.toast, .keys) { right: 14px; } .touch .prompt { right: 320px; } } /* here the button to talk comes up as far as that */
-@media (orientation: portrait) and (max-width: 340px) { .touch .toast.tuner { top: calc(114px + var(--said, 0px)); right: 10px; } .touch .playing:has(.job.on, .prompt.on) .toast.tuner { top: 114px; } .extras { gap: 2px; } .extras button { width: 40px; } .touch .stats b { font-size: 22px; } }
+@media (orientation: landscape) and (max-height: 350px) { .extras [data-do="palm"] { grid-area: 2 / 4; } .touch :is(.toast, .keys) { right: 214px; max-width: max(200px, min(276px, 100% - 430px)); } } /* here the button to talk comes up as far as that: they stand beside it */
+@media (orientation: portrait) and (max-width: 340px) { .extras { grid-template-columns: repeat(4, 40px); gap: 4px; } .extras button { width: 40px; } .touch .stats b { font-size: 22px; } .touch .job { top: 58px; } }
+@media (orientation: landscape) and (max-width: 760px) { .touch .plate { left: calc(50% - 56px); } .touch .prompt { top: 10px; padding: 6px 14px; } } /* between the money and the buttons, and above the lines */
 
 /* the black screen between the menu and the street */
 .door { --cab: #ffc400; --ink: #16150f; position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; padding: max(28px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); overflow-y: auto; background: #0b0b0a; color: #f3eee0; font-family: var(--text); visibility: hidden; opacity: 0; transition: opacity .7s, visibility 0s .7s; pointer-events: auto; }
@@ -912,30 +942,8 @@ body:not(.gps) .with-gps { display: none !important; }
 body:not(.padded) .for-pad, .padded :is(.for-keys, .for-touch) { display: none !important; }
 .padded .cap { display: inline-block !important; font-size: 0; white-space: nowrap; }
 .padded .cap::after { content: var(--cap); font-size: 13px; }
-:is(.all, .allkeys) i { font-style: normal; }
-:is(.all, .allkeys) i kbd + kbd { margin-left: 6px; }
+.all i { font-style: normal; }
+.all i kbd + kbd { margin-left: 6px; }
 .padded :is(a, button):focus { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 7px var(--ink); } /* to be seen on yellow, on paper and on black */
 .padded.touch .playing .pads { display: none; }
 .padded.touch .help { display: block; }
-@media (max-height: 620px) { .padded .playing .allkeys.on { grid-template-columns: auto auto; column-gap: 26px; } }
-
-/* the graphics (graphics.js): the button beside the keys, in the menu and in the street, and the short list under it */
-.corner { display: flex; gap: 8px; }
-.help:not(:has(kbd)) { padding-left: 13px; }
-@media (min-width: 721px) and (min-height: 521px) { body:not(.touch) .more .level { display: none; } } /* it stands in the corner there */
-.touch .asks .help.level { display: block; } /* a phone has no room for it in the street, and gets it when it is needed. Otherwise it stands on the map */
-.fold.level { left: auto; right: calc(3% + 12px); }
-.touch .asks .toast:not(.tuner) { margin-top: 42px; } /* below it: it is what it speaks of */
-.graphics { position: fixed; z-index: 14; display: grid; width: max-content; max-width: min(300px, calc(100vw - 16px)); max-height: calc(100vh - 16px); box-sizing: border-box; overflow-y: auto; padding: 6px; border-radius: 4px; background: #0c0f15; box-shadow: 0 0 0 1px rgba(255,255,255,.22); color: #fff; font: 500 15px/1.35 var(--text); pointer-events: auto; }
-.graphics > button { display: grid; grid-template-columns: 24px auto 1fr; align-items: center; min-height: 38px; padding: 6px 16px 6px 8px; border: 0; border-radius: 3px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.graphics > button:hover { background: rgba(255,255,255,.12); }
-.graphics > button::before { content: ''; width: 11px; height: 11px; box-sizing: border-box; border: 2px solid rgba(255,255,255,.6); border-radius: 50%; }
-.graphics > button[aria-pressed=true]::before { border: 0; background: var(--cab, #ffc400); }
-.graphics b { font-weight: 700; }
-.graphics em { margin-left: 9px; font-style: normal; color: var(--cab, #ffc400); }
-.graphics i { grid-column: 2 / 4; font-style: normal; }
-.graphics i:empty { display: none; }
-.graphics p { width: 0; min-width: calc(100% - 20px); margin: 6px 10px 5px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.22); font-size: 13.5px; text-wrap: pretty; }
-.graphics p span:not(:empty) { margin-right: 10px; }
-.graphics p button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.graphics p:not([hidden]) + p { margin-top: 0; padding-top: 0; border: 0; }

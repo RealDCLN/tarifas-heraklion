@@ -8,7 +8,8 @@ import { secret } from '@/lib/keys';
 import { Log, keep } from '@/lib/log';
 import { drop } from '@/lib/own';
 import { held } from '@/lib/hours';
-import { Beat, Board, Ride, Start, beat, board, finish, forget, start } from '@/lib/play';
+import { copy, prune } from '@/lib/kept';
+import { Beat, Board, Ride, Start, beat, board, finish, forget, start, unlog } from '@/lib/play';
 import { Code, Sent, came, share, slip } from '@/lib/share';
 import { VIA, source } from '@/lib/site';
 import { told } from '@/lib/updates';
@@ -38,16 +39,22 @@ export async function POST(req: Request, { params }: RouteContext<'/play/[what]'
       if (sent && (await slip(sent))) await count({ 'share:seen': 1 });
       return ok();
     }
+    if (what === 'allow') { // the notes switched off or on again on /aporrito, src/allow.js. Off: those from before go as well
+      const yes = q.yes === true;
+      if (player && !yes) await unlog(player);
+      return await count({ [`log:${yes ? 'yes' : 'no'}`]: 1 }), ok();
+    }
     if (what === 'log') return await keep(Log.parse(q), req.headers), ok(); // from people who have no cookie yet
     if (what === 'start') {
       if (await crowded(req.headers)) return Response.json({ error: 'enough' }, { status: 429 });
       const s = await start(player, Start.parse(q));
       jar.set(PLAYER, seal(s.player, 'player'), { ...cookie, maxAge: 365 * 86400 });
-      after(sweep), after(() => tidy().catch((e) => console.warn('[play] addresses:', why(e))));
+      after(sweep), after(() => tidy().catch((e) => console.warn('[play] addresses:', why(e)))), after(() => prune().catch((e) => console.warn('[play] old:', why(e))));
       if (q.by) await count({ [`began:${source(q.by)}`]: 1 }).catch(() => {});
       return ok({ session: s.session });
     }
     if (!player) return Response.json({ error: 'who?' }, { status: 403 });
+    if (what === 'copy') return (await crowded(req.headers, 'copy')) ? Response.json({ error: 'enough' }, { status: 429 }) : ok(await copy(player));
     if (what === 'share') {
       const made = await share(player, Sent.parse(q));
       if (made?.first) await count({ 'share:made': 1 });

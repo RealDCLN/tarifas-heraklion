@@ -53,6 +53,20 @@ test('a code from a friend can be typed in there, and with a good one the page i
   await send('JKLM-NPQR');
   assert.deepEqual([done.slice(3), shop.by], [[['JKLM-NPQR', true], 'hears', 'back'], 'code']);
 });
+test('the menu holds the cab and is no look at the pass; the ticket in it is one', async () => {
+  const notes = [], page = { style: {}, focus() {} }, seen = {}, hud = { options: { show: (sheets, from, street) => (Object.assign(seen, street), Object.assign(sheets, { e: page, kind: 'options' }), page) } };
+  const shop = new Shop({ hud, fares: { talk: { price: '1,20 €' } }, record: { note: (...n) => notes.push(n) } }, { children: [] });
+  shop.sheets.back = () => (Object.assign(shop.sheets, { e: null, kind: null }), shop.shut());
+  const menu = () => (shop.menu({}, { can: {}, home() {} }), hud.card);
+  assert.equal(menu().holds, true);
+  hud.card.close();
+  assert.deepEqual([hud.card, notes], [null, []]);
+  const first = menu();
+  seen.shop({});
+  assert.notEqual(hud.card, first);
+  hud.card.close();
+  assert.deepEqual([hud.card, notes.map(([what, { at, shut }]) => [what, at || shut])], [null, [['shop', 'menu'], ['shop', 'back']]]);
+});
 test('whoever has paid hears the street again, and that the passenger hears them', async () => {
   const done = [], shop = new Shop({ sound: { start: () => done.push('sound') }, fares: { ride: {}, talk: { asks: async (what) => void done.push(what) } } }, { children: [] });
   await shop.hears();

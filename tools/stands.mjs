@@ -1,5 +1,5 @@
 // The taxi ranks of the city: for each real one (tools/cities/<id>-stands.mjs) the kerb near it where our streets have room for a queue of cabs, and a place for each of them.
-//   [CITY_ID=thessaloniki] node --import tsx tools/stands.mjs        writes src/cities/<id>/stands-map.js. Again after a change of the streets: src/game/stands.test.js says when
+//   [CITY_ID=thessaloniki] node --import tsx tools/stands.mjs        writes src/cities/<id>/stands-map.js and, for /admin, stands-names.js. Again after a change of the streets: src/game/stands.test.js says when
 import { writeFileSync } from 'node:fs';
 import { CITY } from '#here';
 import { liftAt } from '../src/game/decks.js';
@@ -89,10 +89,14 @@ if (process.argv[1] === import.meta.filename) {
   for (const r of real) {
     const got = place(r, out), name = got && nav.names[got.e.name]?.[0];
     console.log(got ? `${name || '(no name)'}: ${got.list.length} cabs, ${Math.round(got.off)} m from the real one` : `nothing near ${r.join(', ')}`);
-    if (got) out.push(got);
+    if (got) out.push({ ...got, name: name || '' });
   }
   const dm = (v) => Math.round(v * 10) / 10, rows = out.map((o) => `  [${o.busy}, ${o.list.map((r) => `${dm(r[2])},${dm(r[3])},${Math.round(r[4] * 1000)}`).join(', ')}],`);
   writeFileSync(inCity('stands-map.js'), `// Written by tools/stands.mjs. Taxi ranks: how busy (0 to 2), and then for each cab, the first in line first, x, z and which way it looks in thousandths.\nexport const STANDS = [\n${rows.join('\n')}\n];\n`);
+  // In the words of the panel: the street, and what is known best near it. The key of a rank moves with its place, so this has where it is instead
+  const known = nav.places.famous.filter((f) => !/[a-z]/i.test(f[0])).map((f) => [f[0].split(',')[0], f[2] / 10, f[3] / 10]);
+  const called = ({ name, list: [[, , x, z]] }) => { const [at, d] = known.map(([el, kx, kz]) => [el, Math.hypot(kx - x, kz - z)]).sort((a, b) => a[1] - b[1])[0]; return d >= 450 ? name : name ? `${name}, ${at}` : at[0].toUpperCase() + at.slice(1); }, quoted = (s) => (s.includes("'") ? JSON.stringify(s) : `'${s}'`);
+  writeFileSync(inCity('stands-names.js'), `// Written by tools/stands.mjs, for /admin. The taxi ranks of stands-map.js: x, z and what to call each.\nexport const NAMES = [\n${out.map((o) => `  [${Math.round(o.list[0][2])}, ${Math.round(o.list[0][3])}, ${quoted(called(o))}],`).join('\n')}\n];\n`);
   console.log(`${out.length} of ${real.length} ranks`);
 }
 

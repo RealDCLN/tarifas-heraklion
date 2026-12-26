@@ -28,8 +28,8 @@ export class Updates {
     return this.list.find((u) => !this.seen.includes(u.id));
   }
   /** Every frame in which the street is there to be seen. A newer one takes the place of the one before, an older one waits until that has gone. */
-  update(dt, { hud, map }) {
-    if (hud.helps || map.open) return; // they lie over it
+  update(dt, { map }) {
+    if (map.open) return; // it lies over it
     const { next, on, list } = this;
     if (!next || (on && list.indexOf(next) > list.findIndex((u) => u.id === on.id))) return void (on && (this.left -= dt) <= 0 && this.hide());
     const all = list.filter((u) => u.city === next.city);

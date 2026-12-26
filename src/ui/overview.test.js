@@ -6,7 +6,7 @@ globalThis.matchMedia ??= () => ({ matches: false }); // what touch.js asks of a
 globalThis.location ??= { search: '?q=light' };
 globalThis.devicePixelRatio ??= 1;
 globalThis.document ??= { body: { classList: { add() {}, contains: () => false } }, createElement: () => ({ getContext: () => null, style: {} }), addEventListener() {} };
-const { Overview } = await import('./overview.js'), { PaperMap } = await import('./hud.js');
+const { Overview, waiting } = await import('./overview.js'), { PaperMap } = await import('./hud.js');
 
 const W = 800, H = 600;
 /** A map of 800 by 600 pixels, one to a metre, with these cabs on it. */
@@ -75,4 +75,11 @@ test('an alcohol test is on the map only while the police stop cars there', () =
   const m = map(), at = (ms) => (Object.defineProperty(m, 'now', { value: ms, configurable: true }), m.checks.map((c) => c.id));
   m.nav.checks = { on: [{ id: 1, from: 100, to: 200 }, { id: 2, from: 150, to: 300 }] };
   assert.deepEqual([99, 100, 199, 200, 300].map(at), [[], [1], [1, 2], [2], []]);
+});
+test('a taxi rank says who waits there', () => {
+  assert.deepEqual([[[4, 7], 1], [[4], 0], [[], 3]].map(([cabs, folk]) => waiting({ cabs, folk })), ['2 ταξί · 1 πελάτης', '1 ταξί', '3 πελάτες']);
+  const m = map();
+  m.hear({ now: 0, taxis: [], ranks: [{ key: 'a', cabs: [4], folk: 0 }] });
+  assert.equal(m.queues.length, 1);
+  m.hear({ now: 0, taxis: [] }), assert.deepEqual(m.queues, [], 'a city server that does not know them yet');
 });

@@ -24,6 +24,7 @@ export const KINDS = {
   thanks: ['Ευχαριστώ για τον ασύρματο', 'thanked_on_wireless', { star: 'πήραν μισό αστέρι', full: 'είχαν παντού πέντε' }],
   nudge: ['Το κουμπί του ασυρμάτου ζήτησε νέα του δρόμου', 'asked_for_news', { check: 'για μπλόκο', closed: 'για κλειστό δρόμο', jam: 'για κίνηση' }],
   told: ['Είπαν πρώτοι νέα του δρόμου', 'told_the_news', { asked: 'αφού το ζήτησε το κουμπί', check: 'μπλόκο', closed: 'κλειστό δρόμο', jam: 'κίνηση' }],
+  stand: ['Πιάτσα ταξί', 'taxi_rank', { found: 'βρήκαν κάποιον εκεί', got: 'πήραν πελάτη', left: 'έφυγαν χωρίς κανέναν' }],
   refuse: ['«Δεν πάω»', 'ride_refused', { left: 'ο πελάτης κατέβηκε', deal: 'έδωσε παραπάνω και πήγαν' }],
   smoke: ['Τσιγάρο', 'cigarette', {}],
   freddo: ['Φρέντο', 'freddo', {}],
@@ -43,24 +44,26 @@ export const DID = {
   thanked_on_wireless: 'saw the message because they had talked like real cabbies. star: and got half a star on the worst of their last 30 rides. full: all of these had five already',
   asked_for_news: 'the button of the wireless lit up after they had come by something that others would want to know, at most once in 20 minutes: check, closed or jam. told_the_news of these with asked: told it',
   told_the_news: 'were the first to tell of it on the wireless, it was true, and it brought them a star. asked: within two minutes of the button lighting up; those are under check, closed or jam as well',
+  taxi_rank: 'the queue of one. came: got into it, found: the same, and a passenger stood there already. Then got: a passenger, or left: drove off without one. Whoever closed the page meanwhile has neither, and times counts all of these. More of it, city by city, in get_city',
   street_market: 'near: came by. in: and drove into it', march: 'near: came by. in: and drove into it', strange_sights: 'players and times of the whole are of all twelve kinds together. By the theme of the story that they prove; only aliens are flying saucers, or three lights at night',
 };
 const MOST = 40; // rows from one report. Half a minute of driving has two or three
 const word = (v: unknown) => (typeof v === 'string' && /^[a-z]{1,20}$/.test(v) ? v : 'other');
 
-type Row = { t: number; what: Kind; how: string; secs?: number };
+type Row = { t: number; what: Kind; how: string; secs?: number; place?: string };
 /** What a report tells of them. 0023_events.sql did the same for the notes from before. */
 export function found(items: Note[]): Row[] {
   const out: Row[] = [];
   for (const [t, what, more] of items) {
-    const m = (more && typeof more === 'object' ? more : {}) as Record<string, unknown>, add = (kind: Kind, how: string, secs?: number) => out.push({ t: Math.min(Math.max(t, 0), 1e6), what: kind, how, ...(secs !== undefined && { secs }) });
+    const m = (more && typeof more === 'object' ? more : {}) as Record<string, unknown>, add = (kind: Kind, how: string, secs?: number, place?: string) => out.push({ t: Math.min(Math.max(t, 0), 1e6), what: kind, how, ...(secs !== undefined && { secs }), ...(place && { place }) });
+    const took = (v: unknown) => (typeof v === 'number' ? Math.round(Math.min(Math.max(v, 0), 3600)) : undefined), at = typeof m.at === 'string' && /^-?\d{1,5} -?\d{1,5}$/.test(m.at) ? m.at : '';
     if (what === 'kalanta') add('kalanta', m.left ? (m.yes ? 'left' : 'gone') : !m.yes ? 'no' : Number(m.coin) > 0 ? 'coin' : 'free');
     else if (what === 'seller') add('seller', m.left ? 'left' : m.yes ? word(m.ware) : 'no');
     else if (what === 'washer') m.missed || add('washer', m.left ? 'left' : m.yes ? 'paid' : 'no');
     else if (what === 'mechanic') add('repair', m.yes ? 'yes' : 'no');
     else if (what === 'repaired') add('repair', word(m.part));
     else if (what === 'dealer') add('gps', m.soon ? 'soon' : m.yes ? 'yes' : 'no');
-    else if (what === 'check') add('check', m.ran ? 'ran' : m.left ? 'left' : m.again ? 'again' : 'blew', typeof m.secs === 'number' ? Math.round(Math.min(Math.max(m.secs, 0), 3600)) : undefined);
+    else if (what === 'check') add('check', m.ran ? 'ran' : m.left ? 'left' : m.again ? 'again' : 'blew', took(m.secs));
     else if (what === 'closed') add(m.kind === 'march' ? 'march' : 'market', m.in ? 'in' : 'near');
     else if (what === 'omen') add('omen', word(m.theme));
     else if (what === 'fireworks') add('fireworks', 'saw');
@@ -68,6 +71,9 @@ export function found(items: Note[]): Row[] {
     else if (what === 'thanks') add('thanks', m.stars ? 'star' : 'full');
     else if (what === 'nudge') add('nudge', word(m.what));
     else if (what === 'told') add('told', word(m.what)), m.asked && add('told', 'asked');
+    else if (what === 'stand') at && add('stand', Number(m.there) > 0 ? 'found' : 'came', undefined, at);
+    else if (what === 'board') at && add('stand', 'got', took(m.queue), at);
+    else if (what === 'rank') at && add('stand', 'left', undefined, at);
     else if (what === 'refused' || what === 'deal') add('refuse', what === 'deal' ? 'deal' : 'left');
     else if (what === 'used') {
       if (m['air heard']) add('air', 'heard');

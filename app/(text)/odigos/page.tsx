@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import { opened } from '@/lib/cities';
 import { SITE, SOLO, shared } from '@/lib/site';
 import { SIGNS } from '@/src/cities/signs.js';
-import { KEYS } from '@/src/ui/bits.js';
+import { KEYS, MORE } from '@/src/ui/bits.js';
 import cabs from './cabs.avif';
 import rain from './rain.avif';
 
@@ -70,7 +70,7 @@ export default async function Page() {
       <p>Ανοίγετε τη διεύθυνση του παιχνιδιού στον browser σας. Στο κινητό μπαίνει και στην αρχική οθόνη, από το μενού του browser.</p>
       <h2>Με ποια πλήκτρα παίζεται;</h2>
       <p>Στο κινητό με τα κουμπιά της οθόνης. Στον υπολογιστή με αυτά:</p>
-      <ul className="keys">{KEYS.slice(0, -1).map(([key, does]) => <li key={key}><kbd>{key}</kbd> {does}</li>)}</ul>
+      <ul className="keys">{[...KEYS, ...MORE, ['Esc', 'Μενού: γραφικά, πλήρης οθόνη, φωνές']].map(([key, does]) => <li key={key}><kbd>{key}</kbd> {does}</li>)}</ul>
       <h2>Παίζεται με χειριστήριο;</h2>
       <p>Ναι, με αυτά του Xbox και του PlayStation και με όσα δουλεύουν όπως εκείνα, σε υπολογιστή και σε κινητό. Το συνδέετε και πατάτε ένα κουμπί του. Γκάζι και φρένο είναι οι δύο σκανδάλες, τιμόνι ο αριστερός μοχλός, και ο δεξιός για να κοιτάτε γύρω. Τα υπόλοιπα τα δείχνει στο παιχνίδι το κουμπί Menu, στο PlayStation το Options.</p>
       <h2>Τι θα πει «ταρίφας»;</h2>

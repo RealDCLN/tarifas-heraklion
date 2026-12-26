@@ -1,7 +1,6 @@
-// The graphics: what is on now, on a small button, and behind it a short list to choose from. Left alone, the game finds the best level by itself and says which one that is.
-import { CHOICES, LEVEL, byCard, chosen } from '../level.js';
+// The graphics: what is on now, and a short list to choose from. Left alone, the game finds the best level by itself and says which one that is.
+import { CHOICES, LEVEL, byCard, chosen, strains } from '../level.js';
 import { el } from './bits.js';
-import { TOUCH } from './touch.js';
 
 const PHONE = CHOICES[0] === 'phone';
 /** What the levels are called here: the best one of a phone is less than half of what a computer gets, and still its best. */
@@ -20,74 +19,44 @@ export function plain(card = '') {
 /** Laptops with a second, stronger card: Chrome on Windows takes the first one, whatever a page asks for, and only Windows can change that. */
 const second = (card) => !PHONE && /Win/.test(navigator.platform) && /Intel|AMD|Radeon/.test(card) && /low|medium/.test(byCard(card));
 
+/** What stands at a level that is too much for this machine: see strains() in level.js. */
+const MARKS = ['', 'μάλλον βαριά', 'πολύ βαριά'];
+
+/** Where one sees what is on now and chooses something else: a part of the menu (options.js). */
 export class Graphics {
-  /** root: where the list goes. choose(level): what happens then, null for the best that is found. details(): shows all the rest (tech.js), once the game is there. */
-  constructor(root, choose) {
-    Object.assign(this, { root, choose, buttons: [], e: null, card: '', details: null });
+  /** choose(level): what happens then, null for the best that is found. details(): shows all the rest (tech.js), once the game is there. */
+  constructor(choose) {
+    Object.assign(this, { choose, card: '', details: null });
   }
-  /** What there is on the screen: { level, share: of all the pixels that it could have, from 0 to 1, fps }. The game puts its own here once it draws. */
+  /** What there is on the screen: { level, share: of all the pixels that it could have, from 0 to 1, short: that it has fewer than the level asks for, fps }. The game puts its own here once it draws. */
   now() {
     return { level: LEVEL };
   }
-  /** One of the buttons for it. short: only what is on, for the street and the map. */
-  button(cls, short) {
-    const b = el('button', cls);
-    b.setAttribute('aria-expanded', false);
-    b.onclick = (e) => (b.blur(), this.open(this.e?.from === b ? null : b, !e.detail));
-    this.buttons.push({ b, short });
-    this.says();
-    return b;
+  /** street: they are on the road, and want to know what becomes of their shift. leave(): closes the page that this stands on. */
+  part(street, leave) {
+    const e = el('div', 'graphics', `<h3>Γραφικά</h3><div class="chips" role="group" aria-label="Γραφικά">${[null, ...CHOICES].map((l) => `<button>${l ? name(l) : 'Αυτόματα'}<small></small></button>`).join('')}</div>
+      <p><span></span>${street && this.details ? ' <button>Λεπτομέρειες</button> ' : ' '}${street ? 'Η αλλαγή ξαναφορτώνει τη σελίδα, η βάρδια σας μένει.' : ''}</p>${second(this.card) ? '<p>Έχει ο υπολογιστής και δεύτερη κάρτα γραφικών; Στα Windows, στις Ρυθμίσεις, Οθόνη, Γραφικά, δώστε στον browser σας την υψηλή απόδοση.</p>' : ''}`);
+    e.querySelectorAll('.chips button').forEach((b, i) => (b.onclick = () => this.pick(i ? CHOICES[i - 1] : null, e)));
+    e.querySelector('p button')?.addEventListener('click', () => (leave(), this.details()));
+    this.tell(e);
+    return e;
   }
-  /** What stands on them. */
-  says() {
-    const { level } = this.now(), what = small(level);
-    for (const { b, short } of this.buttons) {
-      const text = short ? `Γραφικά: ${what}` : `Γραφικά: ${chosen ? name(level) : `Αυτόματα (${what})`}`;
-      if (b.textContent !== text) b.textContent = text;
-    }
+  /** What is on, and what changes while it is there to be seen. */
+  tell(e) {
+    const { level, share = 1, short, fps } = this.now();
+    e.querySelectorAll('.chips button').forEach((b, i) => {
+      const to = i ? CHOICES[i - 1] : null;
+      b.setAttribute('aria-pressed', to === chosen);
+      b.lastChild.textContent = to ? MARKS[strains(to, { now: level, short, name: this.card })] : '';
+    });
+    e.querySelector('p span').textContent = `Τώρα: ${[small(level), share < 0.95 && `ανάλυση ${Math.round(share * 100)}%`, fps && `${Math.round(fps)} fps`].filter(Boolean).join(', ')}.${chosen ? ' Προτείνεται το «Αυτόματα».' : ''}`;
   }
-  /** from: the button it grows out of, or null to close it. keys: they came with the keyboard. */
-  open(from, keys) {
-    this.shut?.abort();
-    this.e?.remove();
-    this.e = null;
-    for (const { b } of this.buttons) b.setAttribute('aria-expanded', b === from);
-    if (!from) return;
-    const e = (this.e = el('div', 'graphics')), { signal } = (this.shut = new AbortController());
-    e.from = from;
-    e.setAttribute('role', 'dialog');
-    e.setAttribute('aria-label', 'Γραφικά');
-    const { short } = this.buttons.find((o) => o.b === from);
-    e.innerHTML = [null, ...CHOICES].map((l) => `<button aria-pressed="${l === chosen}"><b>${l ? name(l) : 'Αυτόματα'}</b>${l ? '' : '<em>προτείνεται</em><i></i>'}</button>`).join('') + `<p><span></span>${short && this.details ? '<button>Λεπτομέρειες</button>' : ''}</p>`
-      + (second(this.card) ? '<p>Έχει ο υπολογιστής και δεύτερη κάρτα γραφικών; Στα Windows, στις Ρυθμίσεις, Οθόνη, Γραφικά, δώστε στον browser σας την υψηλή απόδοση.</p>' : '')
-      + `<p>Η αλλαγή ξαναφορτώνει τη σελίδα.${short ? ' Η\u00a0βάρδια σας μένει.' : ''}</p>`;
-    [...e.querySelectorAll(':scope > button')].forEach((b, i) => (b.onclick = () => (this.open(null), this.pick(i ? CHOICES[i - 1] : null))));
-    e.querySelector('p button')?.addEventListener('click', () => (this.open(null), this.details()));
-    this.root.append(e);
-    const at = from.getBoundingClientRect(), { offsetWidth: w, offsetHeight: h } = e, room = 8, below = at.bottom + room + h < innerHeight - room;
-    e.style.left = `${Math.max(room, Math.min(innerWidth - w - room, at.left + at.width / 2 > innerWidth / 2 ? at.right - w : at.left))}px`;
-    e.style.top = `${below ? at.bottom + room : Math.max(room, at.top - room - h)}px`;
-    this.tell();
-    const beat = setInterval(() => this.tell(), 500);
-    signal.addEventListener('abort', () => clearInterval(beat));
-    if (keys) e.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
-    // Esc closes this and nothing else (whole.js, sheet.js, main.js)
-    addEventListener('keydown', (k) => k.key === 'Escape' && (k.preventDefault(), k.stopImmediatePropagation(), this.open(null)), { signal, capture: true });
-    addEventListener('pointerdown', (p) => e.contains(p.target) || from.contains(p.target) || this.open(null), { signal, capture: true });
-    addEventListener('resize', () => this.open(null), { signal });
-  }
-  /** What changes while it is open. */
-  tell() {
-    const { level, share = 1, fps } = this.now(), i = this.e.querySelector('i'), p = this.e.querySelector('p');
-    i.textContent = chosen ? '' : `Τώρα: ${small(level)}${share < 0.95 ? `, ανάλυση ${Math.round(share * 100)}%` : ''}`;
-    p.firstChild.textContent = [!PHONE && plain(this.card), fps && `${Math.round(fps)} fps`].filter(Boolean).join(' · ');
-    p.hidden = !p.textContent;
-    this.says();
-  }
-  pick(level) {
+  pick(level, e) {
     if (level !== chosen) this.choose(level);
-    this.says();
+    this.tell(e);
   }
 }
 /** What to say to somebody who has chosen more than the machine can do. */
-export const TOO_MUCH = `Με αυτά τα γραφικά το παιχνίδι κολλάει. ${TOUCH ? 'Πατήστε' : 'Πατήστε πάνω δεξιά'} «Γραφικά» και βάλτε «Αυτόματα».`;
+export const TOO_MUCH = 'Με αυτά τα γραφικά το παιχνίδι κολλάει. Στο «Μενού», πάνω δεξιά, βάλτε «Αυτόματα».';
+/** And when it has been taken back. */
+export const GAVE_UP = (level) => `Με «${name(level)}» γραφικά το παιχνίδι κολλούσε, και γύρισαν στα «Αυτόματα». Αν τα ξαναδιαλέξετε, θα μείνουν.`;

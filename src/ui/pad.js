@@ -178,6 +178,7 @@ export class Pad {
   }
   act(id, at) {
     if (id === 'b') return this.send('keydown', 'Escape'), this.send('keyup', 'Escape');
+    if (id === 'menu' && at.matches('.options')) return this.act('b', at); // the button that has opened it
     if (id !== 'a' && id !== 'menu') return;
     const all = choices(at), here = id === 'a' && all.find((e) => e === document.activeElement), start = all.find((e) => e.matches('.start, .go'));
     if (here || start) return (here || start).click();

@@ -15,8 +15,8 @@ export function Licences({ city, now, most, says }: { city: string; now: number;
         <button type="button" aria-label="Μία λιγότερη" onClick={() => to(n - 1)}>−</button>
         <input type="number" name="licences" aria-label="Δωρεάν άδειες" min={1} max={most} required value={n} onChange={(e) => set(+e.target.value)} />
         <button type="button" aria-label="Μία ακόμα" onClick={() => to(n + 1)}>+</button>
-        {n !== now && <button className="go" disabled={busy}>Αποθήκευση</button>}
       </div>
+      {n !== now && <button className="go" disabled={busy}>Αποθήκευση</button>}
       <small className={told?.error ? 'bad' : undefined} role="status">{told?.error || (n !== now ? `Τώρα είναι ${now}. Από 1 ως ${most}: όσοι οδηγούν ήδη συνεχίζουν.` : says)}</small>
     </form>
   );

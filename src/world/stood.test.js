@@ -10,7 +10,7 @@ test('what is long is told by the stage it happened in, the longest of each', ()
   s.beat('page', 9000);
   s.beat('page', 11000);
   s.next('street', 11500);
-  assert.deepEqual(s.tell(), { stood: { page: { pictures: 1500, life: 7000 }, picture: { pictures: 1700, life: 9500 } } });
+  assert.deepEqual(s.tell(), { stood: { page: { cabin: 1500, life: 7000 }, picture: { cabin: 1700, life: 9500 } } });
 });
 
 test('a quick start says nothing, and neither does a page in the background', () => {

@@ -77,6 +77,7 @@ export const OUCH = [
 ];
 
 // Getting out. Whoever stops a little short of the place has arrived as well, unless it is only a red light.
+const SEATED = 15; // seconds with a passenger after which whoever stands at a taxi rank is told that they wait in vain
 const SHORT = 60, HINT = 260; // metres past the circle round the destination where they still get out; metres from it at which they say how far it is
 const REST = 9, WALLET = 5; // seconds: the longest that a passenger goes on talking in a cab that has arrived, and that they wait for the verdict on a story
 const CLOSE = 150, ORDER = 60, AGAIN = 12; // metres from the destination within which whoever is told to get out pays; seconds until such a word is forgotten, and until a passenger who wants to get out says so again
@@ -567,7 +568,7 @@ export class Fares {
         this.hail = this.hail.filter((q) => q !== comes);
         comes.wave = 0;
         this.wait = 0;
-        hud.prompt('Περιμένετε, έρχεται');
+        hud.prompt(comes.rank ? 'Είναι η σειρά σας. Περιμένετε, έρχεται ο πελάτης' : 'Περιμένετε, έρχεται');
       }
       if (!this.shout && near && bd < 34) {
         this.shout = near;
@@ -623,13 +624,13 @@ export class Fares {
   waving(p, ahead, d, dt) {
     const { hud, car, first, nav, street } = this.g, here = p && this.comes(p, d), rank = street?.piatsa;
     this.sees = p && (ahead || here) ? p : null;
-    if (rank?.mine) return (this.empty = 0), hud.prompt(rank.line);
+    if (rank?.mine) return (this.empty = 0), hud.prompt(...rank.line);
     if (this.sees) {
       const at = -(p.x - car.x) * Math.sin(car.h) + (p.z - car.z) * Math.cos(car.h) > 0 ? 'δεξιά' : 'αριστερά';
       this.empty = 0;
       return hud.prompt(first.on ? first.line(here ? 'here' : at) : here ? 'Σταματήστε εδώ. Θα έρθει ο πελάτης' : `${p.rank ? 'Πελάτης στην πιάτσα' : 'Κάποιος κάνει νόημα'} ${at}`);
     }
-    hud.prompt(first.on ? first.line('') : '');
+    hud.prompt(first.on ? first.line('') : rank?.tip((x, z) => side(this.bearing(x, z)[0])) || '');
     this.empty += dt;
     this.unseen += dt;
     if (this.empty < this.level.call) return;
@@ -748,6 +749,7 @@ export class Fares {
     }
     // stopped nearly there, and wondering why nobody gets out
     if (d < HINT && this.stopFor > 2.5 && this.stopFor - dt <= 2.5 && !this.stuck()) this.sign(`Λίγο ακόμα: ${Math.round(d / 10) * 10} μέτρα, ${side(this.bearing(R.dest.px, R.dest.pz)[0])}`, 7);
+    if (d > HINT && R.t > SEATED && this.stopFor > 2.5 && this.g.street?.piatsa?.here) this.sign('Έχετε ήδη πελάτη. Στην ουρά μπαίνουν μόνο άδεια ταξί', 1); // for as long as they stand there
     if (this.signFor > 0 && (this.signFor -= dt) <= 0) hud.prompt('');
     this.talk.update(dt, d);
     if (R.quits) {

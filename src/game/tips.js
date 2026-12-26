@@ -1,5 +1,5 @@
 // Small things worth knowing, one at a time and only while nothing else is going on.
-// Only what one would not find out alone, or miss: a button that is in sight needs no line, and every key is in the list under «?».
+// Only what one would not find out alone, or miss: a button that is in sight needs no line, and every key is in the menu (ui/options.js).
 // Whatever the driver already uses is never explained, and nothing is said twice.
 
 import { bought } from './bought.js';

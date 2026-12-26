@@ -15,7 +15,7 @@ Object.assign(globalThis, {
   addEventListener: (what, f) => (heard[what] = f), dispatchEvent: (e) => sent.push(`${e.type} ${e.code}`), requestAnimationFrame: () => 1, cancelAnimationFrame() {},
 });
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => connected } });
-const { Pad, beside, printed } = await import('./pad.js'), { BUTTONS } = await import('./bits.js'), { readFileSync } = await import('node:fs');
+const { Pad, beside, printed } = await import('./pad.js'), { BUTTONS, MORE_BUTTONS } = await import('./bits.js'), { readFileSync } = await import('node:fs');
 
 const ORDER = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'menu', 'l3', 'r3', 'up', 'down', 'left', 'right'];
 /** A controller in somebody's hands. down: names of buttons, or for the triggers how far. */
@@ -158,9 +158,13 @@ test('while a page is open the stick chooses, a presses and b goes back; whoever
   p.put({ a: 1 }), assert.deepEqual([pad.step(), more.clicked], [[], true]);
   p.put({ b: 1 }), assert.deepEqual(pad.step(), ['keydown Escape', 'keyup Escape']);
 });
+test('the button that opens the menu closes it as well, and on any other page presses only a start button', () => {
+  const p = hands(), pad = start(p), on = (is) => ((page = { matches: (s) => is && s === '.options', querySelectorAll: () => [], querySelector: () => null }), p.put(), pad.step(), p.put({ menu: 1 }), pad.step());
+  assert.deepEqual([on(true), on(false)], [['keydown Escape', 'keyup Escape'], []]);
+});
 test('everything in the list has a name on every make, and its key is one that the game listens to', () => {
   const pad = readFileSync(new URL('./pad.js', import.meta.url), 'utf8'), game = ['../main.js', '../game/wireless.js'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join();
-  for (const id of ['', 'dualshock', 'switch']) for (const [b] of BUTTONS) for (const one of b.split(' ')) assert.ok(printed(id)[one], one);
+  for (const id of ['', 'dualshock', 'switch']) for (const [b] of [...BUTTONS, ...MORE_BUTTONS]) for (const one of b.split(' ')) assert.ok(printed(id)[one], one);
   const codes = [...pad.matchAll(/const (?:KEYS|HELD|TAPPED) = {(.*?)}/g)].flatMap(([, one]) => one.match(/'\w+'/g)).map((c) => c.slice(1, -1));
   assert.ok(codes.length > 10);
   for (const c of codes) assert.ok(game.includes(c.replace('Digit1', '(Digit|Numpad)[12]').replace('Digit5', '(Digit|Numpad)5')), c);

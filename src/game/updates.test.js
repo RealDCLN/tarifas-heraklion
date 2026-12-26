@@ -9,7 +9,7 @@ beforeEach(() => kept.clear());
 /** A page that has been open for ten minutes, unless said otherwise, of somebody who has driven before. */
 function set({ known = true, age = 10 * MINUTE } = {}) {
   const notes = [], shown = [], updates = new Updates({ note: (what, more) => notes.push([what, more]) }, (what) => shown.push(what && [what.id, what.late]), known, () => age);
-  const game = { hud: { helps: false }, map: { open: false } };
+  const game = { map: { open: false } };
   return { updates, notes, shown, game, drive: (secs) => { for (let t = 0; t < secs; t += 0.5) updates.update(0.5, game); } };
 }
 const u = (id, minutes, reload = false) => ({ id, title: id, reload, ago: minutes * MINUTE });
@@ -65,7 +65,7 @@ test('to somebody new only that is new which comes while they are there', () => 
 test('it does not pass behind the map or the list of keys', () => {
   const s = set();
   s.updates.hear([u('a', 0)]);
-  for (const [o, k] of [[s.game.map, 'open'], [s.game.hud, 'helps']]) (o[k] = true), s.drive(60), assert.deepEqual(s.shown, [], k), (o[k] = false);
+  (s.game.map.open = true), s.drive(60), assert.deepEqual(s.shown, []), (s.game.map.open = false);
   s.drive(1), assert.deepEqual(s.shown, [['a', false]]);
   s.game.map.open = true, s.drive(60), assert.equal(s.shown.length, 1);
 });

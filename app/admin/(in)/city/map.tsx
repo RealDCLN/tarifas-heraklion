@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { Driver, Id } from '@/lib/city';
+import type { AtRank, Driver, Id } from '@/lib/city';
 import type { Done } from '@/lib/stats';
 import { MAP } from '@/src/cities/load.js';
 import { NAME } from '@/src/game/fine.js';
@@ -53,6 +53,9 @@ const lasts = (pass: Cabbie['pass'], paid: boolean) => (pass ? [!pass.paid && `$
 const Rest = ({ children }: { children: (string | false | null | undefined)[] }) => { const all = children.filter(Boolean).join(' · '); return all && <p className="soft small">{all[0].toUpperCase() + all.slice(1)}</p>; };
 const Said = ({ id }: { id: string }) => <Link href={`/admin/wireless/said?player=${id}#log`}>Τι έχει πει στον ασύρματο</Link>;
 
+/** The city whose map this page has loaded. There is only one for each page (src/here/page.js): with another one on top of it the sea of one city would lie over the streets of the other. */
+let mine: Id | null = null;
+
 /** Everything that goes on in the city right now, on the map of the game, and beside it everybody who drives. What is picked, on either of them, is blue on both, and its line in the list opens: there is what one can do about it. drivers: who they are, as the server last said; the map asks more often where they are. */
 export function City({ city, drivers, radio }: { city: Id; drivers: Cabbie[]; radio: boolean }) {
   const router = useRouter(), paper = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), card = useRef<HTMLElement>(null), list = useRef<HTMLUListElement>(null), map = useRef<Overview | null>(null), stood = useRef<number | null>(null);
@@ -62,12 +65,13 @@ export function City({ city, drivers, radio }: { city: Id; drivers: Cabbie[]; ra
   for (const d of drivers) known.current.add(d.id);
 
   useEffect(() => {
+    if ((mine ??= city) !== city) return location.reload(); // from one city to the next, also with the browser's own buttons: Next has kept the page
     let gone = false, t: ReturnType<typeof setInterval>;
     async function look() {
       if (document.hidden || !map.current) return;
       const res = await fetch(`/admin/cabs?city=${city}`).catch(() => null); // no line for a moment: the last picture stays
       if (!res?.ok || gone) return;
-      const news: { now: number; taxis: Driver[] | null } = await res.json(), first = !map.current.taxis.size;
+      const news: { now: number; taxis: Driver[] | null; ranks?: AtRank[] } = await res.json(), first = !map.current.taxis.size;
       if (news.taxis) map.current.hear(news);
       if (first && !map.current.picked) map.current.everybody();
       setSaid(news.taxis);
@@ -93,7 +97,7 @@ export function City({ city, drivers, radio }: { city: Id; drivers: Cabbie[]; ra
       box.current?.replaceChildren();
       setState('');
     };
-  }, [router]);
+  }, [router, city]);
 
   /** Somebody has picked something on the map. */
   function choose(what: Picked) {

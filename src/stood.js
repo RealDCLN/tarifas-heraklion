@@ -6,7 +6,7 @@ export class Stood {
   constructor(now = 0) {
     this.last = { page: now, picture: now };
     this.most = { page: {}, picture: {} };
-    this.stage = 'pictures';
+    this.stage = 'cabin';
   }
   /** The page had a moment, or the browser a picture. */
   beat(what, now) {
@@ -40,7 +40,7 @@ export function observe() {
   const back = () => s.forget(performance.now());
   document.addEventListener('visibilitychange', back);
   return {
-    next: (stage) => s.next(stage, performance.now()),
+    next: (stage) => on && s.next(stage, performance.now()), // a second place, minutes later, is not the start
     tell: () => s.tell(),
     /** ms since the browser last had a picture */
     blind: () => performance.now() - s.last.picture,

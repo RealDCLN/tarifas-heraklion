@@ -12,15 +12,26 @@ export const CREST = '<svg class="crest" viewBox="0 0 24 24" aria-hidden="true">
 /** The short name of a pass, for the tickets and the pass where the wordmark already stands beside it: «Excellence» for «Ταρίφας Ηράκλειο Excellence». */
 export const passName = (name) => String(name ?? '').replace(/^Ταρίφας(?: Ηράκλειο)? /, '');
 
-export const KEYS = [['W A S D', 'Οδήγηση'], ['Κλικ', 'Κοιτάτε γύρω'], ['Space', 'Μιλάτε'], ['T', 'Βέλος, με μισή κούρσα'], ['R', 'Ξανά η διεύθυνση'], ['1 2', 'Απαντάτε'], ['M', 'Χάρτης'], ['N', 'Ραδιόφωνο, άλλος σταθμός'], ['+ −', 'Ένταση ραδιοφώνου'], ['0', 'Κλείνει το ραδιόφωνο'], ['F', 'Τσιγάρο, και το πετάτε'], ['J', 'Φρέντο, μια γουλιά'], ['G', 'Σβήνει και ανοίγει το GPS'], ['K', 'Με ή χωρίς φωνές'], ['H', 'Κόρνα'], ['5', 'Μούντζα'], ['Z X', 'Φλας, μαζί αλάρμ'], ['Q E', 'Ματιά στο πλάι'], ['B', 'Ματιά πίσω'], ['Shift', 'Χειρόφρενο'], ['U', 'Πλήρης οθόνη'], ['?', 'Αυτή η λίστα']];
+/** What everybody needs on the first evening. */
+export const KEYS = [['W A S D', 'Οδήγηση'], ['Shift', 'Χειρόφρενο'], ['Κλικ', 'Κοιτάτε γύρω'], ['H', 'Κόρνα'], ['Space', 'Μιλάτε'], ['T', 'Βέλος, με μισή κούρσα'], ['R', 'Ξανά η διεύθυνση'], ['M', 'Χάρτης'], ['N', 'Ραδιόφωνο, άλλος σταθμός']];
+/** And the others, behind a button. Whatever has its key written on it where it stands is in neither: what one answers a passenger, the receipt, the wireless, and what the menu switches (options.js). */
+export const MORE = [['Q E', 'Ματιά στο πλάι'], ['B', 'Ματιά πίσω'], ['Z X', 'Φλας, μαζί αλάρμ'], ['F', 'Τσιγάρο, και το πετάτε'], ['J', 'Φρέντο, μια γουλιά'], ['5', 'Μούντζα'], ['+ − 0', 'Ένταση του ραδιοφώνου, και κλείνει'], ['G', 'Σβήνει και ανοίγει το GPS']];
 /** The same on a controller, by the names of src/ui/pad.js. */
-export const BUTTONS = [['rt', 'Γκάζι'], ['lt', 'Φρένο και όπισθεν'], ['ls', 'Τιμόνι, ο αριστερός μοχλός'], ['rs', 'Κοιτάτε γύρω, ο δεξιός μοχλός'], ['r3', 'Μούντζα, πατάτε τον δεξιό μοχλό'], ['r3', 'Σβήνει και ανοίγει το GPS, τον κρατάτε πατημένο'], ['lb', 'Μιλάτε'], ['rb', 'Χειρόφρενο'], ['up', 'Βέλος, με μισή κούρσα'], ['down', 'Ξανά η διεύθυνση'], ['a b', 'Απαντάτε'], ['x', 'Κόρνα'], ['view', 'Χάρτης'], ['l3', 'Ραδιόφωνο, πατάτε τον αριστερό μοχλό'], ['l3', 'Τσιγάρο, τον κρατάτε πατημένο'], ['left right', 'Φλας, αλάρμ αν το κρατήσετε'], ['menu', 'Αυτή η λίστα']];
+export const BUTTONS = [['rt', 'Γκάζι'], ['lt', 'Φρένο και όπισθεν'], ['ls', 'Τιμόνι, ο αριστερός μοχλός'], ['rs', 'Κοιτάτε γύρω, ο δεξιός μοχλός'], ['rb', 'Χειρόφρενο'], ['x', 'Κόρνα'], ['lb', 'Μιλάτε'], ['up', 'Βέλος, με μισή κούρσα'], ['down', 'Ξανά η διεύθυνση'], ['view', 'Χάρτης'], ['l3', 'Ραδιόφωνο, πατάτε τον αριστερό μοχλό']];
+export const MORE_BUTTONS = [['left right', 'Φλας, αλάρμ αν το κρατήσετε'], ['l3', 'Τσιγάρο, κρατάτε τον αριστερό μοχλό πατημένο'], ['r3', 'Μούντζα, πατάτε τον δεξιό μοχλό'], ['r3', 'Σβήνει και ανοίγει το GPS, τον κρατάτε πατημένο']];
 /** A key on the page. pad: the button of a controller that does the same. Its name stands there instead while somebody drives with one: see .cap in style.css. */
 export const cap = (pad, key = '') => `<kbd class="cap" style="--cap: var(--pad-${pad})">${key}</kbd>`;
 /** Lines that are not for everybody, see style.css. */
-const only = (a, b) => (a === 'Space' || a === 'lb' ? ' class="with-talk"' : b.includes('GPS') ? ' class="with-gps"' : '');
-export const buttonList = () => BUTTONS.map(([a, b]) => `<span${only(a, b)}><i>${a.split(' ').map((id) => cap(id)).join('')}</i>${b}</span>`).join('');
-export const keyList = () => KEYS.map(([a, b]) => `<span${only(a, b)}><kbd>${a}</kbd>${b}</span>`).join('');
+const only = (a, b) => (a === 'Space' || a === 'lb' ? 'with-talk' : b.includes('GPS') ? 'with-gps' : '');
+const lines = (list, drawn, rest = '') => list.map(([a, b]) => `<span class="${only(a, b)}${rest}">${drawn(a)}${b}</span>`).join('');
+const key = (a) => `<kbd>${a}</kbd>`, button = (a) => `<i>${a.split(' ').map((id) => cap(id)).join('')}</i>`;
+/** The keys, or the buttons of a controller for whoever drives with one. With thumbs there is nothing of it: what one can do there is on the screen. */
+export function keyList() {
+  const e = el('section', 'all', `<div class="for-keys">${lines(KEYS, key)}${lines(MORE, key, ' rest')}</div><div class="for-pad">${lines(BUTTONS, button)}${lines(MORE_BUTTONS, button, ' rest')}</div>
+    <button><span class="for-keys">Όλα τα πλήκτρα</span><span class="for-pad">Όλα τα κουμπιά</span></button>`);
+  e.lastElementChild.onclick = () => e.classList.add('whole');
+  return e;
+}
 /** Nothing to talk to and nothing to buy: the solo edition, or a server that has no keys or no database and says OFF. */
 export const talkless = (can) => !can || !(can.think || can.hear || can.speak || can.quick);
 

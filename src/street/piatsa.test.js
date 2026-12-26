@@ -34,3 +34,26 @@ test('also when somebody who stood there comes over at once', () => {
   say(5, [], [], [[ME, 4, 5]]), say(9);
   assert.deepEqual([notes, q.since], [[['stand', { at: key, place: 1, there: 1 }]], 5000]);
 });
+test('the sign says that one waits, and the number in the queue', () => {
+  const { q, say } = queue();
+  say(1, [3, 4, ME], [], []);
+  assert.deepEqual(q.line, ['Περιμένετε στην πιάτσα.\nΕίστε νούμερο 3', 3]);
+  say(9, [ME], [], []);
+  assert.deepEqual(q.line, ['Περιμένετε στην πιάτσα.\nΟ επόμενος πελάτης είναι δικός σας', 1]);
+  q.next = { on: true };
+  assert.deepEqual(q.line, ['Είστε νούμερο 1.\nΈρχεται ο πελάτης σας', 1]);
+  say(20);
+  assert.equal(q.line, null);
+});
+test('an empty cab near a rank is told where to stand, one that drives by is not', () => {
+  const { q } = queue(), { car } = q.g, p = STANDS[0].places[0], where = () => 'πίσω σας', at = (u, v, h, speed = 0) => (Object.assign(car, { x: p.x + Math.cos(p.h) * u - Math.sin(p.h) * v, z: p.z + Math.sin(p.h) * u + Math.cos(p.h) * v, h: p.h + h, v: speed }), q.tip(where));
+  assert.equal(at(40, 0, 0), 'Η πιάτσα είναι πίσω σας, 40 μέτρα. Σταματήστε στις κίτρινες θέσεις');
+  assert.equal(at(40, 0, 0, 8), 'Η πιάτσα είναι πίσω σας, 40 μέτρα. Σταματήστε στις κίτρινες θέσεις', 'it does not flicker');
+  assert.equal(at(40, 0, 0, 12), '');
+  assert.equal(at(40, 0, 0, 8), '');
+  assert.equal(at(0, -9, 0), 'Για την ουρά, σταματήστε στις κίτρινες θέσεις');
+  assert.equal(at(0, 0, Math.PI), 'Για την ουρά, γυρίστε το ταξί προς τη φορά του δρόμου');
+  assert.ok(q.here, 'a full one is told that it is full, whichever way it looks');
+  assert.equal(at(0, 0, 0), '');
+  assert.equal(at(120, 0, 0), '');
+});

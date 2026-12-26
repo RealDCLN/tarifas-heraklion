@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { opened } from '@/lib/cities';
-import { sells } from '@/lib/pay';
 import { SITE } from '@/lib/site';
+import { sells } from '@/lib/pay';
 import { out } from '@/lib/updates';
 import { CHECKED } from './(text)/tarifes/fares';
 

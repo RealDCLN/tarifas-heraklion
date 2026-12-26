@@ -5,7 +5,7 @@ import { test } from 'node:test';
 globalThis.location ??= new URL('http://localhost/?q=light'); // the line asks for it at once
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); // and the rides ask whether there are fingers
 const { default: Wireless, Ear, Listener, asks, page } = await import('./wireless.js');
-const { KEYS } = await import('../ui/bits.js'), { BASE } = await import('./wire.js'), { Queue } = await import('./adpcm.js');
+const { KEYS, MORE } = await import('../ui/bits.js'), { BASE } = await import('./wire.js'), { Queue } = await import('./adpcm.js');
 
 test('the passenger and the radio come back only when the last word on the wireless has been heard', async () => {
   const said = [], w = { on: true, mine: false, theirs: 7, speaker: { next: 10.05 }, g: { sound: { ctx: { currentTime: 10 }, wireless: (on) => said.push(on) } } }, hush = () => w.hush();
@@ -203,8 +203,8 @@ test('no key does two things: the wireless listens for its own, beside those of 
   const game = codes(read('../main.js')), ours = codes(read('./wireless.js'));
   assert.ok(game.has('KeyX') && ours.has('KeyC'));
   assert.deepEqual([...ours].filter((c) => game.has(c)), []);
-  const said = [...KEYS.flatMap(([k]) => k.split(' ')), ...[...read('./wireless.js').matchAll(/<span><kbd>(\w)<\/kbd>/g)].map((m) => m[1])];
-  assert.deepEqual(said.filter((k, i) => said.indexOf(k) !== i), [], 'nor is it twice in the list');
+  const said = [...KEYS, ...MORE].flatMap(([k]) => k.split(' '));
+  assert.deepEqual(said.filter((k, i) => said.indexOf(k) !== i || ours.has('Key' + k)), [], 'nor is it twice in the list, and its own two are on its button and in the menu');
 });
 test('the page before the first word says who hears it, and right above the mark that it is written down and checked by an AI', () => {
   for (const g of [{}, { touch: {} }, { pad: { on: true, names: { y: 'Y' } } }]) {
@@ -229,7 +229,7 @@ test('nobody has the wireless on, or hears it in the queue or on the menu, befor
   globalThis.document = { createElement: el, head: { appendChild: (e) => e } }, (globalThis.window = { addEventListener() {} });
   try {
     let asked = null; // what the page leads to, while it is there
-    const make = () => ((asked = null), Object.assign(new Wireless({ g: { hud: { root: el(), hp: el(), toast() {} }, record: { use() {} }, sound: { wireless() {} }, fares: { done: 0 } }, line: { say() {} }, air() {}, explain: (_, then) => (asked = then) }, 5), { show() {}, stop() {} }));
+    const make = () => ((asked = null), Object.assign(new Wireless({ g: { hud: { root: el(), toast() {} }, record: { use() {} }, sound: { wireless() {} }, fares: { done: 0 } }, line: { say() {} }, air() {}, explain: (_, then) => (asked = then) }, 5), { show() {}, stop() {} }));
     let w = make();
     w.begin(), assert.deepEqual([w.on, asked], [false, null], 'somebody new is asked nothing before they press');
     w.press(), assert.ok(asked && !w.on);
@@ -261,6 +261,8 @@ test('a strike says for how long, what it was for and what the next one brings',
   ], []]);
   const kinds = readFileSync(new URL('../../lib/talk/referee.ts', import.meta.url), 'utf8').match(/enum: \['none', ([^\]]+)\]/)[1].match(/\w+/g);
   for (const kind of kinds) signs.length = 0, w.hear({ t: 'quiet', secs: 300, next: 3600, kind }), assert.match(signs[0], /Λόγος: [α-ωά-ώ ]+\. Την/, kind); // each one that the referee knows has its word here
+  signs.length = 0, w.hear({ t: 'quiet', secs: 300, next: 3600, kind: 'attack', twice: true });
+  assert.match(signs[0], /Λόγος: δεύτερη προσβολή σε άλλον οδηγό μέσα σε 10 λεπτά\. Την/);
   w.hear({ t: 'quiet', secs: 7 * 86400 }), w.hear({ t: 'quiet', secs: 86400 }), w.hear({ t: 'quiet', secs: 600 });
   assert.deepEqual(said.map((s) => s.match(/για ([^.]+)\./)[1]), ['7 μέρες', '24 ώρες', '10 λεπτά']);
   w.hear({ t: 'quiet', secs: 600, mutes: true });

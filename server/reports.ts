@@ -32,8 +32,10 @@ const WORDS: [What, RegExp][] = [
   ['closed', /πορεια|διαδηλωσ|λαικη|παζαρι|κλειστ|κλεισ/],
   ['jam', /κινηση|μποτιλιαρ|κολλησ|κολλημ|(?<!\p{L})ουρ(α|εσ)(?!\p{L})|(δεν|δε) (προχωρ|κουνι|περν)/u],
 ];
+/** From here to the next comma it says what there is not: «δεν έχει κίνηση σήμερα», «ούτε μπλόκο ούτε τίποτα», «χωρίς πολλή κίνηση». Whoever says that where there is a jam gets no star for it. */
+const NONE = /(?<!\p{L})(οχι(?! εχει)|χωρισ|ουτε|δεν? εχει)(?!\p{L})[^,.;!\n]*/gu;
 /** What a line could be about. */
-export const about = (text: string): What[] => WORDS.flatMap(([what, words]) => (words.test(flat(text)) ? [what] : []));
+export const about = (text: string): What[] => WORDS.flatMap(([what, words]) => (words.test(flat(text).replace(NONE, '')) ? [what] : []));
 
 type Been = { thing: Thing; from: number; to: number };
 type Step = { at: number; x: number; z: number; held: boolean };

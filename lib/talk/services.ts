@@ -3,7 +3,7 @@
 //   quick  Jev: which recorded reaction fits, and is a full answer due?
 //   think  Claude: the passenger's own words
 //   judge  Claude Haiku: marks for the whole conversation
-//   words, doubt, referee, appeal  ElevenLabs, Jev, Claude Haiku and Claude: what drivers say to each other on the wireless (lib/moderate.ts)
+//   words, doubt, referee, appeal, insults  ElevenLabs, Jev, Claude Haiku and Claude: what drivers say to each other on the wireless (lib/moderate.ts)
 //   voice  ElevenLabs: those words, spoken
 import type Anthropic from '@anthropic-ai/sdk';
 import { existsSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { MAYBE } from '../../src/game/out.js';
 import { MARKS, WHICH, court, judge, noAsk, outAsk, passenger, quickAsk, scene, type Local, type Person, type Question, type Said } from './ask';
-import { DOUBTS, ROLE, RULING, appeal, asked, game, often, sieve, type Air, type Heard, type Ruling } from './referee';
+import { DOUBTS, INSULTS, ROLE, RULING, appeal, asked, game, insults, often, sieve, talked, type Air, type Heard, type Ruling } from './referee';
 import { RATE, VOICE } from './voices';
 
 export const MODEL = 'claude-opus-5-6';
@@ -189,6 +189,8 @@ export function services(key: (name: string) => string, spent: (what: string, n:
       const f = { rules: appeal(there()), content: asked(said, before, again), schema: RULING, what: 'ruling' };
       return large<Ruling>(f).catch(() => small<Ruling>(f));
     },
+    /** In which of their last lines somebody insults another driver: the large one only. talk, again: see `talked`. */
+    insults: (talk: Parameters<typeof talked>[0], again: string) => large<{ lines: number[]; why: string }>({ rules: insults(there()), content: talked(talk, again), schema: INSULTS, what: 'list' }),
     /** A live voice. It connects at once, while the words are still being written. */
     voice(who: string, english: boolean, format = `pcm_${RATE}`) {
       const id = VOICE[who], ws = new WebSocket(`wss://api.elevenlabs.io/v1/text-to-dialogue/stream-input?model_id=eleven_v4_turbo&output_format=${format}&language_code=${english ? 'en' : 'el'}`);

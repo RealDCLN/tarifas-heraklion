@@ -1,6 +1,7 @@
 // The road signs to the other cities, over the lane before the cab where a shift begins: a tall post behind the kerb, two arms and a blue board for each city. Whoever presses one
 // on the first page drives there: the menu lays its link where the board is (ui/menu.js), so the post stands among the trees and the scooters, and the words are as sharp as any other.
-// As long as the menu is there its link is all one sees of the board, so that it can sway. For whoever drives it is a sign like the others, until it is far behind.
+// As long as the menu is there its link is all one sees of the board, so that it can sway. It belongs to the first page alone: when somebody begins to drive all of it is gone, behind the black
+// screen that comes between the two (ui/door.js), and nobody meets it in the street (the owner, 26 Dec 2026).
 import * as THREE from 'three';
 import { angle } from '../angle.js';
 
@@ -9,7 +10,6 @@ const AHEAD = 12.4, POST = 0.13, BEHIND = 0.6, KERB = 2.4, LEAVE = 0.1, ARM = 0.
 /** Where the middle of it is seen, between the name of the game and the mirror: to the right and up, for each metre ahead, and how many times its size it is.
     Upright screens show less of the street, so it is one of the large ones there. */
 const WIDE = { right: 0.161, up: 0.4, s: 0.97 }, TALL = { right: 0.08, up: 0.366, s: 1.46 }, CLEAR = 8; // pixels, from the name of the game
-const FAR = 70; // metres until it is taken away, once somebody drives
 
 const _v = new THREE.Vector3();
 /** Where all of it hangs for so many cities, in metres, as `camera` sees it from a cab at `car`. room: how many pixels the poster takes on the left. kerb(x, z): how far to the right of there the pavement begins. */
@@ -55,12 +55,11 @@ export class Onward {
   update(playing) {
     if (!this.to.length) return;
     const { car } = this.g, { mn } = this.g.hud;
-    if (playing || !mn) for (const b of this.boards) if (!b.on) this.st.things.show(b, true); // the link has gone
-    if (playing) {
-      if (this.post && Math.hypot(this.post.x - car.x, this.post.z - car.z) > FAR) this.clear();
+    if (playing) return void (this.all.length && this.clear());
+    if (!mn) { // they are getting in: the link has gone, and it takes the black screen a moment to cover the street
+      for (const b of this.boards) if (!b.on) this.st.things.show(b, true);
       return;
     }
-    if (!mn) return; // they are getting in
     const room = mn.room ?? null, at = `${car.x.toFixed(2)} ${car.z.toFixed(2)} ${car.h.toFixed(3)} ${innerWidth} ${innerHeight} ${room}`; // no start-menu signs in this fork: no room, no post
     if (at !== this.on) (this.on = at), this.clear(), room !== null && this.stand(room);
     if (this.seen) this.g.camera.updateMatrixWorld(), mn.signs?.(onScreen(this.g.camera, this.hung));
@@ -71,12 +70,12 @@ export class Onward {
   }
   stand(room) {
     const { car, nav, city, camera } = this.g, { things } = this.st, { s, at, ahead, side, from, top, boards, arms } = hang(this.to.length, room, car, camera, (x, z) => this.kerb(nav, x, z));
-    const [x, z] = at(ahead, side), foot = city.H(x, z), h = car.h + Math.PI, o = { far: FAR + 20 }, [ax, az] = at(ahead + 0.1, from);
-    this.post = things.put('onwardPost', x, foot, z, h, { ...o, s: [1, top - foot, 1], blob: [0.6, 0.6] });
+    const [x, z] = at(ahead, side), foot = city.H(x, z), h = car.h + Math.PI, [ax, az] = at(ahead + 0.1, from);
+    this.post = things.put('onwardPost', x, foot, z, h, { s: [1, top - foot, 1], blob: [0.6, 0.6] });
     this.hung = boards;
-    this.boards = boards.map(({ at: [bx, bz], y }, k) => things.put(`onward${k}`, bx, y, bz, h, { ...o, s })).filter(Boolean);
+    this.boards = boards.map(({ at: [bx, bz], y }, k) => things.put(`onward${k}`, bx, y, bz, h, { s })).filter(Boolean);
     for (const b of this.boards) things.show(b, false);
-    this.all = [this.post, ...this.boards, ...arms.map((y) => things.put('onwardArm', ax, y, az, car.h, { ...o, s: [1, 1, side - from] }))].filter(Boolean);
+    this.all = [this.post, ...this.boards, ...arms.map((y) => things.put('onwardArm', ax, y, az, car.h, { s: [1, 1, side - from] }))].filter(Boolean);
     this.solid = [{ x, z, h, len: POST * 2, hw: POST, is: 'post' }];
   }
   /** Metres from here to the kerb on the right, or to where people walk if there is a bicycle path before that. */

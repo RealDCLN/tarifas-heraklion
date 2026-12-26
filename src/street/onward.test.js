@@ -72,16 +72,19 @@ test('the link is all one sees of a board as long as the menu is there, and then
   o.update(false);
   assert.deepEqual(o.boards.map((b) => b.on), [true]);
 });
-test('several cities hang one below the other, and all of it goes once it is far behind', () => {
-  const { o, all, told, car } = street({ to: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] });
+test('several cities hang one below the other, and nobody who drives meets any of it', () => {
+  const { o, g, all, told } = street({ to: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] });
   o.open(), o.update(false);
   const at = told.at(-1);
   assert.equal(all.size, 1 + 3 * 3);
   assert.ok(at[0].bottom < at[1].top && at[1].bottom < at[2].top);
+  g.hud.mn = null;
+  o.update(false);
+  assert.equal(all.size, 10); // the screen is not black yet
   o.update(true);
-  assert.equal(all.size, 10);
-  car.x += 200, o.update(true);
   assert.deepEqual([all.size, o.solid.length], [0, 0]);
+  o.update(false), o.open(), o.update(true); // they lose the licence and get another one
+  assert.equal(all.size, 0);
 });
 test('without another city there is nothing, nor where the poster covers the street', () => {
   for (const none of [{ to: [] }, { room: null }]) {

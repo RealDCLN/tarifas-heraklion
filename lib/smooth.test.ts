@@ -11,7 +11,7 @@ const speed = (...ms: unknown[]): Note[] => ms.map((v, i) => [30 * (i + 1), 'spe
 before(async () => {
   const d = await db(), { migrate } = await import('drizzle-orm/pglite/migrator');
   await migrate(d as never, { migrationsFolder: 'db/migrations' });
-  await d.insert(players).values([1, 2, 3, 4, 5, 6, 7].map((n) => ({ id: id(n) })));
+  await d.insert(players).values([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ id: id(n) })));
   let n = 100;
   const visit = async (player: number, minutes: number, system: string, build: string, seconds: number, ...notes: Note[][]) => {
     const v = id(n++);
@@ -24,6 +24,10 @@ before(async () => {
   await visit(4, 20, 'Windows', 'bbb', 500, speed(17, 1000, 'x', null, -4, 19)); // a covered page, and what is no number
   await visit(5, 20, 'iPhone', 'bbb', 5), await visit(6, 700, 'Android', 'old', 60, speed(80));
   await visit(7, 20, 'Android', 'aaa', 300, [[1, 'picture', { level: 'phone', chosen: true }]] as Note[], speed(363)); // their own wish
+  const card = (name: string): Note[] => [[1, 'picture', { level: 'light', card: name }]];
+  await visit(8, 2000, 'Android', 'new', 600, card('ANGLE (ARM, Mali-G57 MC2, OpenGL ES 3.2)'), [[70, 'back', null], [90, 'lost', { seen: 80 }]] as Note[], [[50, 'away', {}], [91, 'away', {}]] as Note[]); // back again by then, though the notes came in another order
+  await visit(9, 2000, 'Android', 'new', 300, card('ANGLE (Qualcomm, Adreno (TM) 610, OpenGL ES 3.2)'), [[50, 'away', {}], [55, 'lost', { seen: 40 }], [60, 'back', null]] as Note[]);
+  await visit(9, 1999, 'Android', 'new', 5, card('Adreno (TM) 610 <b>'), [[20, 'lost', { seen: 0 }]] as Note[]);
 });
 
 test('slow is who has it slow on average, not for a moment', async () => {
@@ -41,4 +45,9 @@ test('by spans that end now, and by version, the oldest first', async () => {
   const spans = (await smooth(1440, 'span', 360)).filter((r) => r.device === 'Android');
   assert.deepEqual(spans.map((r) => [r.players, r.slow, r.short, r.shortSlow]), [[1, 1, 1, 1], [2, 1, 1, 0]]);
   assert.deepEqual((await smooth(1440, 'build')).filter((r) => r.device === 'phones').map((r) => [r.group, r.players, r.slow]), [['old', 1, 1], ['aaa', 2, 1], ['bbb', 2, 0]]);
+});
+test('a picture lost while nobody looks is not one that somebody lost', async () => {
+  const of = (r: { group: string; lost: number; early: number; away: number; minutes: number }) => [r.group, r.lost, r.early, r.away, r.minutes], all = (await smooth(3000, 'build')).filter((r) => r.device === 'Android');
+  assert.deepEqual(all.filter((r) => /new|aaa/.test(r.group)).map(of), [['new', 2, 1, 1, 15], ['aaa', 1, 0, 0, 6]]);
+  assert.deepEqual((await smooth(3000, 'card')).filter((r) => r.group !== '?').map(of), [['Mali-G57', 1, 0, 0, 10], ['Adreno 610', 1, 1, 1, 5]]);
 });

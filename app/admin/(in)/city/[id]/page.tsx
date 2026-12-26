@@ -9,6 +9,7 @@ import { KINDS, holders } from '@/lib/codes';
 import { type Range, history } from '@/lib/crowd';
 import { type Doors, doors } from '@/lib/doors';
 import { transcript } from '@/lib/moderate';
+import { named, ranks } from '@/lib/ranks';
 import { MOST, settled } from '@/lib/settings';
 import { done, guesses } from '@/lib/stats';
 import { day } from '@/lib/towns';
@@ -27,6 +28,7 @@ export async function generateMetadata({ params }: PageProps<'/admin/city/[id]'>
   return { title: isCity(id) ? SIGNS[id as Id].is : 'Πόλη' };
 }
 const STATE: Record<Doors, [look: string, says: string]> = { off: ['pill off', 'Κλειστή'], pass: ['pill pass', 'Μόνο με πάσο'], all: ['pill', 'Ανοιχτή σε όλους'] };
+const WEEK = 7, TOP = 6; // days, and taxi ranks
 const BACK: [Range, string][] = [[1, '24 ώρες'], [7, '7 μέρες'], [30, '30 μέρες']], LINES = 4;
 const km = (v: number) => `${n1(v)} χλμ.`, SPANS = [`ως ${RINGS[0]} χλμ.`, ...RINGS.slice(1).map((r, i) => `${RINGS[i]}–${r} χλμ.`), `πάνω από ${RINGS.at(-1)}`];
 
@@ -36,7 +38,7 @@ export default async function Page({ params, searchParams }: PageProps<'/admin/c
   const said = (await params).id, id = said as Id;
   if (!isCity(said) || !built().includes(id)) notFound();
   const back = pick((await searchParams).back, [1, 7, 30], 1) as Range, name = SIGNS[id].is;
-  const [{ licences, radio, open, members }, city, today, crowd, away, log, box, eta] = await Promise.all([settled(id), state(id), day(id), history(back, id), spread(back, id), transcript({ city: id }), id === FIRST ? lately() : elsewhere().then((l) => l.find((t) => t.town === id) || null), guesses(id)]);
+  const [{ licences, radio, open, members }, city, today, crowd, away, log, box, eta, stand] = await Promise.all([settled(id), state(id), day(id), history(back, id), spread(back, id), transcript({ city: id }), id === FIRST ? lately() : elsewhere().then((l) => l.find((t) => t.town === id) || null), guesses(id), ranks(id, WEEK)]);
   const ids = city?.drivers.map((d) => d.id) || [], [has, rode] = await Promise.all([holders(ids), done(ids)]), cabs = (city?.drivers || []).map((d): Cabbie => {
     const h = has.get(d.id), now = h?.now;
     return { ...d, rides: rode.get(d.id) || { all: 0, today: 0 }, bought: h?.bought || 0, pass: now ? { paid: now.kind === 'paid', kind: KINDS[now.kind], name: now.name, fine: now.fine, until: now.until } : null };
@@ -45,6 +47,7 @@ export default async function Page({ params, searchParams }: PageProps<'/admin/c
   const when = (m: { from: number; to: number }) => `${back > 1 ? at(m.from, DAY) + ', ' : ''}${at(m.from, CLOCK)}–${at(m.to, CLOCK)}`, ticks = [0, 1, 2, 3, 4].map((i) => at(crowd.list[Math.round((i * (crowd.list.length - 1)) / 4)].from, back > 1 ? DAY : CLOCK));
   const most = fullest(crowd.list), rings = away.all.rings, top = Math.max(...rings, 0.01), to = (b: Range) => (b === 1 ? `/admin/city/${id}` : `/admin/city/${id}?back=${b}`);
   const rows = (list: [string, React.ReactNode, boolean?][]) => <dl className="rows">{list.filter(([, , show = true]) => show).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+  const secs = (v: number | null) => (v === null ? '–' : `${n1(Math.round(v))}″`), week = (what: 'came' | 'found') => stand.days.reduce((n, d) => n + d[what], 0);
   return (
     <>
       <div className="head">
@@ -78,6 +81,25 @@ export default async function Page({ params, searchParams }: PageProps<'/admin/c
             ['Ο χρόνος που είδαν βγήκε σωστός', `${n1(today.right)} στις ${n1(today.waited)}`, today.waited > 0],
           ])}
           {eta.n > 0 && <p className="under">Τις τελευταίες 30 μέρες ο χρόνος που είδαν στην ουρά βγήκε σωστός {n1(eta.right)} {eta.right === 1 ? 'φορά' : 'φορές'} στις {n1(eta.n)}.</p>}
+        </section>
+        <section className="c8">
+          <header><h2>Πελάτες από πιάτσα</h2><span className="soft">και πόσο περίμεναν οι οδηγοί εκεί</span></header>
+          {stand.since === null ? <p className="soft">Κανείς δεν έχει σταματήσει ακόμα σε πιάτσα εδώ.</p> : <div className="two">
+            <div className="wide"><table>
+              <thead><tr><th /><th className="n">Από πιάτσα</th><th className="n">Από δρόμο</th><th className="n">Αναμονή</th><th className="n">Έφυγαν</th></tr></thead>
+              <tbody>{[...stand.days].reverse().map((d, i) => <tr key={d.day}><td>{i ? at(Date.parse(`${d.day}T12:00Z`), DAY) : 'Σήμερα'}</td><td className="n">{n1(d.got)}{d.all > 0 && <span className="soft"> · {Math.round((d.got / Math.max(d.all, d.got)) * 100)}%</span>}</td><td className="n">{n1(Math.max(d.all - d.got, 0))}</td><td className="n">{secs(d.wait)}</td><td className="n">{n1(d.left)}</td></tr>)}</tbody>
+            </table></div>
+            <div className="wide"><table>
+              <thead><tr><th>Οι πιο πολυσύχναστες</th><th className="n">Πελάτες</th><th className="n">Αναμονή</th><th className="n">Έφυγαν</th></tr></thead>
+              <tbody>{stand.places.slice(0, TOP).map((q) => <tr key={q.name}><td>{q.name}</td><td className="n">{n1(q.got)}</td><td className="n">{secs(q.wait)}</td><td className="n">{n1(q.left)}</td></tr>)}</tbody>
+            </table></div>
+          </div>}
+          {stand.since !== null && <p className="under">Τις τελευταίες {WEEK} μέρες, από {at(stand.since, { ...DAY, ...CLOCK })}. Μπήκαν στη σειρά {n1(week('came'))} φορές, και τις {n1(week('found'))} κάποιος περίμενε ήδη εκεί. Αναμονή: οι μισοί περίμεναν λιγότερο. Έφυγαν: χωρίς πελάτη.</p>}
+        </section>
+        <section className="c4">
+          <header><h2>Στις πιάτσες τώρα</h2></header>
+          {city?.ranks?.length ? rows(city.ranks.map((q) => [named(id, q.key), [q.cabs.length > 0 && `${n1(q.cabs.length)} ταξί`, q.folk > 0 && (q.folk === 1 ? '1 πελάτης' : `${n1(q.folk)} πελάτες`)].filter(Boolean).join(' · ')])) : <p className="soft">{city ? 'Δεν περιμένει κανείς, ούτε ταξί ούτε πελάτης.' : 'Δεν απαντάει.'}</p>}
+          <p className="under">Μόνο όσες έχουν οδηγό κοντά τους. Στις άλλες δεν περιμένει κανείς μέχρι να πλησιάσει κάποιος.</p>
         </section>
         <section className="c4 half">
           <header><h2>Πού οδηγούν</h2><span className="soft">από {id === FIRST ? 'το Σύνταγμα' : 'το κέντρο'}, {back === 1 ? 'το τελευταίο 24ωρο' : `σε ${back} μέρες`}</span></header>

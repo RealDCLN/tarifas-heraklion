@@ -339,7 +339,7 @@ td .meter { display: block; height: 8px; min-width: 2px; border-radius: 0 4px 4p
 .mini i.parked { background: var(--pale); box-shadow: 0 0 0 1px var(--ink); }
 
 /* a city: who is in it, in one row */
-.cap { display: grid; grid-template-columns: 1.5fr 1.1fr .9fr .8fr 1.7fr; padding: 0; }
+.cap { display: grid; grid-template-columns: 1.5fr minmax(167px, 1.1fr) .9fr .8fr 1.7fr; padding: 0; } /* the second has the number of licences, which cannot be narrower */
 .cap > div { padding: 14px 18px 16px; border-left: 1px solid var(--rule); min-width: 0; }
 .cap > div:first-child { border-left: 0; }
 .cap > div > span { display: block; font-size: 12.5px; font-weight: 600; color: var(--soft); }
@@ -347,14 +347,22 @@ td .meter { display: block; height: 8px; min-width: 2px; border-radius: 0 4px 4p
 .cap b small { font-size: 14px; font-weight: 600; }
 .cap > div > small, .cap form > small { display: block; font-size: 12px; color: var(--soft); }
 .cap .pick { margin: 5px 0 6px; }
+@media (max-width: 960px) { /* five beside each other have no room next to the rail either */
+  .cap { grid-template-columns: minmax(157px, 1fr) minmax(0, 1fr); }
+  .cap > div { border-left: 0; border-top: 1px solid var(--rule); padding: 12px 14px; }
+  .cap > div:first-child { grid-column: span 2; border-top: 0; } .cap > div:nth-child(3) { border-left: 1px solid var(--rule); } .cap > div:nth-child(n+4) { grid-column: span 2; }
+  .cap > div > b { font-size: 22px; }
+  .cap > div:nth-child(4) { display: flex; align-items: baseline; justify-content: space-between; } .cap > div:nth-child(4) > b { font-size: 18px; margin: 0; }
+}
 .split { display: flex; gap: 2px; height: 8px; margin: 7px 0 6px; }
 .split i { display: block; min-width: 0; border-radius: 2px; background: var(--data); } .split i + i { background: var(--ink); }
-.step { display: inline-flex; align-items: center; margin: 3px 0 4px; border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; }
+.step { display: flex; align-items: center; width: 129px; margin: 3px 0 4px; border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; }
 .step button { width: 34px; height: 36px; border: 0; background: #fff; font-size: 19px; font-weight: 600; cursor: pointer; }
 .step button:hover { background: var(--wash); }
-.step input { width: 58px; height: 36px; padding: 0; border: 0; border-inline: 1.5px solid var(--ink); border-radius: 0; background: #fff; text-align: center; font-size: 22px; font-weight: 700; appearance: textfield; -moz-appearance: textfield; }
+.step input { flex: 1; min-width: 0; height: 36px; padding: 0; border: 0; border-inline: 1.5px solid var(--ink); border-radius: 0; background: #fff; text-align: center; font-size: 22px; font-weight: 700; appearance: textfield; -moz-appearance: textfield; }
 .step input::-webkit-inner-spin-button { appearance: none; }
-.step .go { height: 36px; border-radius: 0; padding: 0 12px; }
+.step :focus-visible { outline-offset: -3px; } /* outside it would be cut off, but for a line beside the number */
+.step + .go { display: block; width: 129px; margin: 2px 0 6px; padding: 8px 0; }
 .rings { list-style: none; }
 .rings li { display: grid; grid-template-columns: 84px minmax(0, 1fr) 42px; align-items: center; gap: 10px; padding: 4px 0; font-size: 13px; }
 .rings i { display: block; height: 16px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--data); }
@@ -796,11 +804,6 @@ section > .upload { margin-top: 30px; }
   .tiles, .tiles:is(.t2, .t3, .t4, .t5) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .tile { padding: 12px 13px; } .tile > b { font-size: 22px; }
   .heed { padding-right: 14px; } .heed li { flex-wrap: wrap; gap: 4px 10px; } .heed li > i { align-self: flex-start; margin-top: 7px; } .heed li p { flex: 1 1 80%; } .heed li .onward { margin-left: 19px; }
-  .cap { grid-template-columns: 1fr 1fr; }
-  .cap > div { border-left: 0; border-top: 1px solid var(--rule); padding: 12px 14px; }
-  .cap > div:first-child { grid-column: span 2; border-top: 0; } .cap > div:nth-child(3) { border-left: 1px solid var(--rule); } .cap > div:nth-child(n+4) { grid-column: span 2; }
-  .cap > div > b { font-size: 22px; }
-  .cap > div:nth-child(4) { display: flex; align-items: baseline; justify-content: space-between; } .cap > div:nth-child(4) > b { font-size: 18px; margin: 0; }
   .mini i { width: 4px; height: 4px; box-shadow: 0 0 0 1px var(--ink); }
   .towns > .names { display: none; }
   .towns > * { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 12px; padding: 14px 0; }

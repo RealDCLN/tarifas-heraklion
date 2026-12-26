@@ -9,12 +9,12 @@ const card = (always, street, all) => (scale) => always + street * scale ** 0.8 
 const dice = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 /** beat: ms between two pictures that the screen can show. page: ms that the page needs for one. shake: how wrong the times are that it is told. hot: how many times slower a card gets that is given no rest. fuller: the same for everybody, in the course of the first minute. jumpy: how much more or less it is from one second to the next, as streets go by, and uneven: the same for the page. built: ms more for the page in one of eight moments of three seconds, as when houses are built. dots: what the card says of itself, if it does. held: somebody has chosen the level. Gives the last minute of three, or of so many `minutes`. */
-function drive({ q = HIGH, scale = 1, most = 1.333, beat, page = 4, needs, shake = 0, hot = 1, fuller = 1, jumpy = 1, uneven = 1, built = 0, dots = () => 0, held, seed = 1, tried, drives, minutes = 3 }) {
+function drive({ q = HIGH, scale = 1, most = 1.333, beat, page = 4, needs, shake = 0, hot = 1, fuller = 1, jumpy = 1, uneven = 1, built = 0, dots = () => 0, held, meant, seed = 1, tried, drives, minutes = 3 }) {
   let own = page;
-  const kept = [], said = [], pace = new Pace(q, scale, { rescale: () => (extra = 60), keep: (k) => kept.push(k), lower: () => (said.push('lower'), (lowered = true)), thin: () => thinned++, higher: () => said.push('higher'), settle: () => said.push('settle'), warn: () => said.push('warn') }, tried), rnd = dice(seed), quarter = dice(seed + 7), street = dice(seed + 99), site = dice(seed + 8), done = [0, 0], log = [];
+  const kept = [], said = [], pace = new Pace(q, scale, { rescale: () => (extra = 60), keep: (k) => kept.push(k), lower: () => (said.push('lower'), (lowered = true)), thin: () => thinned++, higher: () => said.push('higher'), settle: () => said.push('settle'), warn: () => said.push('warn'), yields: () => said.push('yields ' + Math.round(t / 1000)) }, tried), rnd = dice(seed), quarter = dice(seed + 7), street = dice(seed + 99), site = dice(seed + 8), done = [0, 0], log = [];
   let t = 0, free = 0, ready = 0, then = 0, extra = 0, lowered = false, thinned = 0, heat = 0, turn = 0, much = 1, busy = 1, next = 0, more = 0;
   pace.upTo(most);
-  if (held) pace.hold(true);
+  if (held) pace.hold(true, meant);
   while (t < minutes * 6e4) {
     // the page is ready for the next one, and the card is not more than two behind
     t = Math.ceil(Math.max(t + beat / 2, free, done[0]) / beat - 1e-6) * beat;
@@ -88,6 +88,9 @@ test('a strong card behind a slow processor keeps its pixels, however the street
     between(share(seeds.map((seed) => how(seed)), 'sharp'), 0.85, 1, `share of the time with all its pixels, page ${page}, screen ${beat}`);
     between(share(seeds.map((seed) => how(seed, { scale: 0.67 })), 'scale'), 0.92, 1, `and gets back those that it has given up on an earlier visit, page ${page}, screen ${beat}`);
   }
+  // Firefox and Safari do not say how long the card takes
+  const hidden = [1, 2, 3, 4, 5, 6, 7].map((seed) => drive({ beat: 16.67, most: 1, page: 19, uneven: 1.2, needs: card(2, 1.5, 2), seed, scale: 0.67 }));
+  between(share(hidden, 'scale'), 0.82, 1, 'where the browser does not tell what the card does');
   const slow = { beat: 16.67, most: 1, page: 24, needs: card(10, 12, 18) };
   between(drive({ ...slow, dots: (k) => 9 * k * k }).scale, 0.66, 0.81, 'our own code seems to take most of it, but only because it waits for the card');
   // as on 26 Dec 2026: an Intel UHD at 1.16 with 24 of 120 ms our own, whose dots are cheap once the street stands
@@ -100,13 +103,24 @@ test('a strong card behind a slow processor keeps its pixels, however the street
   }
 });
 
-test('a level that somebody has chosen is drawn with all that belongs to it, and they hear of it once when that is far too slow', () => {
-  const how = { q: { least: 0.4 }, most: 1, beat: 16.67, needs: card(30, 40, 40), scale: 0.6, held: true }, r = drive(how);
+test('a level that somebody has chosen is drawn with all that belongs to it, and they hear of it once when that is slow', () => {
+  const how = { q: { least: 0.4 }, most: 1, beat: 16.67, needs: card(20, 20, 20), scale: 0.6, held: true }, r = drive(how);
   between(r.scale, 1, 1, 'scale');
   assert.deepEqual([r.thinned, r.lowered, r.kept.length, [...new Set(r.said)]], [0, false, 0, ['warn']]);
   const fine = drive({ beat: 16.67, needs: card(3, 2, 3), held: true });
   between(fine.scale, 1.33, 1.34, 'and with more if there is time'), assert.deepEqual(fine.said, []);
   assert.equal(drive({ q: PHONE, most: 1, beat: 16.67, needs: card(5, 5, 5), hot: 2.2, held: true }).every, 2, 'a phone still gets its rest');
+});
+test('with less than 15 pictures a second it is given up after half a minute, once', () => {
+  const how = { q: { least: 0.5 }, most: 1, beat: 16.67, held: true, minutes: 4 }, gone = (more) => drive({ ...how, ...more }).said.map((s) => s.split(' '))[0];
+  for (const [ms, from, to] of [[75, 26, 38], [110, 17, 28], [230, 14, 24]]) {
+    const [what, at] = gone({ needs: card(ms / 3, ms / 3, ms / 3) });
+    assert.equal(what, 'yields', `${ms} ms`), between(+at, from, to, `seconds at ${ms} ms`);
+  }
+  const r = drive({ ...how, needs: card(10, 30, 50) });
+  assert.equal(r.said.filter((s) => /yields/.test(s)).length, 1), between(r.scale, 0.49, 0.67, 'and then it is as fine as it can be');
+  assert.deepEqual([...new Set(drive({ ...how, needs: card(30, 40, 40), meant: true }).said)], ['warn'], 'not when they knew that');
+  assert.deepEqual(gone({ needs: card(20, 18, 20), jumpy: 1.4 }), ['warn'], 'nor for a street now and then');
 });
 
 test('the highest level stays only where it costs nothing', () => {

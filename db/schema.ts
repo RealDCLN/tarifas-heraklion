@@ -142,6 +142,7 @@ export const events = pgTable('events', {
   what: text().notNull(),
   how: text().notNull(),
   secs: integer(), // that it took, if that matters
+  place: text(), // where, if that matters: of a taxi rank its x and z
   at: now('at'),
 }, (t) => [primaryKey({ columns: [t.visit, t.what, t.how, t.t] }), index('events_at').on(t.at)]);
 

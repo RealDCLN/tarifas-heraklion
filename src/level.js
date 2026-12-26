@@ -89,10 +89,11 @@ export const fell = /^till (open|ready|slow)$/.test(killed?.last);
 export const after = (level, killed) => (killed?.ago < 120 && !killed.film && /phone|light/.test(level) && BELOW[level]) || level; // over a film it was that, and the film goes (FILMS)
 // an iPad with a keyboard says that it is a Mac with a mouse, but no Mac can be touched
 const HANDHELD = TOUCH || (globalThis.navigator?.maxTouchPoints > 1 && /Mac|iPad/.test(navigator.platform));
-function first() {
+/** name: what the card calls itself, for whoever has asked it already. */
+function first(name) {
   // An iPhone does not say which one it is, and is not to be bothered for nothing while it loads
-  if (HANDHELD) return /Android/.test(navigator.userAgent) ? byChip(card()) : 'phone';
-  return byCard(card());
+  if (HANDHELD) return /Android/.test(navigator.userAgent) ? byChip(name ?? card()) : 'phone';
+  return byCard(name ?? card());
 }
 /** What one can choose from here, the best first (ui/graphics.js). The levels below these are for machines that cannot do otherwise. */
 export const CHOICES = HANDHELD ? ['phone', 'light', 'least'] : ['ultra', 'high', 'medium', 'low'];
@@ -116,6 +117,17 @@ export function choose(level) {
   chosen = level;
   return true;
 }
+const HEAVY = 'tarifas-heavy', FINEST = Object.keys(LEVELS), above = (a, b) => FINEST.indexOf(a) < FINEST.indexOf(b);
+/** Since when we know of a level that somebody chose here that it is far too slow. On 26 Dec 2026, in the first hour in which one could choose, 17 of 31 drove on with less than 15 pictures a second, some for half an hour. */
+let heavy = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(HEAVY)) || {};
+  } catch {
+    return {};
+  }
+})();
+/** They have chosen this level although they have seen that: so it stays. */
+export const meant = () => !!heavy[chosen];
 const usual = LEVELS[asked] ? asked : chosen || known.level || first();
 export const LEVEL = asked ? usual : after(usual, killed);
 /** The phone has just closed the page: this level is not to be left upwards, as it says nothing before it does that again. */
@@ -128,6 +140,27 @@ export const TRIAL = !asked && !chosen && (!!known.trial || (LEVEL === 'ultra' &
 export const WHY = LEVEL !== usual ? 'fell' : LEVELS[asked] ? 'asked' : known.level ? 'known' : 'guess';
 /** Whether this page is already what it would be if nothing had been chosen. */
 export const found = () => known.level === LEVEL;
+/** What the next page gets if nothing is chosen, as far as this one knows: the levels are counted from here, up or down. */
+let from = LEVEL;
+/** The level that somebody has chosen is far too slow: it is ours again to find the best one. Returns that, for the next page and for what is left of this one. name: of the card. */
+export function yields(name) {
+  heavy = { ...heavy, [LEVEL]: Date.now() };
+  try {
+    localStorage.setItem(HEAVY, JSON.stringify(heavy));
+  } catch {}
+  choose(null);
+  from = known.level || first(name);
+  if (above(from, LEVEL)) keep((from = LEVEL)); // it had never been tried, or that was long ago
+  return from;
+}
+/** What to expect of a level on this machine: 2 is far too slow, as we have seen, and 1 most likely too much. now: what is on, name: of the card, short: that it gives up pixels for it. */
+export function strains(level, { now = LEVEL, name, short = false }) {
+  if (Date.now() - heavy[level] < KEEP) return 2;
+  const best = chosen ? known.level || (name && first(name)) : now;
+  if (!best || !above(level, best)) return FINEST.some((l) => above(level, l) && Date.now() - heavy[l] < KEEP) ? 1 : 0;
+  // it has come down to this one because the next was too much, or by the name of its card. One that climbs, or that is only taken for a good one, may well do better
+  return +(short || (known.level ? !known.climbed : best !== 'high'));
+}
 
 /** Phones get smaller pictures: a third of the download and a quarter of the memory. */
 export const LIGHT = LEVEL === 'light' || LEVEL === 'least' || LEVEL === 'bare';
@@ -233,13 +266,13 @@ export function restart(why = 'card', going = false) {
 /** From the next time the page opens, one level less: that one, or false if there is none. lost: because the graphics are gone, and not because it was slow. Then a level that somebody has chosen goes as well, or they would never get back into the game.
     One that had climbed to this level stays away from it for a day, and after the next time for two, then four, or it would be up and down for ever. */
 export function lower(lost = known.lost || closed) {
-  const level = BELOW[LEVEL], waits = TRIAL || known.climbed ? Math.min(14, 2 * known.waits || 1) : 0;
+  const level = BELOW[from], waits = TRIAL || known.climbed ? Math.min(14, 2 * known.waits || 1) : 0;
   if (level && lost && !asked) choose(null);
   return !!level && !asked && keep(level, { waits, ...(lost && { lost }) });
 }
 /** It has time to spare: one level more from the next time on, to see whether it can. False if that is not to be tried. */
 export function higher() {
-  const level = (HANDHELD ? CLIMBS : ABOVE)[LEVEL], { lost = closed, waits = 0, at } = known;
+  const level = (HANDHELD ? CLIMBS : ABOVE)[from], { lost = closed, waits = 0, at } = known;
   return !!level && !asked && !chosen && !lost && !(Date.now() - at < waits * DAY) && keep(level, { waits, climbed: true, trial: true });
 }
 /** And it can. */

@@ -14,6 +14,7 @@ const KERB = 1.02, STAND = 0.5, APART = 0.9; // metres from the middle of a plac
 const WALK = 1.4, HURRY = 2.2, RUN = 4.4; // metres a second: along the pavement, for whoever comes from further away, and most of all to a cab that waits
 const OUT = [0, -2, 2, -4, 4, -6, -8], DEEP = 15, OPEN = 24, BEHIND = 30; // where they come out of a house, in metres along the street from where they will wait; how far from the kerb it may be; across a square; and along the pavement where there is neither
 const TELL = 120; // metres from which the driver is told of somebody who waits there
+const BESIDE = 90, SLOW = 5, FAST = 9; // metres from a rank within which an empty cab is told where to stand; how slow it has to be for that, in metres a second, and how fast for the sign to go away
 const ROOM = 70; // metres from a rank within which nobody hails a cab in the street
 const EVERY = 0.5; // seconds between two looks at a rank without a city
 const PAINT = 0xd9a514, BLUE = 0x1b4f9c;
@@ -70,7 +71,9 @@ export class Piatsa {
     return STANDS.map((s) => ({ stand: s, metres: off(s, car) })).sort((a, b) => a.metres - b.metres)[0];
   }
   /** Does our cab stand where this one would come over to it? */
-  reaches(p) { return within(p.stand, this.g.car, true); }
+  reaches(p) { return within(p.stand, this.g.car); }
+  /** Does it stand at a rank, with or without a passenger? */
+  get here() { return STANDS.some((s) => within(s, this.g.car, true)); }
 
   update(dt, playing) {
     const { car, others, fares, clock, record } = this.g, city = fares.g.licence?.line.on, me = city ? others.mine : 0; // the licence is newer than the street
@@ -218,9 +221,20 @@ export class Piatsa {
     if (d < 0.35) return (p.in = true), this.show(p, false);
     this.show(p, true), this.step(p, x, z, Math.min(RUN, Math.max(1.9, d / 3)), dt);
   }
-  /** What the blue sign says to whoever waits here. */
+  /** What the blue sign says to whoever waits here, [the words, their number]. The owner, 26 Dec 2026: «there should be a clear indication, περιμένετε στην πιάτσα, νούμερο 2». */
   get line() {
-    if (!this.mine) return '';
-    return this.next?.on ? 'Έρχεται πελάτης' : `Στην πιάτσα: ${this.mine.place + 1}ο ταξί στη σειρά`;
+    if (!this.mine) return null;
+    const n = this.mine.place + 1;
+    return [n > 1 ? `Περιμένετε στην πιάτσα.\nΕίστε νούμερο ${n}` : this.next?.on ? 'Είστε νούμερο 1.\nΈρχεται ο πελάτης σας' : 'Περιμένετε στην πιάτσα.\nΟ επόμενος πελάτης είναι δικός σας', n];
+  }
+  /** And to an empty cab that is near one and not in its queue: where to stand. where(x, z): in words, seen from the cab. */
+  tip(where) {
+    const { car } = this.g, v = Math.abs(car.v), { stand } = this.nearest || {};
+    if (!stand || v > (this.told ? FAST : SLOW)) return (this.told = false), '';
+    const [p, d] = stand.places.map((q) => [q, off(q, car)]).sort((a, b) => a[1] - b[1])[0];
+    if (!(this.told = d < BESIDE)) return '';
+    if (within(stand, car)) return ''; // in a moment they are in it
+    if (within(stand, car, true)) return 'Για την ουρά, γυρίστε το ταξί προς τη φορά του δρόμου';
+    return d < 15 ? 'Για την ουρά, σταματήστε στις κίτρινες θέσεις' : `Η πιάτσα είναι ${where(p.x, p.z)}, ${Math.round(d / 10) * 10} μέτρα. Σταματήστε στις κίτρινες θέσεις`;
   }
 }

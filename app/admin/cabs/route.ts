@@ -5,5 +5,5 @@ import { cityOf, state } from '@/lib/city';
 export async function GET(req: Request) {
   if (!(await isAdmin())) return new Response(null, { status: 401 });
   const city = await state(cityOf(new URL(req.url).searchParams.get('city')));
-  return Response.json({ now: Date.now(), taxis: city && city.drivers }, { headers: { 'cache-control': 'no-store' } });
+  return Response.json({ now: Date.now(), taxis: city && city.drivers, ranks: city?.ranks }, { headers: { 'cache-control': 'no-store' } });
 }

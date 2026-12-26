@@ -6,7 +6,7 @@ import { because, euros } from './pay.js';
 import { closed, refused } from './where.js';
 
 /** What people ask themselves before they press it, and nothing else. The next page has Stripe's form, and shows whichever ways to pay the browser has. */
-const small = (says = '', more = '') => `<p class="small">Μία πληρωμή, όχι συνδρομή.${says} <a href="/oroi" target="_blank">Όροι</a>${more}</p>`;
+const small = (says = '', more = '') => `<p class="small">Μία πληρωμή, όχι συνδρομή. Οι πελάτες είναι AI.${says} <a href="/oroi" target="_blank">Όροι</a>${more}</p>`;
 /** passes: with more than one, each has a button that says how long it lasts, and pressing it is the choice. The longest is the one that we suggest, and the others are quiet. also: what stands under them. */
 const foot = (passes, print, also = '') => `<footer>${passes.map((p, i) => `<button class="pay${passes[i + 1] ? ' quiet' : ''}" data-hours="${p.hours}"><b>${lasts(p.hours)}</b>${p.was ? `<s>${euros(p.was)}</s>` : ''}<span>${euros(p.cents)}</span></button>`).join('')}${also}<p class="wrong" role="status"></p>${print}</footer>`;
 

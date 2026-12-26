@@ -99,10 +99,16 @@ test('nobody comes into a closed street', () => {
   c.closed = true, c.put('a', 0);
   assert.equal(c.next(200)[0], null);
 });
-test('a cab stands at a rank in its places and right behind them, not in the next lane and not the wrong way round', () => {
+test('a cab stands at a rank in its places, beside them and right behind them, not across the street and not the wrong way round', () => {
   const p = HERE.places[1], at = (u, v, h = 0) => ({ x: p.x + Math.cos(p.h) * u - Math.sin(p.h) * v, z: p.z + Math.sin(p.h) * u + Math.cos(p.h) * v, h: p.h + h });
-  assert.deepEqual([at(0, 0), at(1, -1), at(0, -3), at(0, 0, Math.PI), at(60, 0)].map((o) => within(HERE, o)), [true, true, false, false, false]);
-  assert.ok(within(HERE, at(0, -3), true), 'but whoever is alone there and stops beside somebody means them');
+  assert.deepEqual([at(0, 0), at(1, -1), at(0, -4.5), at(0, -8), at(0, 0, Math.PI), at(60, 0)].map((o) => within(HERE, o)), [true, true, true, false, false, false]);
+  assert.ok(within(HERE, at(0, 0, Math.PI), true), 'though it is told so there');
+});
+test('who was first in the lane beside keeps the place when somebody drives into the rank', () => {
+  const c = rank(), p = HERE.places[1];
+  c.put('a', 1, { x: p.x + Math.sin(p.h) * 4.3, z: p.z - Math.cos(p.h) * 4.3 }), c.wait(1), c.put('b', 0), c.wait(1);
+  assert.deepEqual(c.see.line, ['a', 'b']);
+  assert.equal(c.next()[0], 'a');
 });
 
 // ---- the places themselves

@@ -107,7 +107,8 @@ function finer(shader) {
 /** White in every corner, for a shape that shares its shader with others that are painted corner by corner. */
 export const white = (g) => g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
 
-export async function makeMaterials(scene, camera, shadowMapSize) {
+/** The sun and its shadows over the street. What it does to three.js has to be done before any shader is made. */
+export function cascades(scene, camera, shadowMapSize) {
   const csm = new CSM({
     parent: scene, camera, cascades: 3, maxFar: 420, mode: 'custom', shadowMapSize,
     customSplitsCallback: (n, near, far, out) => out.push(26 / far, 110 / far, 1),
@@ -119,7 +120,11 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
   THREE.ShaderChunk.defaultnormal_vertex = turned(THREE.ShaderChunk.defaultnormal_vertex);
   watchRings(csm);
   for (const l of csm.lights) l.shadow.normalBias = 0.06;
+  return csm;
+}
 
+/** What everything out there is made of. It waits for the photographs, and until then the cab can be built. */
+export async function makeMaterials(csm) {
   await noises();
   const grains = NEW && await grainTexture();
   /** Registers a lit material: cascaded shadows plus an optional shader patch. relief: fine bumps for what has no photograph, see grain.js.
