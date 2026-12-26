@@ -5,9 +5,9 @@ import { gentle } from './thumb.js';
 import { awake } from './touch.js';
 
 const IDS = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'menu', 'l3', 'r3', 'up', 'down', 'left', 'right']; // in the order of the standard: a is the lower one of the four, whatever is printed on it
-const KEYS = { a: 'Digit1', b: 'Escape', x: 'KeyH', y: 'KeyC', lb: 'Space', rb: 'ShiftLeft', view: 'KeyM', menu: 'Slash', up: 'KeyT', down: 'KeyR', left: 'KeyZ', right: 'KeyX' };
-const HELD = { left: 'KeyX', right: 'KeyZ', l3: 'KeyF', r3: 'KeyG' }, LONG = 500; // what is pressed as well once a button has been down for so many milliseconds. A cross does not go left and right at once, so for the hazard lights one side is held
-const TAPPED = { l3: 'KeyN', r3: 'Digit5' }; // what is pressed when one comes up again before that
+const KEYS = { a: 'Digit1', b: 'Escape', x: 'KeyH', y: 'KeyC', lb: 'Space', rb: 'ShiftLeft', view: 'KeyM', menu: 'Slash', up: 'KeyT', left: 'KeyZ', right: 'KeyX' };
+const HELD = { down: 'KeyY', left: 'KeyX', right: 'KeyZ', l3: 'KeyF', r3: 'KeyG' }, LONG = 500; // what is pressed as well once a button has been down for so many milliseconds. A cross does not go left and right at once, so for the hazard lights one side is held
+const TAPPED = { down: 'KeyR', l3: 'KeyN', r3: 'Digit5' }; // what is pressed when one comes up again before that
 const XBOX = { a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', view: 'View', menu: 'Menu', ls: 'Ⓛ', rs: 'Ⓡ', l3: 'LS', r3: 'RS', up: '↑', down: '↓', left: '←', right: '→' };
 const SONY = { ...XBOX, a: '✕', b: '○', x: '□', y: '△', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', l3: 'L3', r3: 'R3', view: 'Share', menu: 'Options' };
 const NINTENDO = { ...XBOX, a: 'B', b: 'A', x: 'Y', y: 'X', lb: 'L', rb: 'R', lt: 'ZL', rt: 'ZR', l3: 'Ⓛ', r3: 'Ⓡ', view: '−', menu: '+' };
@@ -130,7 +130,7 @@ export class Pad {
     const it = (this.held[id] = { at: at || (id === 'l3' && Math.abs(this.steer) > SLIPPED) ? Infinity : now, keys: [] }); // who turns the wheel hard pushes that stick in without meaning to
     this.used();
     if (at) return this.act(id, at);
-    if (map && (id === 'up' || id === 'down')) return map.push(0, 0, id === 'up' ? STEP : 1 / STEP); // and not the arrow, which costs half of the fare
+    if (map && (id === 'up' || id === 'down')) return (it.at = Infinity), map.push(0, 0, id === 'up' ? STEP : 1 / STEP); // and not the arrow, which costs half of the fare
     const code = this.now(id) || KEYS[id];
     if (code) this.down(it, code);
   }

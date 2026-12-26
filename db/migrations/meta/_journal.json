@@ -281,6 +281,20 @@
       "when": 1798300079795,
       "tag": "0039_ranks",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798303418211,
+      "tag": "0040_friends",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798304530580,
+      "tag": "0041_likes",
+      "breakpoints": true
     }
   ]
 }

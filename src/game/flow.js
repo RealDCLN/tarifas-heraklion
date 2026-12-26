@@ -94,6 +94,8 @@ const SOON = 40; // seconds: a tram that comes before a queue has had its green
 const SQUEEZE = 8; // seconds that somebody has to get past another who waited for them just as they did
 const RING = 45; // seconds: when they still wait for each other after that there are more than two of them, in a ring, and it no longer matters whose turn it is
 const HELD = 3; // seconds that somebody who stands in one junction leaves the next one to those whose turn it is
+const ROUND = 90; // metres: round less than that is a small roundabout
+const LEAVE = 12; // so much more somebody in one likes a street that leads out of it
 const ENOUGH = 20; // seconds, and up to ten more, until somebody who cannot get into a street has had enough of it and takes another
 const RED = 30; // seconds: nobody stands at a light for longer, unless its green did not do them any good
 const DRAW = 10; // so much counts a lane with an alcohol test in it, whatever its street: about as much as five hundred metres of an avenue
@@ -361,7 +363,7 @@ export class Flow {
     const [, , dx, dz] = nav.at(L.e, L.e.len - 0.1, L.dir);
     let best = null, bw = 0;
     const bend = nav.nodes[L.node].deg <= 2, big = c.kind >= LORRY, rank = { 1: top - L.k, [-1]: L.k - lo }; // how many lanes from the kerb it is, and from the other side
-    const ways = this.ways(L), fork = ways.fork;
+    const ways = this.ways(L), fork = ways.fork, round = this.ring(L.e), on = round && nav.at(round[(round.indexOf(L.e) + 1) % round.length], 0.1, 1); // on: where the ring goes on
     // the usual choice first; where that leads nowhere any street will do, and at a dead end one turns round if the street is wide enough
     for (let last = 0; last < 3 && !best; last++) for (const o of nav.nodes[L.node].out) {
       if (last === 2 ? o.e !== L.e || o.e.hw < 4.5 : o.e === L.e || o.e.cls > (last ? 5 : 4) || !o.e.main) continue;
@@ -393,6 +395,8 @@ export class Flow {
       if (!turn && !part && L.k === top) for (let i = Math.max(m.lo, L.k - lo + m.lo); i <= end; i++) if (this.full(o.e, o.dir, i) < full - 0.15) (full = this.full(o.e, o.dir, i)), (q = i); // more lanes from here on: the one at the edge has the choice
       w *= (0.15 + Math.random()) * (full > 0.7 ? 0.06 : 1 - full);
       if (c.shun === id(o.e, o.dir)) w *= 0.003;
+      // or they drive round and round until it is full, and then nobody gets out any more. Where one leaves it straight ahead and stays in it by turning, it is two avenues that cross
+      if (round && !round.includes(o.e) && !(round.length < 5 && dot > 0.75 && dx * on[2] + dz * on[3] < 0.5)) w *= LEAVE;
       if (w > bw) (bw = w), (best = { o, k: q });
     }
     return best && this.lane(best.o.e, best.o.dir, best.k);
@@ -912,6 +916,18 @@ export class Flow {
   over(N, T) {
     N.top ??= N.all.reduce((m, e) => Math.min(m, e.cls), 9);
     return N.top <= 2 && !T.from.sig && T.from.e.cls === N.top && T.to.e.cls === N.top && Math.abs(T.ang) < 0.5 && N.all.every((e) => e.cls === N.top || e.cls - N.top >= 2);
+  }
+  /** The streets of the small roundabout that a street is a part of, or null. */
+  ring(e) {
+    if (e.ring !== undefined) return e.ring;
+    let best = null, least = ROUND;
+    const go = (n, len, on) => {
+      if (len > least) return;
+      if (n === e.a) return void ((best = on), (least = len));
+      for (const { e: o, dir, to } of this.nav.nodes[n].out) if (o.one && o.main && dir > 0 && !on.includes(o)) go(to, len + o.len, [...on, o]);
+    };
+    if (e.one && e.main) go(e.b, e.len, [e]);
+    return (e.ring = best?.length > 2 ? best : null);
   }
   /** How much longer than c a street between two junctions has to be for it to wait in there. Where four of them make a ring, all four are hardly ever free at the same time:
       after a while it goes in where it just fits, and in the end anywhere, as people do. Otherwise all the others would stand behind it until the evening. */

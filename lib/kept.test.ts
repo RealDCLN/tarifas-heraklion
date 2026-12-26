@@ -31,8 +31,10 @@ test('a player gets everything there is about them and nobody else, and once the
   await finish(a.player, { session: a.session, ride, outcome: 'left', seconds: 60, km: 1, talk: [{ who: 'd', text: 'Καλημέρα', prompt: undefined }] });
   await seen(a.player, '1.2.3.4');
   await rows(sql`insert into passes (id, code, player_id, cents) values ('cs_1', 'SECRET', ${a.player}, 290) returning id`);
+  const { like, saveUpdate } = await import('./updates'), { id: news } = (await saveUpdate({ title: 'Νέο', out: true })) as { id: string };
+  await like(news, a.player, true), await like(news, b.player, true);
   const all = await copy(a.player), text = JSON.stringify(all);
-  assert.deepEqual([all.player?.id, all.shifts.length, all.rides.length, all.notes.length, all.addresses[0].ip, all.passes[0].cents], [a.player, 1, 1, 1, '1.2.3.4', 290]);
+  assert.deepEqual([all.player?.id, all.shifts.length, all.rides.length, all.notes.length, all.addresses[0].ip, all.passes[0].cents, all.liked.map((l) => l.news)], [a.player, 1, 1, 1, '1.2.3.4', 290, [news]]);
   for (const other of [b.player, b.session, VISIT(3), 'SECRET', 'cs_1']) assert.ok(!text.includes(other), other);
   const [logs, events] = [await count('logs'), await count('events')];
   await unlog(a.player);

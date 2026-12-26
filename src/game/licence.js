@@ -231,7 +231,7 @@ export class Licence {
   paint() {
     const { door, extra } = this, { talk } = this.g.fares, offer = this.state === 'offer';
     talk.check(offer && !this.knows ? door.ear : null); // time to see whether the microphone works
-    if (this.state === 'wait') return door.chosen ? undefined : door.waiting(this.last, extra?.waiting, this.sale, !!talk.can.paid, this.g.updates.next, this.towns.to);
+    if (this.state === 'wait') return door.chosen ? undefined : door.waiting(this.last, extra?.waiting, this.sale, !!talk.can.paid, this.g.updates.next, this.towns.to, talk.can.brings, !!this.line.first);
     if (!offer || this.knows) return;
     door.offer(this.offered, this.paid, talk.can.paid?.code, talk.plain, !!read());
     if (!this.loaded) door.progress(this.done || 0);

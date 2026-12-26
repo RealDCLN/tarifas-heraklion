@@ -6,6 +6,7 @@ import { after } from 'next/server';
 import { z } from 'zod';
 import { maybeDb, rows } from '@/lib/db';
 import { PLAYER, closed, cookie, count, crowded, dry, limited, ours, ranDry, seal, signed } from '@/lib/guard';
+import { bind, first, friendly, greeting, waiting } from '@/lib/friends';
 import { key, secret } from '@/lib/keys';
 import { about } from '@/lib/news';
 import { Keys, drop, own, put, wrong } from '@/lib/own';
@@ -13,7 +14,7 @@ import { link, shown } from '@/lib/codes';
 import { cityOf } from '@/lib/city';
 import { held } from '@/lib/hours';
 import { DEAR, PLAIN, REDUCED, wanted } from '@/lib/passes';
-import { seat, sells, soon, testing } from '@/lib/pay';
+import { place, seat, sells, soon, testing } from '@/lib/pay';
 import { Turn, city, heard, judged, line, replied, said } from '@/lib/play';
 import { settled } from '@/lib/settings';
 import { CITIES } from '@/src/cities/all.js';
@@ -69,12 +70,13 @@ function lines(req: Request, work: (out: (m: object) => void, gone: AbortSignal)
 /** How many whole hours somebody has driven, on all their shifts together. */
 const driven = async (player: string) => (await rows<{ hours: number }>(sql`select floor(sum(seconds) / 3600.0)::int as hours from sessions where player_id = ${player}`))[0].hours;
 
-export async function GET(_: Request, { params }: RouteContext<'/talk/[what]'>) {
+export async function GET(req: Request, { params }: RouteContext<'/talk/[what]'>) {
   if ((await params).what !== 'status') return json({ error: 'no such thing' }, 404);
   try {
     if (!secret() || !(await maybeDb())) return json({ ...OFF, plain: true });
     const jar = await cookies(), S = own(jar), player = signed(jar.get(PLAYER)?.value, 'player'), paid = await held(player);
-    const { fine, radio } = await settled(), air = { ...(radio && { air: radio }), apart: true }; // no radio: not a word about it. apart: only pages that were opened on 24 December 2026 or before still read it
+    const code = friendly(new URL(req.url).searchParams.get('f') || ''), friends = await Promise.all([greeting(player, code, req.headers), player ? waiting(player) : false]).then(([sent, pass]) => ({ ...(sent && { sent }), ...(pass && { pass }) }), (e) => (console.warn('[talk] friends:', (e as Error).message), {}));
+    const { fine, radio, friends: brings } = await settled(), air = { ...(radio && { air: radio }), apart: true, ...(brings === 'on' && { brings: true }), ...(Object.keys(friends).length && { friends }) }; // no radio: not a word about it. brings: whether they can bring friends for a pass, and friends: what there is to say about that (lib/friends.ts). apart: only pages that were opened on 24 December 2026 or before still read it
     const pass = paid && { until: paid.until, free: paid.free, ...(paid.fine && { fine: paid.fine, name: FINE.NAME }), ...(paid.code && { code: shown(paid.code), link: link(paid.code) }) };
     const wait = !paid && player ? await soon(player) : null; // until they get the month for less
     const drove = player && wait === 0 ? await driven(player) : 0; // and why they do, in hours
@@ -113,6 +115,7 @@ async function bring(req: Request, jar: Awaited<ReturnType<typeof cookies>>) {
 /** Somebody is about to call the city (server/index.ts), which has to know who they are. Those with a pass get word of it that lets them in at once. */
 async function join(req: Request, jar: Awaited<ReturnType<typeof cookies>>) {
   if (!secret()) return json({ error: 'closed' }, 503);
+  const friend = friendly(String((await req.json().catch(() => null))?.friend || '')); // of whoever has sent them
   let id = signed(jar.get(PLAYER)?.value, 'player'), paid: Awaited<ReturnType<typeof held>> = null;
   try {
     if (await maybeDb()) {
@@ -124,7 +127,8 @@ async function join(req: Request, jar: Awaited<ReturnType<typeof cookies>>) {
     if (id) return json({ error: 'failed' }, 503); // they may have a pass: the page asks again. Somebody new has none, and gets in
   }
   if (!id) jar.set(PLAYER, seal((id = randomUUID()), 'player'), { ...cookie, maxAge: 365 * 86400 });
-  return json({ ...(paid && { paid: seat(id, paid) }) });
+  const early = !paid && (await (friend ? bind(id, friend, 'link', req.headers) : Promise.resolve()).then(() => first(id, req.headers)).catch((e) => void console.warn('[talk] friend:', why(e))));
+  return json({ ...(paid && { paid: seat(id, paid) }), ...(early && { first: place(id) }) });
 }
 const LONGEST = 2e6; // bytes, which is a minute. The page stops after 45 seconds
 /** What was said, from a browser that something keeps from ElevenLabs, or whose line is too slow for the size in which they take it: then it comes in a quarter of that (`fine`). It brings the one-time pass that it was given for this story (`ear`), so it has been counted, and we only pass it on. Nothing of it is kept. */

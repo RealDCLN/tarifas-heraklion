@@ -13,6 +13,7 @@ import { voiceFor } from './audio.js';
 import { Detour } from './detour.js';
 import { SIGHTS, asks, asksDoor, asksEn, asksPlace, beside, goes, named, town, unrecorded } from './doors.js';
 import { kept } from './kept.js';
+import { STAR, kick } from './kick.js';
 import { told } from './local.js';
 import { HALT, PUTOUT } from './out.js';
 import { remark, words } from './remarks.js';
@@ -118,6 +119,7 @@ export class Fares {
     this.heard = [];
     this.empty = this.unseen = 0; // seconds without anybody in sight: lately, and since the last passenger got out
     this.detour = new Detour(this);
+    this.sure = null; // the question whether the passenger is to get out, while it is there: see kick.js
     this.slip = null; // the receipt that is there to be read: { ride, line, clip }, and clip is what its film would be made of
     this.freeAt = this.shift = 0; // since when there is no passenger, and how many rides on this shift
     this.bound = null; // where the next one goes, see `expect`: { tourist, queue (from a taxi rank), voice, x, z, until, to }
@@ -269,7 +271,7 @@ export class Fares {
     if (R && (all || !R.ask?.hears)) R.ask = null;
     if (talks && R?.ask) this.asks();
     if (this.asking && (all || !this.asking.hears)) this.answers.lapse(this.asking);
-    if (all) this.answers.gone = this.answers.sorry = null; // nor does a word that comes too late buy anything
+    if (all) this.answers.lapse(this.sure), (this.answers.gone = this.answers.sorry = null); // nor does a word that comes too late buy anything
   }
 
   // ---------------------------------------------------------------- conversation
@@ -734,6 +736,7 @@ export class Fares {
     } else if (d > R.dest.radius * 2.2) R.told = false;
     if (d < 200) this.talk.weigh(); // so that the verdict is there when the cab stops
     this.refusal.update(dt);
+    if (this.sure && this.answers.now !== this.sure) this.answers.lapse(this.sure); // somebody is at the window
     if (R.out && !R.quits && this.t - R.out > ORDER) R.out = 0;
     if (R.out && this.stopFor > 0.2 && (R.quits || d > this.close(R))) return this.putOut();
     const short = d > R.dest.radius && d < R.dest.radius + SHORT;
@@ -831,11 +834,16 @@ export class Fares {
     const R = this.ride, { car } = this.g;
     return !!R && Math.min(Math.hypot(R.dest.x - car.x, R.dest.z - car.z), Math.hypot(R.dest.px - car.x, R.dest.pz - car.z)) < this.close(R);
   }
-  /** The driver has told them to get out. They do as soon as the cab stands, and pay only if they are where they wanted to go. */
-  out() {
+  /** The driver may want them to get out, and is asked whether that is so. False if there is nothing to ask. */
+  kick(by) {
+    return kick(this, by);
+  }
+  /** The driver has told them to get out. They do as soon as the cab stands, and pay only if they are where they wanted to go. Told so far from it they leave one star as well, except on the first ride of all. While the driver can still refuse them it counts as that (refuse.js). by: key, button or voice. */
+  out(by = 'voice') {
     const R = this.ride;
     if (!R || (this.state !== 'ride' && this.state !== 'paying')) return;
-    this.g.record.note('out', { near: this.here, left: Math.round(R.left) });
+    this.g.record.note('out', { by, near: this.here, left: Math.round(R.left) });
+    if (!R.out) R.thrown = this.refusal.step ? this.refusal.gone() : !(this.here || R.first || R.quits); // what it costs is settled by the first word: the cab may still be rolling when they say it again
     this.leaving(R, !this.here);
   }
   /** The passenger wants to get out, whatever the driver says: as soon as the cab stands, wherever that is, and without paying. It is never forgotten.
@@ -857,12 +865,13 @@ export class Fares {
     R.out = this.t || 0.01;
     if (this.stopFor > 0.2) return;
     this.say(...halt, undefined, true);
-    if (unpaid) this.g.hud.toast('Μόλις σταματήσετε, ο πελάτης κατεβαίνει χωρίς να πληρώσει', 5);
+    if (unpaid) this.g.hud.toast(`Μόλις σταματήσετε, ο πελάτης κατεβαίνει χωρίς να πληρώσει${R.thrown ? ' και σας βάζει ένα αστέρι' : ''}`, 5);
   }
   /** Far from where they wanted to go: they leave, and keep their money. */
   putOut() {
-    const R = this.ride, { hud, record } = this.g, { line, what, toast } = R.quits || { line: pick(PUTOUT), what: 'put out', toast: 'Ο πελάτης κατέβηκε χωρίς να πληρώσει' };
-    record.note(what, this.progress(R));
+    const R = this.ride, { hud, record } = this.g, star = R.thrown && (!R.quits || R.quits.what === 'refused'), { line, what, toast } = R.quits || { line: pick(PUTOUT), what: 'put out', toast: `Ο πελάτης κατέβηκε χωρίς να πληρώσει${star ? ' και σας έβαλε ένα αστέρι' : ''}` };
+    if (star) this.stars.push(STAR), this.save();
+    record.note(what, { ...this.progress(R), ...(star && { stars: STAR, rating: +this.rating.toFixed(2) }) });
     this.freeAt = this.t;
     record.end(R, 'left');
     this.say(...line);

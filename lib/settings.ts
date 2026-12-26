@@ -10,6 +10,8 @@ import { handy } from './handy';
 export const FREE = 20; // who can play for nothing at the same time, until an admin says otherwise
 export const MOST = 80; // and the most that an admin can say
 export const LAST = 100; // the highest number there is in a city, so that is also how many it holds: the owner's word of 25 Dec 2026. The roofs have signs up to 119 (src/actors/vehicles.js)
+export const STANDS = ['on', 'ending', 'off'] as const; // of three friends for a pass
+export const DAILY = 200; // the most passes in a day that friends can bring
 export const MODES = ['open', 'paid', 'closed'] as const;
 export type Mode = (typeof MODES)[number];
 export const Settings = z.object({
@@ -19,6 +21,8 @@ export const Settings = z.object({
   speak: z.enum(MODES).catch('open'), // who may speak on it in this city: everybody who drives, only who drives with a pass that was paid for, or nobody but an admin. Everybody hears it all the same (server/city.ts)
   moderate: z.boolean().catch(false), // whether what is said on it is written down and checked (lib/moderate.ts)
   thanks: z.enum(['off', 'on']).catch('on'), // whether drivers who talk like cabbies on it are thanked (lib/thanks.ts), which needs the check
+  friends: z.enum(STANDS).catch('on'), // three friends, a pass (lib/friends.ts). ending: nobody new gets a link, and those that are out there still count. off: nobody hears of it any more; passes that were earned stay good in all three
+  rewards: z.number().int().min(0).max(DAILY).catch(10), // and how many of these passes there are in a day, for all together. Whoever comes later gets theirs the next day
   open: z.array(z.string()).catch([]), // the cities that everybody may see, besides the first (lib/cities.ts)
   members: z.boolean().catch(false), // only whoever has a pass drives in this one, for the first hours of a new city: there are no free licences (server/city.ts). The others see it, and are offered a pass at its door
   breaks: z.number().int().min(EVERY[0]).max(EVERY[1]).catch(15), // minutes of music between two breaks on the cars' radios (server/adverts.ts)

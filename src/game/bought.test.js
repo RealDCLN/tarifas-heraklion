@@ -7,7 +7,7 @@ globalThis.location = new URL('http://localhost/?q=light');
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 const kept = {}, CITIES = Object.values(ALL);
 globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => void (kept[k] = v), removeItem: (k) => void delete kept[k] };
-const { Bought, bought, NAMES, PRICES } = await import('./bought.js'), { Fares } = await import('./fares.js');
+const { Bought, bought, CIGARS, NAMES, PRICES } = await import('./bought.js'), { Fares } = await import('./fares.js');
 const { may, offers, SAY, WARES } = await import('./seller.js'), { could, deal, DONE, HINT, LINES, OFFER, OWNERS, PARTS, REPLY, wonders, Workshop } = await import('./workshop.js'), { agrees, Answers } = await import('./answers.js'), dealer = await import('./dealer.js');
 const { Car, PARTS: BETTER, TUNES } = await import('../cab/drive.js');
 
@@ -32,6 +32,15 @@ test('it is there the next time as well, and gone when somebody starts all over'
   for (const odd of ['{', 'null', '{"has":["yacht","tree"]}']) (kept['tarifas-bought'] = odd), assert.ok([...new Bought().has].every((id) => PRICES[id]));
   again.clear();
 });
+test('a box of cigars lasts as long as there is one in it, also over shifts, and then he sells the next', () => {
+  const b = new Bought();
+  assert.equal(b.light(), false, 'a cigarette, for those who bought none');
+  b.add('cigar');
+  assert.deepEqual([b.cigars, b.light(), new Bought().cigars, b.has.has('cigar')], [CIGARS, true, CIGARS - 1, true]);
+  for (let i = 1; i < CIGARS; i++) assert.equal(b.light(), true);
+  assert.deepEqual([b.light(), b.cigars, b.has.has('cigar'), new Bought().has.has('cigar'), offers({ money: 16, hour: 12 }, b)], [false, 0, false, false, 'cigar']);
+  b.clear();
+});
 
 const calm = { red: true, ware: 'tree', hour: 12, rain: 0, still: 4, since: 1e9, refused: 0, shift: 500, done: 2, learning: false, busy: false, state: 'free', ride: 0, left: 1e9, hailer: 1e9 };
 test('the seller comes when nothing else is going on, and less often to somebody who says no', () => {
@@ -43,7 +52,7 @@ test('the seller comes when nothing else is going on, and less often to somebody
   assert.equal(may({ ...calm, since: 1201, refused: 40 }), '', 'he never stays away for good');
 });
 test('there is something to say for everything, the price is the true one, and it is short', () => {
-  const words = { 3: 'Τρία', 5: 'Πέντε', 10: 'Δέκα', 12: 'Δώδεκα', 15: 'Δεκαπέντε', 20: 'Είκοσι', 30: 'Τριάντα', 40: 'Σαράντα', 60: 'Εξήντα' };
+  const words = { 3: 'Τρία', 5: 'Πέντε', 8: 'Οκτώ', 10: 'Δέκα', 12: 'Δώδεκα', 15: 'Δεκαπέντε', 20: 'Είκοσι', 30: 'Τριάντα', 40: 'Σαράντα', 60: 'Εξήντα' };
   for (const id of WARES) assert.ok(SAY[id][0].includes(words[PRICES[id]] + ' ευρώ') && SAY[id + '_sold'] && NAMES[id], id);
   assert.ok(SAY.her[0].includes('μαμά') && SAY.her[0].includes('Πέντε ευρώ'));
   for (const [id, of] of [['brakes', 'brakes'], ['tyres', 'tyres'], ['tyres', 'wet']]) assert.ok(OFFER[of][0].includes(words[PRICES[id]] + ' ευρώ') && DONE[id] && NAMES[id], of);
@@ -55,14 +64,15 @@ test('there is something to say for everything, the price is the true one, and i
 });
 
 test('a mechanic gets in only where there is something to do that the driver can pay', () => {
-  const b = new Bought(), at = { money: 45, done: 9, now: 1e12, tourist: false, good: false, luck: 0 }, is = (more) => could({ ...at, ...more }, b);
-  assert.deepEqual([is(), is({ money: 39 }), is({ tourist: true }), is({ done: 3 }), is({ luck: 0.6 }), is({ good: true }), is({ good: true, money: 60 })], ['brakes', undefined, undefined, undefined, undefined, undefined, 'tyres']);
+  const b = new Bought(), at = { money: 45, done: 9, now: 1e12, tourist: false, luck: 0 }, is = (more) => could({ ...at, ...more }, b);
+  assert.deepEqual([is(), is({ money: 39 }), is({ tourist: true }), is({ done: 3 }), is({ luck: 0.6 }), is({ money: 60 })], ['brakes', undefined, undefined, undefined, undefined, 'brakes']);
   b.call('mechanic', at.now - 700e3);
   assert.equal(is(), undefined);
   b.call('mechanic', at.now - 721e3);
   assert.equal(is(), 'brakes');
   b.no('brakes');
   assert.equal(is(), undefined, 'after a no they stay away for longer');
+  b.clear(), b.add('brakes'), assert.deepEqual([is(), is({ money: 60 })], [undefined, 'tyres']);
   b.clear();
 });
 test('a yes and a no are understood as people say them, and anything else is not', () => {
@@ -152,6 +162,14 @@ test('the GPS is offered a second time in the ride if nobody said anything to it
   assert.equal(deal(), ''), assert.match(deal({ part: 'brakes', at: 9, yes: true }), /brakes for 40 euros.*agreed/);
   bought.clear();
 });
+test('whoever talks all the time hears the offer in the first quiet moment, and if there was none the log says so', () => {
+  const r = ride('gps'), never = ride('gps');
+  r.f.money = 95, r.f.talk.busy = never.f.talk.busy = true;
+  r.go(400), assert.deepEqual([r.said, r.f.workshop.waits(r.f.ride, 2000)], [[], true]);
+  (r.f.talk.busy = false), r.go(1), assert.deepEqual(r.said, [dealer.OFFER.gps[0]]);
+  never.go(400), never.f.workshop.end(never.f.ride), assert.deepEqual([never.said, never.notes], [[], [['no moment', { part: 'gps' }]]]);
+  bought.clear();
+});
 test('an offer outlives a direction or a cry, before its buttons are there and after', () => {
   const r = ride();
   while (!r.said.length) r.go(0.1);
@@ -168,9 +186,8 @@ function stop({ tune = 'plain', wet = 0, ...parts }) {
   for (let t = 0; t < 1200 && c.v > 0.05; t++) c.update(1 / 60, { gas: 0, brake: 1, steer: 0 }, wet, []);
   return +c.x.toFixed(1);
 }
-test('the brakes are as good as those of the finer cab and no better on it, and the tyres help only in the rain', () => {
-  assert.equal(stop({ brakes: true }), stop({ tune: 'fine' }));
-  assert.equal(stop({ brakes: true, tune: 'fine' }), stop({ tune: 'fine' }));
+test('the brakes stop any cab two metres sooner, the finer one one metre, and the tyres help only in the rain', () => {
+  assert.deepEqual([stop({}), stop({ tune: 'fine' }), stop({ brakes: true }), stop({ brakes: true, tune: 'fine' })], [10.7, 9.6, 8.6, 8.6]);
   assert.equal(stop({ tyres: true }), stop({}));
   const wet = stop({ wet: 1 }), better = stop({ wet: 1, tyres: true });
   assert.ok(wet - stop({}) > 5 && better < wet - 3 && better > stop({}) + 1, `${stop({})} m, wet ${wet}, with the tyres ${better}`);
@@ -179,9 +196,10 @@ test('the brakes are as good as those of the finer cab and no better on it, and 
 
 test('a GPS is offered to who can pay it, and mentioned once a day to who is on the way there', () => {
   const b = new Bought(), at = { money: 160, done: 9, now: 1e12, tourist: false, luck: 0 }, is = (more) => dealer.sells({ ...at, ...more }, b);
-  assert.deepEqual([is(), is({ money: 89 }), is({ money: 39 }), is({ tourist: true }), is({ done: 4 }), is({ luck: 0.6 })], [{ part: 'gps' }, { part: 'gps', soon: true }, undefined, undefined, undefined, undefined]);
+  assert.deepEqual([is(), is({ money: 89 }), is({ money: 39 }), is({ tourist: true }), is({ done: 4 }), is({ money: 60, luck: 0.6 })], [{ part: 'gps' }, { part: 'gps', soon: true }, undefined, undefined, undefined, undefined]);
+  assert.ok(is({ luck: 0.99 }), 'whoever has the money and has never met them meets them now');
   b.call('gps', at.now - 3600e3), assert.deepEqual([is({ money: 60 }), is()], [undefined, { part: 'gps' }], 'whoever has the money by now need not wait');
-  b.call('dealer', at.now - 601e3), assert.ok(is());
+  b.call('dealer', at.now - 601e3), assert.deepEqual([is(), is({ luck: 0.6 })], [{ part: 'gps' }, undefined]);
   b.no('gps'), assert.equal(is(), undefined, 'after a no they stay away for longer');
   b.call('dealer', at.now - 1201e3), assert.ok(is());
   b.add('gps'), assert.equal(is(), undefined);

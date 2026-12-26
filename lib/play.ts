@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { answers, events, logs, passes, players, prompts, rides, sessions } from '../db/schema';
 import { worth } from '../src/game/tales.js';
 import { forget as forgetAddresses } from './bans';
+import { forget as forgetFriends } from './friends';
 import { EDGE, cityOf } from './city';
 import { db } from './db';
 import { alone } from './hours';
@@ -118,6 +119,7 @@ export async function forget(player: string) {
   await unlog(player);
   const nobody = randomUUID();
   await alone((t) => t.update(passes).set({ playerId: nobody }).where(eq(passes.playerId, player))); // the books only say that somebody paid. All that they had stays together: the code from the menu still brings it back
+  await forgetFriends(player); // before their shifts are gone
   await d.delete(players).where(eq(players.id, player));
   await forgetAddresses(player);
 }

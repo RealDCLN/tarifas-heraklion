@@ -13,10 +13,10 @@ const LOCK = 270550; // a number of our own, for the database
 /** Whether one is of the finer kind. A web from before there were two leaves that out when somebody pays, but not how much it was. */
 export const FINER = sql<boolean>`(${passes.fine} or (${passes.kind} = 'paid' and ${passes.cents} = ${CENTS}))`;
 
-/** A pass that somebody has. code: the one that takes it to another browser. left: how many milliseconds of its own. until: when those are over, with all that comes before them. */
-export type Own = { id: string; code: string | null; paid: boolean; fine: boolean; day: string; left: number; until: number };
+/** A pass that somebody has. once: nobody paid for it, and its answers are counted in all and not by the day. code: the one that takes it to another browser. left: how many milliseconds of its own. until: when those are over, with all that comes before them. */
+export type Own = { id: string; code: string | null; paid: boolean; once?: true; fine: boolean; day: string; left: number; until: number };
 export const own = (p: Omit<typeof passes.$inferSelect, 'fine'> & { fine: boolean }, left: number): Own => // where an older version moved or took back what stood before it, there may seem to be more
-  ({ id: p.id, code: p.kind === 'prize' ? p.mine : p.code, paid: p.kind === 'paid', fine: p.fine, day: p.createdAt.toISOString().slice(0, 10), left: Math.min(left, p.hours * HOUR), until: +(p.until || 0) });
+  ({ id: p.id, code: p.kind === 'prize' ? p.mine : p.code, paid: p.kind === 'paid', ...(p.kind === 'referral' && { once: true as const }), fine: p.fine, day: p.createdAt.toISOString().slice(0, 10), left: Math.min(left, p.hours * HOUR), until: +(p.until || 0) });
 
 /** Whatever changes a pass does it in here, one after the other for everybody: what one is good for depends on the others, and somebody may pay twice in the same second. The city looks at once. now: by the clock of the database. */
 export async function alone<T>(work: (t: Tx, now: number) => Promise<T>): Promise<T> {
@@ -66,7 +66,7 @@ export const main = (all: Own[]) => all.findLast((p) => p.paid) || all.at(-1)!;
 export async function hold(players: string[]) {
   const now = Date.now();
   return new Map([...(await each(await db(), players, now))].map(([player, all]): [string, Paid] => [player, {
-    id: main(all).id, code: main(all).code, until: all.at(-1)!.until, fine: all.findLast((p) => p.fine)?.until || 0, free: !all.some((p) => p.paid), pots: all.map((p) => ({ id: p.id, day: p.day, free: !p.paid })), at: now,
+    id: main(all).id, code: main(all).code, until: all.at(-1)!.until, fine: all.findLast((p) => p.fine)?.until || 0, free: !all.some((p) => p.paid), pots: all.map((p) => ({ id: p.id, day: p.day, free: !p.paid, ...(p.once && { once: p.once }) })), at: now,
   }]));
 }
 /** The same for one of them, or null. */

@@ -698,6 +698,7 @@ export class City {
     d.grills = r.grills;
     d.cafes = r.cafes;
     d.hatches = r.hatches;
+    d.kiosks = r.kiosks;
     still(d.group);
     c.detail = 'on';
     this.mark(type, 2);

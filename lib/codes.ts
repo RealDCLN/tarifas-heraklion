@@ -14,12 +14,12 @@ const SIGNS = 'AEHKMNPTXYZ34679'; // sixteen that are not taken for each other, 
 const LATIN: Record<string, string> = { Α: 'A', Ε: 'E', Η: 'H', Κ: 'K', Μ: 'M', Ν: 'N', Ρ: 'P', Π: 'P', Τ: 'T', Χ: 'X', Υ: 'Y', Ζ: 'Z' };
 const LONG = 8; // four thousand million of them: nobody finds one by trying
 
-export const make = () => [...randomBytes(LONG)].map((b) => SIGNS[b & 15]).join('');
+export const make = (long = LONG) => [...randomBytes(long)].map((b) => SIGNS[b & 15]).join('');
 export const shown = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`;
-/** What somebody has typed, in Greek or Latin letters, small or capital, with or without the dash. Null if it cannot be a code. */
-export function read(text: string) {
+/** What somebody has typed, in Greek or Latin letters, small or capital, with or without the dash. Null if it cannot be a code. long: how many signs it has. */
+export function read(text: string, long = LONG) {
   const s = [...text.normalize('NFD').toUpperCase()].map((c) => LATIN[c] || c).join('').replace(/[^A-Z0-9]/g, '');
-  return s.length === LONG && [...s].every((c) => SIGNS.includes(c)) ? s : null;
+  return s.length === long && [...s].every((c) => SIGNS.includes(c)) ? s : null;
 }
 /** Types the code in for whoever opens it. */
 export const link = (code: string) => `${SITE}/?code=${shown(code)}`;

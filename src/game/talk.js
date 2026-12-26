@@ -12,7 +12,7 @@ import { sends } from './out.js';
 import { scribe, terms } from './scribe.js';
 import { Ears } from '../ui/ears.js';
 import { euros, fetchPass } from '../ui/pay.js';
-import { APP, DEAF, SAFARI, elsewhere, refused, said } from '../ui/where.js';
+import { APP, DEAF, SAFARI, elsewhere, friend, refused, said } from '../ui/where.js';
 import { ABROAD, ADVICE, ASK, HEAVY, NODS, OPENERS, OPENERS_EN, PARDON, REACT, isGreek, worth } from './tales.js';
 import { OWNERS, deal } from './workshop.js';
 
@@ -46,7 +46,7 @@ async function* rows(res) {
 
 const DEALT = 'tarifas-deal'; // where it is written down that they know of the pass for less
 /** What the server says about conversations for this player, or null. */
-export const status = () => fetch('talk/status').then((r) => (r.ok && /json/.test(r.headers.get('content-type')) ? r.json() : null)).then((v) => v && { ...v, plain: v.plain ?? (v.paid !== undefined && !v.think) }).catch(() => null);
+export const status = () => fetch(`talk/status${friend() ? `?f=${encodeURIComponent(friend())}` : ''}`).then((r) => (r.ok && /json/.test(r.headers.get('content-type')) ? r.json() : null)).then((v) => v && { ...v, plain: v.plain ?? (v.paid !== undefined && !v.think) }).catch(() => null);
 
 // ---------------------------------------------------------------- hearing
 const TAP = `registerProcessor('tap', class extends AudioWorkletProcessor {
@@ -727,7 +727,7 @@ export class Talk {
     if (answers.hears(text)) return;
     if (now?.window) return now.again();
     answers.gone = null; // from here on a yes may be one to something else
-    if (sends(text, this.f.here)) return this.f.out();
+    if (sends(text, this.f.here)) return this.f.out('voice');
     const my = (this.abort = new AbortController());
     this.state = 'thinking';
     R.turns++;
@@ -797,7 +797,8 @@ export class Talk {
             }
             this.stop();
             if (no || m.way === 'no') return void refusal.no('voice');
-            return m.way === 'out' ? this.f.out() : this.f.ask(m.way);
+            if (m.way !== 'out') return this.f.ask(m.way);
+            return void (this.f.here || !this.f.kick('voice') ? this.f.out('voice') : 0); // the server only thinks that it was an order, and that costs stars: the driver says whether it was
           }
           if (m.theme && m.marks?.absurd > 3.5) this.g.street?.omen(m.theme); // the city has heard it too
           if (rhythm === 'alone') continue;
@@ -852,8 +853,8 @@ export class Talk {
     this.f.hush = Math.max(this.f.hush, 0.4);
   }
   ride(R) {
-    const { clock, weather, car } = this.g, h = Math.floor(clock.hour), m = Math.floor((clock.hour % 1) * 60), [k] = this.f.closest(car.x, car.z);
-    return `${h}:${String(m).padStart(2, '0')}, ${weather.rain > 0.3 ? 'raining' : weather.rain > 0.03 ? 'raining a little' : 'dry'}, minute ${Math.ceil(R.t / 60)} of the ride to ${R.dest.en}, ${Math.abs(car.v) < 1 ? 'standing still' : 'driving'} near ${k[1]}.${R.smells ? ' The cab smells of souvlaki with onion.' : ''}${this.f.state === 'paying' ? ' They have arrived, and the passenger is about to pay and get out.' : ''}${R.quits?.what === 'had enough' ? ' The driver has crashed so often that the passenger wants to get out now.' : R.notice ? ' The driver has crashed again and again, and the passenger has said that at the next crash they get out.' : R.hits ? ' The driver has already hit something.' : ''}${R.lost ? ' The driver seems lost.' : ''}${deal(R.repair)}${R.extra ? ` The driver did not want to go there at first, and the passenger has promised ${R.extra} euros more.` : ''}${sight(clock.hour)}`;
+    const { clock, weather, car, cabin } = this.g, h = Math.floor(clock.hour), m = Math.floor((clock.hour % 1) * 60), [k] = this.f.closest(car.x, car.z);
+    return `${h}:${String(m).padStart(2, '0')}, ${weather.rain > 0.3 ? 'raining' : weather.rain > 0.03 ? 'raining a little' : 'dry'}, minute ${Math.ceil(R.t / 60)} of the ride to ${R.dest.en}, ${Math.abs(car.v) < 1 ? 'standing still' : 'driving'} near ${k[1]}.${R.smells ? ' The cab smells of souvlaki with onion.' : ''}${cabin?.smoker?.cigar ? ' The driver is smoking a fat cigar at the wheel.' : ''}${this.f.state === 'paying' ? ' They have arrived, and the passenger is about to pay and get out.' : ''}${R.quits?.what === 'had enough' ? ' The driver has crashed so often that the passenger wants to get out now.' : R.notice ? ' The driver has crashed again and again, and the passenger has said that at the next crash they get out.' : R.hits ? ' The driver has already hit something.' : ''}${R.lost ? ' The driver seems lost.' : ''}${deal(R.repair)}${R.extra ? ` The driver did not want to go there at first, and the passenger has promised ${R.extra} euros more.` : ''}${sight(clock.hour)}`;
   }
 
   /** Lines with street names in them, which nobody could record beforehand, in the passenger's voice. False if there is no such voice. */

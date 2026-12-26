@@ -93,6 +93,7 @@ type Person = {
   eta?: Eta | null; hope: { at: number; place: number; eta: Eta } | null; // hope: the first thing they were told
   since: number; // in the queue
   paid: Bought | null;
+  first: boolean; // a friend of somebody, on their first visit: in front of those who wait (lib/friends.ts)
   licence: number;
   spawn: Spawn | null; // where the shift will start
   offered: number; hurry: number; // when the offer was made, and since when somebody else wants it
@@ -122,7 +123,7 @@ type Io = Partial<Pick<Around, 'there' | 'standing'>> & {
   waited?(place: number, eta: Eta, minutes: number): void; // somebody's turn has come: what they were told, and what it was
 };
 
-type Rules = Omit<Settings, 'open' | 'fine' | 'breaks' | 'speak' | 'thanks' | 'banned' | 'members'> & Partial<Pick<Settings, 'speak' | 'thanks' | 'banned' | 'members'>>;
+type Rules = Omit<Settings, 'open' | 'friends' | 'rewards' | 'fine' | 'breaks' | 'speak' | 'thanks' | 'banned' | 'members'> & Partial<Pick<Settings, 'speak' | 'thanks' | 'banned' | 'members'>>;
 
 export class City {
   people = new Map<string, Person>();
@@ -187,9 +188,9 @@ export class City {
   private get usual() {
     return this.all('drive', 'offer').filter((p) => !this.vip(p));
   }
-  /** Those still on the line, first in line first. Whoever has just lost the connection keeps the place but cannot be offered anything. */
+  /** Those still on the line, first in line first: whoever has a pass, then those whom a friend has sent, then the others as they came. Whoever has just lost the connection keeps the place but cannot be offered anything. */
   private queue() {
-    return this.all('wait').sort((a, b) => +this.vip(b) - +this.vip(a) || a.since - b.since);
+    return this.all('wait').sort((a, b) => +this.vip(b) - +this.vip(a) || +b.first - +a.first || a.since - b.since);
   }
   /** Has not been gone for long. */
   private near = (p: Person) => !p.lost || this.io.now() - p.lost <= T.lost;
@@ -247,8 +248,8 @@ export class City {
     const until = this.settings.banned?.[id] || 0;
     return until > this.io.now() ? until : 0;
   }
-  /** stands: their page knows what to do at a taxi rank. */
-  join(id: string, ticket?: string, paid: Bought | null = null, stands = false) {
+  /** stands: their page knows what to do at a taxi rank. first: the web says that they need not queue this once. */
+  join(id: string, ticket?: string, paid: Bought | null = null, stands = false, first = false) {
     if (this.barred(id)) return this.out(id, 'admin');
     const now = this.io.now(), old = this.people.get(id);
     if (paid && this.returned.has(paid.which)) paid = null; // the page has not heard of it yet
@@ -259,10 +260,10 @@ export class City {
     else for (const o of others) this.out(o.id, 'elsewhere'); // it has moved here
     if (old) {
       if (old.state === 'drive' && old.lost && old.lost === this.moved) this.came?.ms.push(now - this.moved);
-      Object.assign(old, { paid, paying: false, busy: 0, lost: 0, told: '', ears: -1, marks: '', ticketAt: 0, stands, line: '' });
+      Object.assign(old, { paid, paying: false, busy: 0, lost: 0, told: '', ears: -1, marks: '', ticketAt: 0, stands, first, line: '' });
       if (old.state === 'drive') Object.assign(old, { touched: now, warned: 0 }), this.io.send(id, { t: 'back', licence: old.licence, at: old.at });
     } else {
-      const p = { ...this.person(id), paid, stands };
+      const p = { ...this.person(id), paid, stands, first };
       this.restore(p, ticket);
       this.people.set(id, p);
       if (p.state === 'drive') this.io.send(id, { t: 'back', licence: p.licence, at: null });
@@ -280,7 +281,7 @@ export class City {
   /** Somebody new. */
   private person(id: string): Person {
     const now = this.io.now();
-    return { id, state: 'wait', hope: null, radio: false, muted: new Set(), spoke: 0, late: 0, ears: -1, only: undefined, marks: '', paid: null, paying: false, busy: 0, since: now, licence: 0, spawn: null, offered: 0, hurry: 0, started: 0, touched: now, warned: 0, lost: 0, at: null, atTime: 0, jumps: 0, bumped: 0, trip: null, told: '', of: 0, ticketAt: 0, stands: false, line: '' };
+    return { id, state: 'wait', hope: null, radio: false, muted: new Set(), spoke: 0, late: 0, ears: -1, only: undefined, marks: '', paid: null, first: false, paying: false, busy: 0, since: now, licence: 0, spawn: null, offered: 0, hurry: 0, started: 0, touched: now, warned: 0, lost: 0, at: null, atTime: 0, jumps: 0, bumped: 0, trip: null, told: '', of: 0, ticketAt: 0, stands: false, line: '' };
   }
   /** After a restart people come back with what they had, signed by us. They have as long for it as if there had been none: ten minutes for a place in the queue, one for a licence,
       which after the first moments may be somebody else's. Each ticket is good once, or it would be a way past the queue. */

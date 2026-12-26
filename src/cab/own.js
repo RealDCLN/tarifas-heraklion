@@ -32,6 +32,14 @@ export class Own {
     this.g.record.note('gps', { on: !bought.off });
     return true;
   }
+  /** And the strip of blue lights, in the same way. A driver who had bought it asked the others how it comes off again (26 Dec 2026). */
+  dim() {
+    if (!bought.has.has('lights')) return false;
+    bought.dim = !bought.dim;
+    bought.save();
+    this.g.record.note('lights', { on: !bought.dim });
+    return true;
+  }
   async fetch(id) {
     this.busy = true;
     try {

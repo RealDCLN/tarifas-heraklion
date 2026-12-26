@@ -46,7 +46,7 @@ export const LINES = Object.values(REMARKS).flat();
 const SEEN = { leopard: 'a leopard cover on the steering wheel', fringe: 'a gold fringe along the windscreen', doily: 'a large white crocheted doily over the dashboard, as a grandmother has on the television', lights: 'blue neon light' };
 
 /** What can be seen now of all that the driver has bought. */
-const seen = (hour, has) => Object.keys(REMARKS).filter((id) => has.has(id) && (id !== 'lights' || dark(hour)));
+const seen = (hour, has) => Object.keys(REMARKS).filter((id) => has.has(id) && (id !== 'lights' || (dark(hour) && !bought.dim)));
 /** For <ride>: '' in a cab like any other. */
 export function sight(hour, { has } = bought) {
   const all = seen(hour, has).flatMap((id) => SEEN[id] || []);

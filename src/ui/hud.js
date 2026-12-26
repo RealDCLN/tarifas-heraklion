@@ -31,6 +31,7 @@ const FLAT = (to) => `<p>Ο browser σας δεν χρησιμοποιεί τη�
 /** What the receipt's button offers. A phone that keeps only the way draws a map of six seconds: «το βίντεο της κούρσας» on it was taken for one that did not come out (26 Dec 2026). */
 const SENDS = { clip: 'Στείλτε το βίντεο της κούρσας', way: 'Στείλτε τη διαδρομή στον χάρτη', slip: 'Στείλτε την σε φίλο' };
 const LOUD = '<svg class="loud" viewBox="0 0 20 16" aria-hidden="true"><path class="box" d="M1 5.5h3L8.5 1.5v13L4 10.5H1Z"/><path d="M11.5 5q2.2 3 0 6"/><path d="M14.5 2.7q4 5.3 0 10.6"/></svg>';
+const DOOR = 'M4 3h9v2H6v14h7v2H4zM15.6 7.4 20.2 12l-4.6 4.6-1.4-1.4 2.2-2.2H9v-2h7.4l-2.2-2.2z'; // the way out
 export class Hud {
   constructor(root) {
     this.root = root;
@@ -48,7 +49,7 @@ export class Hud {
     const help = this.kb.firstChild;
     help.onclick = () => (help.blur(), this.onMenu?.(help));
     this.credit = el('div', 'credit', 'Χάρτης © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Microsoft, ESA WorldCover');
-    this.jb = el('div', 'job'); // the passenger's note: where to, and the button for the lost
+    this.jb = el('div', 'job'); // the passenger's note: where to, the way out for them, and the button for the lost
     this.ar = el('div', 'arrow', '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 2 86 44H63V98H37V44H14Z"/></svg><b></b>');
     this.note = el('button', 'note');
     this.new = el('button', 'new', `${cap('up', 'T')}<span><b>Βέλος ως εκεί</b><i>μισή κούρσα</i></span>`);
@@ -60,7 +61,11 @@ export class Hud {
     this.tk.lastChild.onclick = () => (this.tk.lastChild.blur(), this.onVoices?.());
     this.ad = el('div', 'advice');
     root.append(this.fl, this.tk, this.ad, this.sub, this.pr, this.st, this.rc, this.kb, this.credit, this.jb, this.ar, this.ch, this.plate);
-    this.jb.append(this.note, this.new);
+    this.kick = el('button', 'kick', `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${DOOR}"/></svg>`);
+    this.kick.ariaLabel = 'Κατεβάστε τον πελάτη';
+    this.kick.onclick = () => (this.kick.blur(), this.onKick?.());
+    this.kick.onpointerup = (e) => e.isPrimary || this.onKick?.(); // see choices
+    this.jb.append(this.note, this.kick, this.new);
   }
   /** under: the same in the player's language. */
   subtitle(text, who, secs, under) {
@@ -276,8 +281,8 @@ export class Hud {
     const a = this.kb.children[1];
     a.hidden = !what;
     if (!what) return this.lines();
-    a.classList.toggle('late', what.late);
-    a.innerHTML = `<kbd>O</kbd><i><b>Νέο</b> ${what.late ? `${esc(what.title)}<br><span>Ανανεώστε τη σελίδα</span>. Η βάρδια σας μένει.` : `<span>${esc(what.title)}</span>`}</i>`;
+    a.classList.toggle('late', !!what.late);
+    a.innerHTML = `<kbd>O</kbd><i>${what.page ? '' : '<b>Νέο</b> '}${what.late ? `${esc(what.title)}<br><span>Ανανεώστε τη σελίδα</span>. Η βάρδια σας μένει.` : `<span>${esc(what.title)}</span>`}</i>`;
     this.lines();
     if (!what.late) return (a.href = pageOf(what)), this.opens(a, () => this.onUpdate?.());
     a.removeAttribute('href');

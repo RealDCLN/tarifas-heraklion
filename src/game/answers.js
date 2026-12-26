@@ -37,6 +37,7 @@ export class Answers {
    * hears(text, says): what spoken words are, true for the first and false for the second. Without it they are no answer, and the question is over once the driver talks.
    * late: seconds after the end for which that still counts.
    * minds(text): whether these words are a yes to this and to nothing else. They count until the passenger has got out, also after a no.
+   * own: the driver has brought it up. There is nothing to hear first, and a no does not interrupt what the passenger is saying.
    * window: they stand outside, so nobody else has to be there to be talked to. again(): they ask once more, because that was no answer.
    */
   ask(q) {
@@ -73,7 +74,7 @@ export class Answers {
     const { now, f } = this;
     if (!now) return false;
     f.g.record.note('reply', { to: now.to, first: !i, by });
-    if (by !== 'voice') f.talk.stop?.();
+    if (by !== 'voice' && !(now.own && i)) f.talk.stop?.();
     this.drop(now);
     this.sorry = i && now.minds ? now : this.sorry === now ? null : this.sorry;
     now.give(i, by);
@@ -91,9 +92,9 @@ export class Answers {
   update(dt) {
     const { now: q, gone, f } = this;
     if (gone && (gone.late -= dt) <= 0) this.gone = null;
-    if (!q || f.talk.busy || f.g.map?.open) return; // the driver may be saying it, or is looking up where that is: the map lies over the buttons
+    if (!q || (f.talk.busy && !(q.own && f.talk.state === 'answering')) || f.g.map?.open) return; // the driver may be saying it, or is looking up where that is: the map lies over the buttons
     q.age += dt;
-    if (q.window || (f.hush <= 0 && !f.queue.length) || q.age > q.most) q.left -= dt;
+    if (q.window || q.own || (f.hush <= 0 && !f.queue.length) || q.age > q.most) q.left -= dt;
     if (q.left <= 0) return this.lapse(q);
     if (q.silent !== null) f.g.hud.runs(1 - q.left / q.secs);
   }

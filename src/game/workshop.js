@@ -8,7 +8,7 @@ import * as dealer from './dealer.js';
 export const PARTS = ['brakes', 'tyres'];
 const RIDES = 4, OFTEN = 0.5; // rides of this browser before the first of them, and how many passengers they are from then on, while there is something to offer
 const APART = 12 * 60, PATIENT = 3; // seconds from one to the next, and longer for each no, but no longer than after so many
-const SOONEST = 14, LATEST = 40, LAST = 75, NEAR = 260; // seconds into the ride when they speak up at the earliest, without any braking, and when they let it be; metres before the end where it is too late for it
+const SOONEST = 14, LATEST = 40, NEAR = 260; // seconds into the ride when they speak up at the earliest, and without any braking; metres before the end where it is too late for it
 const ONCE_MORE = 75; // seconds after the first time
 const HARD = -4.5; // m/s² of braking that one feels in the back
 
@@ -49,10 +49,10 @@ export const OWNERS = [
     facts: ['her husband brings the coffee now', 'can guess the mileage from how a door closes', 'has never lost a screw, she says', 'writes every bill by hand, in capitals', 'sends the inspector away with a slice of cake'] },
 ];
 
-/** What a passenger who has just got in could offer, or undefined. good: the cab brakes as well as it could already, luck: from 0 to 1. */
-export function could({ money, done, now, tourist, good, luck }, has = bought) {
+/** What a passenger who has just got in could offer, or undefined. luck: from 0 to 1. */
+export function could({ money, done, now, tourist, luck }, has = bought) {
   if (tourist || done < RIDES || luck > OFTEN || has.since('mechanic', now) < APART * (1 + Math.min(has.refused(PARTS), PATIENT))) return undefined;
-  return has.next(good ? ['tyres'] : PARTS, money);
+  return has.next(PARTS, money);
 }
 
 export const wonders = ({ money, tourist }, has = bought) => !tourist && money >= FULL && !has.has.size && !['hint', 'seller', 'mechanic', 'dealer', 'gps'].some((who) => has.called[who]);
@@ -78,13 +78,13 @@ export class Workshop {
   }
   /** Somebody has got in: is it one of them? */
   board(R) {
-    const { f } = this, { clock, car } = f.g, is = () => ({ money: f.money, done: f.done, now: clock.now, tourist: R.tourist, good: car.tune.brake > 1, luck: Math.random() }), gps = dealer.sells(is()), part = !gps && could(is());
+    const { f } = this, { clock } = f.g, is = () => ({ money: f.money, done: f.done, now: clock.now, tourist: R.tourist, luck: Math.random() }), gps = dealer.sells(is()), part = !gps && could(is());
     if (gps || part) R.repair = gps || { part };
     else if (wonders(is())) R.repair = { part: 'hint' };
   }
-  /** Whether this passenger still has that to say: small talk comes after it. d: metres to the destination. */
+  /** Whether this passenger still has that to say: small talk comes after it. However long it takes: whoever talks with them leaves them few quiet moments. d: metres to the destination. */
   waits(R, d) {
-    return !!R.repair && !R.repair.at && d > NEAR && R.t < LAST;
+    return !!R.repair && !R.repair.at && d > NEAR;
   }
   update(R, d) {
     if (this.unheard(R, d)) return this.gps(R);
@@ -144,6 +144,7 @@ export class Workshop {
   /** They have got out. */
   end(R) {
     const { at, yes, soon, part } = R.repair || {};
+    if (part && !at) return this.f.g.record.note('no moment', { part, ...(soon && { soon }) });
     if (!at || soon || yes !== undefined) return;
     this.f.g.record.note(...(part === 'gps' ? ['dealer', { yes: false, late: true }] : ['mechanic', { part, yes: false, late: true }]));
   }

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
-import { PAYING } from '@/lib/guard';
+import { GIVEN, PAYING } from '@/lib/guard';
 import { key } from '@/lib/keys';
 import { CUTS, KEEP, SPAN } from '@/lib/moderate';
 import { DEAR, PLAIN } from '@/lib/passes';
@@ -19,7 +19,7 @@ const PRICES = PLAIN.map((p) => price(p.cents)).join(' ή ');
 export default async function Page() {
   await connection(); // the keys may have come after the last build
   const shop = sells() || key('SELLER'); // Stripe wants to read about the pass before it lets anybody pay
-  const { fine, radio, moderate } = await settled().catch(() => ({ fine: false, radio: 0, moderate: false })); // while an admin has it closed there is not a word about it
+  const { fine, radio, moderate, friends } = await settled().catch(() => ({ fine: false, radio: 0, moderate: false, friends: 'on' })); // while an admin has it closed there is not a word about it
   const mail = <a href={`mailto:${MAIL}`}>{MAIL}</a>;
   return (
     <main>
@@ -68,6 +68,12 @@ export default async function Page() {
         <p>Αν δεν μπορέσατε να παίξετε από δικό μας λάθος, παίρνετε πίσω όλα τα χρήματα. Αν αλλάξατε γνώμη πριν τελειώσει το πάσο, παίρνετε πίσω το μέρος για τον χρόνο που απομένει. Αφού τελειώσει, η υπηρεσία έχει δοθεί ολόκληρη και δεν γίνεται υπαναχώρηση. Τα χρήματα τα ζητάτε από την υποστήριξη του Link, που είναι στην απόδειξή σας, ή από εμάς στο {mail}.</p>
         <h2>Ποιος πουλάει το πάσο</h2>
         <p>Πωλητής είναι η Stripe, με το όνομα Link. Εκείνη εισπράττει τα χρήματα, αποδίδει τον ΦΠΑ και σας στέλνει την απόδειξη με email. Η πληρωμή γίνεται στη φόρμα της. Τον αριθμό της κάρτας σας δεν τον βλέπουμε.</p>
+      </>}
+      {friends !== 'off' && <>
+        <h2 id="friends">Πάσο με τρεις φίλους</h2>
+        <p>Αν φέρετε τρεις καινούργιους παίκτες, παίρνετε δωρεάν πάσο για 3 μέρες. Κερδίζεται μία φορά και αρχίζει όταν το ξεκινήσετε.</p>
+        <p>Μετράει όποιος ήρθε από τον σύνδεσμο, τον κωδικό ή την απόδειξή σας, δεν είχε τελειώσει ποτέ κούρσα, και μετά οδήγησε πάνω από 10 λεπτά και τελείωσε μία. Από το δικό σας δίκτυο δεν μετράει κανείς, και από κάθε άλλο μετράνε μέχρι δύο. Αν ένα δίκτυο το μοιράζονται πολλοί, όπως στα κινητά, κοιτάμε και τον browser.</p>
+        <p>Το πάσο έχει {GIVEN.toLocaleString('el')} απαντήσεις και δεν ανταλλάσσεται με χρήματα. Κάθε μέρα δίνουμε περιορισμένα πάσα: αν τελειώσουν, το παίρνετε μια από τις επόμενες. Όποιος φτιάχνει ψεύτικους παίκτες δεν παίρνει πάσο. Μπορεί να σταματήσουμε την προσφορά, αλλά όσα κερδήθηκαν ισχύουν.</p>
       </>}
       <h2>Ευθύνη</h2>
       <p>Το παιχνίδι αλλάζει συχνά και μπορεί να σταματήσει για λίγο. Δεν εγγυόμαστε ότι θα δουλεύει πάντα και σε κάθε συσκευή. Ευθυνόμαστε για ζημιά που προκαλέσαμε με δόλο ή βαριά αμέλεια, και όπου αλλού το ορίζει ο νόμος. Τα δικαιώματά σας ως καταναλωτή ισχύουν ολόκληρα.</p>

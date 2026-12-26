@@ -85,6 +85,14 @@ test('the right stick pushed in is the open palm, and held in the GPS', () => {
   p.put({ r3: 1 }), pad.step(), assert.deepEqual([pad.step(600), pad.step(600)], [['keydown KeyG'], []]);
   p.put(), assert.deepEqual(pad.step(), ['keyup KeyG']);
 });
+test('down is the address once more, and held it asks whether the passenger is to get out. On the map it is neither', () => {
+  const p = hands(), pad = start(p);
+  p.put({ down: 1 }), pad.step(), p.put(), assert.deepEqual(pad.step(), ['keydown KeyR', 'keyup KeyR']);
+  p.put({ down: 1 }), pad.step(), assert.deepEqual([pad.step(600), pad.step(600)], [['keydown KeyY'], []]);
+  p.put(), assert.deepEqual(pad.step(), ['keyup KeyY']);
+  pad.map = { open: true, push() {} };
+  p.put({ down: 1 }), assert.deepEqual([pad.step(), pad.step(900)], [[], []]), p.put(), assert.deepEqual(pad.step(), []);
+});
 test('whoever looks at another window, or pulls the plug, lets go of everything', () => {
   const p = hands(), pad = start(p);
   p.put({ rt: 1, lb: 1 }, [1, 0, 1, 0]), pad.step();

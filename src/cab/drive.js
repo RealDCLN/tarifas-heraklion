@@ -27,8 +27,9 @@ export const TUNES = {
   fine: { pull: 1.14, drag: 0.8, brake: 1.12, grip: 1.1, most: 46, revs: 0.88, noise: 0.72 },
 };
 
-/** What a workshop does to any cab (game/workshop.js): brakes as good as those of the finer one, and no better than them on it, and tyres that lose only half as much on a wet road. */
-export const PARTS = { brakes: TUNES.fine.brake, tyres: 0.5 };
+/** What a workshop does to any cab (game/workshop.js): brakes that one feels, at 50 km/h they stop it in 8.6 m and not in 10.7, on the finer one too, whose own need 9.6 (the owner, 26 Dec 2026),
+    and tyres that lose only half as much on a wet road. */
+export const PARTS = { brakes: 1.25, tyres: 0.5 };
 const DRY = 0.95, WET = 0.34; // how well the tyres hold on to a dry road, and how much of that the rain takes
 
 export class Car {
@@ -103,7 +104,7 @@ export class Car {
 
   step(dt, input, wet, movers) {
     const c = Math.cos(this.h), s = Math.sin(this.h);
-    const mu = DRY - WET * wet * (this.tyres ? PARTS.tyres : 1), T = this.tune, bite = this.brakes ? Math.max(T.brake, PARTS.brakes) : T.brake;
+    const mu = DRY - WET * wet * (this.tyres ? PARTS.tyres : 1), T = this.tune, bite = this.brakes ? PARTS.brakes : T.brake;
     const speed = Math.abs(this.v);
 
     // steering eases in, and full lock shrinks with speed

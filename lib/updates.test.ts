@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { eq } from 'drizzle-orm';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
-const { db } = await import('./db'), { dropUpdate, drove, everyUpdate, html, isFor, latest, out, pinUpdate, recent, saveUpdate, shown, told, when } = await import('./updates'), { players, sessions } = await import('../db/schema');
+const { db } = await import('./db'), { dropUpdate, drove, everyUpdate, html, isFor, latest, like, liked, out, pinUpdate, recent, saveUpdate, shown, told, when } = await import('./updates'), { players, sessions } = await import('../db/schema');
 before(async () => (await import('drizzle-orm/pglite/migrator')).migrate((await db()) as never, { migrationsFolder: 'db/migrations' }));
 after(async () => (await db() as unknown as { $client: { close(): Promise<void> } }).$client.close()); // it sets its timers by the clock, which the tests move on by days: they would keep this process
 
@@ -75,6 +76,18 @@ test('news of a city are also for whoever drove there in the last week', async (
   assert.deepEqual([who({ past: true }, at), who({ past: true }, at, 'thessaloniki'), who({ past: true }, +ago(7)), who({ past: true }, +ago(9))], [[both, long], [both, long], [long], []]); // whoever is there and came later is not meant
   assert.deepEqual([...await drove(ids, ['athens', 'thessaloniki'])].map(([id, b]) => [id, Object.keys(b).sort()]).sort(), [[both, ['athens', 'thessaloniki']], [long, ['athens', 'thessaloniki']], [here, ['athens']]]);
   assert.deepEqual([[...await drove([], ['athens'])], [...await drove(ids, [])]], [[], []]);
+});
+test('a player likes a piece of news once, takes it back, and whatever goes takes its likes along', async () => {
+  const [a, b] = ['a', 'b'].map((x) => `${x.repeat(8)}-0000-4000-8000-000000000000`), made = async (what: object) => ((await saveUpdate({ title: 'Αρέσει', ...what })) as { id: string }).id, is = async (id: string, who?: string) => (await liked(who)).get(id);
+  const [id, other, draft, later] = [await made({ out: true }), await made({ out: true }), await made({}), await made({ at: '2099-01-01 12:00' })];
+  assert.deepEqual([await like(id, a, true), await like(id, a, true), await like(id, b, true)], [{ likes: 1, mine: true }, { likes: 1, mine: true }, { likes: 2, mine: true }]);
+  assert.deepEqual([await is(id), await is(id, a), await is(id, '00000000-0000-4000-8000-000000000009'), await is(other, a)], [{ likes: 2, mine: false }, { likes: 2, mine: true }, { likes: 2, mine: false }, undefined]);
+  assert.deepEqual([await like(id, a, false), await like(id, a, false), await is(id, a)], [{ likes: 1, mine: false }, { likes: 1, mine: false }, { likes: 1, mine: false }]);
+  assert.deepEqual([await like(draft, a, true), await like(later, a, true), await like('nothing', a, true)], [null, null, null]); // nobody has seen them
+  await saveUpdate({ id, title: 'Αλλιώς' }), assert.equal((await is(id))!.likes, 1);
+  await (await db()).delete(players).where(eq(players.id, b)), assert.equal(await is(id), undefined);
+  await like(other, a, true), await dropUpdate(other), assert.equal((await liked()).size, 0);
+  for (const one of [id, draft, later]) await dropUpdate(one);
 });
 test('too long, without a title or at no hour is refused, and says why', async () => {
   for (const [wrong, why] of [[{}, /τίτλο/], [{ title: 'x'.repeat(61) }, /61.*60/], [{ title: 'x', text: 'x'.repeat(501) }, /501.*500/], [{ title: 'x', at: '25/12' }, /ώρα/], [{ id: 'nothing', title: 'x' }, /Δεν υπάρχει/]] as const) {

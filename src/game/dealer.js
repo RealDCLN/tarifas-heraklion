@@ -3,7 +3,7 @@
 import { bare } from './answers.js';
 import { bought, PRICES } from './bought.js';
 
-const RIDES = 5, OFTEN = 0.5; // rides of this browser before the first of them, and how many passengers they are from then on, while it can be paid
+const RIDES = 5, OFTEN = 0.5; // rides of this browser before the first of them, and how many passengers they are once a driver has met one, while it can be paid. Until then it is the next who gets in: «θα σας βρω εγώ», they say to whoever saves up
 const APART = 10 * 60, PATIENT = 4; // seconds from one to the next, and longer for each no, but no longer than after so many
 const HEARD = 0.3, FROM = 40, DAY = 20 * 3600; // how many only mention it to whoever has at least so many euros, and seconds until somebody does so again
 
@@ -38,5 +38,5 @@ export const LINES = [...Object.values(OFFER), ...Object.values(REPLY), DONE];
 export function sells({ money, done, now, tourist, luck }, has = bought) {
   if (tourist || done < RIDES || has.has.has('gps')) return undefined;
   if (money < PRICES.gps) return money >= FROM && luck < HEARD && has.since('gps', now) > DAY ? { part: 'gps', soon: true } : undefined;
-  return luck < OFTEN && has.since('dealer', now) > APART * (1 + Math.min(has.refused(['gps']), PATIENT)) ? { part: 'gps' } : undefined;
+  return (luck < OFTEN || !has.called.dealer) && has.since('dealer', now) > APART * (1 + Math.min(has.refused(['gps']), PATIENT)) ? { part: 'gps' } : undefined;
 }

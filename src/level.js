@@ -183,17 +183,19 @@ const LOST = 'tarifas-lost', WITHOUT = 'tarifas-without', MONTH = 30 * 86400e3;
 const PARTS = ['plates', 'hands'];
 const gave = stored(WITHOUT) || { plates: stored('tarifas-elder') }; // that night's mark: whoever has it lost them with the plates, and before there were hands to lose them with
 const tried = search.get('without');
-/** Only for now, and against the rule above: iPhones from before iOS 27 begin without any of them. On the morning of 26 Dec 2026 they began with everything for two hours, and two of the eight that drove lost their graphics
+/** The one guess: iPhones from before iOS 27 begin without any of them, and earn them (`earn`). On the morning of 26 Dec 2026 they began with everything for two hours, and two of the eight that drove lost their graphics
     within seconds of driving off, and their drivers did not come back to see that the game had put itself right. Of the nine with iOS 27 none did. */
 const dated = SMALL && APPLE && !/(Version\/|OS )(2[7-9]|[3-9]\d)[._]/.test(globalThis.navigator?.userAgent);
+const EARNED = 'tarifas-earned', earned = stored(EARNED) || {}, lately = (k) => Date.now() - gave[k] < MONTH;
 /** Without which of them this page goes. ?without=plates,hands to see it, and ?without= for all of it. */
-export const without = PARTS.filter((k) => (tried === null ? dated || Date.now() - gave[k] < MONTH : tried.split(',').includes(k)));
+export const without = PARTS.filter((k) => (tried === null ? lately(k) || (dated && !earned[k]) : tried.split(',').includes(k)));
 export const PLATES = !without.includes('plates'), HANDS = !without.includes('hands');
 /** The graphics went a moment ago, and a phone gives none for a while then, however often the page is loaded. */
 export const spent = Date.now() - stored(LOST) < 600e3;
-/** The graphics are gone. early: just after the start, so it was not the memory that ran full bit by bit. Returns what the machine goes without from the next time on, or nothing if that is not it. */
+/** The graphics are gone. early: just after the start, so it was not the memory that ran full bit by bit: later on there is less of everything first (`lower`), and a part goes once there is no lower level.
+    Returns what the machine goes without from the next time on, or nothing if that is not it. */
 export function shed(early) {
-  const next = early && tried === null && PARTS.find((k) => !without.includes(k));
+  const next = (early || !BELOW[from]) && tried === null && PARTS.filter((k) => !without.includes(k)).sort((a, b) => (earned[b] || 0) - (earned[a] || 0))[0]; // what came last did it
   try {
     localStorage.setItem(LOST, Date.now());
     if (next) localStorage.setItem(WITHOUT, JSON.stringify({ ...gave, [next]: Date.now() }));
@@ -201,6 +203,19 @@ export function shed(early) {
     return;
   }
   return next || undefined;
+}
+/** It has drawn for so many seconds and is still there: whoever began without them by the guess above gets the first of them back from the next time on, and then the next one. So what a phone can do shows on the phone itself,
+    and to somebody who knows the game by then. What it once lost its graphics with stays away. Returns which one. */
+export const PROVED = 180;
+export function earn() {
+  const next = dated && tried === null && PARTS.find((k) => without.includes(k) && !lately(k));
+  if (!next) return;
+  try {
+    localStorage.setItem(EARNED, JSON.stringify({ ...earned, [next]: Date.now() }));
+  } catch {
+    return;
+  }
+  return next;
 }
 /** Whether it draws a ride once more in its streets, for the film of it (src/clip). On 25 and 26 Dec 2026 about 50 such films were begun on iPhones, and three of them ended the game: twice the phone closed the page, once the graphics went. Whoever this
     happens to gets the film with only the map and the receipt from then on, for a month, and keeps the rest of the game as it was. */

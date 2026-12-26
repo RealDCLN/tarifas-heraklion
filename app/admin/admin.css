@@ -746,6 +746,10 @@ section > .upload { margin-top: 30px; }
 .key { font: 700 18px/1.2 var(--cond); letter-spacing: .06em; white-space: nowrap; }
 /* who is first: the column that puts them in order stands out */
 .ranks td { vertical-align: middle; } .ranks :is(td, th).lit { color: var(--ink); font-weight: 700; } .ranks .kind { margin-left: 6px; } .ranks td > .kind:first-child, .ranks .kind + .kind { margin-left: 0; }
+/* the codes that brought somebody: a column's name puts them in its order, and one that is open has its friends under it */
+.brought td > .small { display: block; font-weight: 400; white-space: nowrap; } .brought th a { color: inherit; text-decoration: none; white-space: nowrap; } .brought th a:hover { text-decoration: underline; }
+.brought .key::before { content: '▸'; display: inline-block; width: 1em; font-size: 13px; } .brought .open .key::before { content: '▾'; } a.key { text-decoration: none; } a.key:hover { text-decoration: underline; }
+.brought .open > td, .brought .theirs > td { background: #faf7ec; } .brought .theirs > td { padding: 2px 0 20px 17px; border-top: 0; } .brought .theirs table { font-size: 13px; } .brought .theirs :is(th, td) { white-space: nowrap; }
 .codes td { vertical-align: middle; }
 .codes td > .soft { display: block; }
 .codes .act { display: flex; gap: 6px; justify-content: flex-end; }

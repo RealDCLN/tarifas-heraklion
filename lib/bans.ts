@@ -7,7 +7,7 @@ import { hold, settled } from './settings';
 
 export const DAYS = 30;
 const MOST = 12, LAST = 5; // others, and addresses, that a player's card has room for
-const CROWD = 5; // so many players with a finished ride: then strangers share this address, as on a mobile network, and it is shut to nobody
+export const CROWD = 5; // so many players with a finished ride: then strangers share this address, as on a mobile network, and it is shut to nobody
 
 /** Keeps one player out of the city until then, whatever they have paid, or with 0 lets them in again. Who is driving is out at once. A player is a browser: with another one, or without the cookie, they are somebody else. */
 export const ban = (who: string, until: number) => hold('banned', who, until);

@@ -20,14 +20,16 @@ const CODE = {
   over: 'Αυτός ο κωδικός δεν ισχύει πια.',
   taken: 'Σας πρόλαβαν. Αυτόν τον κωδικό τον έχει ήδη άλλος οδηγός. Αν είστε εσείς, η αρχική σελίδα εκεί που τον βάλατε γράφει έναν δικό σας, για άλλη συσκευή.',
   unknown: 'Δεν υπάρχει τέτοιος κωδικός. Δείτε τον ξανά, γράμμα γράμμα.',
+  own: 'Αυτός είναι ο δικός σας κωδικός. Τον δίνετε σε φίλους.', // of somebody who brings friends (lib/friends.ts)
+  old: 'Αυτός ο κωδικός είναι για όποιον παίζει πρώτη φορά.',
   enough: WRONG.enough,
   failed: 'Δεν μπορέσαμε να δούμε τον κωδικό. Δοκιμάστε ξανά σε λίγο.',
 };
-/** Brings a pass to this browser, by the payment or by its code. is: how it went. says: what is wrong, or nothing. */
+/** Brings a pass to this browser, by the payment or by its code. The code of a friend is good too, and brings none: is 'friend'. is: how it went. says: what is wrong, or nothing. */
 export async function fetchPass(what, code) {
   const r = await fetch('pay/back', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: what }) }).catch(() => null), v = (await r?.json().catch(() => null)) || {};
   const is = r?.ok && v.is ? v.is : v.error === 'enough' ? 'enough' : 'failed';
-  return { is, says: is === 'ok' ? '' : (code ? CODE : BACK)[is] || BACK.failed };
+  return { is, says: is === 'ok' || is === 'friend' ? '' : (code ? CODE : BACK)[is] || BACK.failed };
 }
 
 export const euros = (cents) => `${cents % 100 ? (cents / 100).toFixed(2).replace('.', ',') : cents / 100}\u00a0€`;

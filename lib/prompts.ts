@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm';
 import { prompts } from '../db/schema';
-import { CROSS_LINES, MOUTZA_ABROAD, MOUTZA_LINES, SMOKE_LINES } from '../src/cab/lines.js';
+import { CIGAR_LINES, CROSS_LINES, MOUTZA_ABROAD, MOUTZA_LINES, SMOKE_LINES } from '../src/cab/lines.js';
 import { LINES as ADMIRED } from '../src/game/admire.js';
 import { ENOUGH, HEAVY, KEPT, LAST, LIGHT, STOP, UNSEEN } from '../src/game/bumps.js';
 import { HER, HIS } from '../src/game/cast.js';
@@ -9,6 +9,7 @@ import { asks, asksEn, beside } from '../src/game/asks.js';
 import { QUEUE, SAY, VOICES } from '../src/game/breath.js';
 import { HERS } from '../src/game/chat.js';
 import { LINES as TREATS, SAY as ROASTED } from '../src/game/chestnuts.js';
+import { SAY as ROLLED } from '../src/game/cigars.js';
 import { SAY as BREWED } from '../src/game/coffee.js';
 import { LINES as SALES } from '../src/game/dealer.js';
 import { HALT, PUTOUT } from '../src/game/out.js';
@@ -34,10 +35,10 @@ const greek = (el: string, by?: string[]) => ({ el, en: '', tourist: false, old:
 /** Of a passenger in a cab that smells of souvlaki. */
 const smell = ({ line: [el, en], tourist, old, her }: ReturnType<typeof smells>[number]): Line => (tourist ? english(en) : { ...greek(el, her ? HER : undefined), old });
 /** What passengers say in the game itself, in every city, that came after its recordings were made: what they say when they are put out, the pieces that directions are made of,
-    what they say to a crash and when they have had enough of them, what they think of the driver's cigarette, the sign of the cross and a queue for an alcohol test, what they say to a driver who refuses, and the newer of the quick reactions. Those without a pass hear nothing else: a live voice would cost money. */
+    what they say to a crash and when they have had enough of them, what they think of the driver's cigarette or cigar, the sign of the cross and a queue for an alcohol test, what they say to a driver who refuses, and the newer of the quick reactions. Those without a pass hear nothing else: a live voice would cost money. */
 export const LATER: Line[] = [
   ...ABROAD.map(([, en]) => english(en)),
-  ...([...PUTOUT, HALT, ...LIGHT, ...HEAVY, ...UNSEEN, ...LAST, STOP, ...ENOUGH, KEPT, ...PIECES, ...QUEUE, ...REACT.plain, ...REACT.laugh.slice(1), REACT.shame[2], ...[...SMOKE_LINES, ...CROSS_LINES].map((l) => [l.el, l.en, 'her' in l ? l.her : undefined])] as Saying[])
+  ...([...PUTOUT, HALT, ...LIGHT, ...HEAVY, ...UNSEEN, ...LAST, STOP, ...ENOUGH, KEPT, ...PIECES, ...QUEUE, ...REACT.plain, ...REACT.laugh.slice(1), REACT.shame[2], ...[...SMOKE_LINES, ...CIGAR_LINES, ...CROSS_LINES].map((l) => [l.el, l.en, 'her' in l ? l.her : undefined])] as Saying[])
     .flatMap(([el, en, her]) => [...(her ? [greek(el, HIS), greek(her, HER)] : [greek(el)]), english(en)]),
   ...Object.values(SAY).flat().map((el) => greek(el, VOICES)), // the police, at an alcohol test
   ...LINES.flatMap(([el, en]) => [greek(el), english(en)]), // to a driver who will not go there
@@ -50,6 +51,7 @@ export const LATER: Line[] = [
   ...SMELLS.map(smell),
   ...Object.values(GRILLED).flat().map((el) => greek(el, ['stavros'])), // and the one who sells it: always the same man
   ...Object.values(BREWED).flat().map((el) => greek(el, ['anna'])), // and she who comes out of a café with a freddo
+  ...Object.values(ROLLED).flat().map((el) => greek(el, ['miltiadis'])), // and whoever sits in a kiosk and has cigars
   ...MOUTZA_LINES.map((l) => ({ ...greek(l.el), old: 'old' in l })), ...MOUTZA_ABROAD.map(({ en }) => english(en)), // a passenger whose driver gives somebody the open palm
 ];
 

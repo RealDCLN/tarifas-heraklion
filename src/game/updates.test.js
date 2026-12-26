@@ -87,3 +87,10 @@ test('what the browser has kept may be nonsense', () => {
     s.updates.hear([u('a', 1)]), s.drive(1), assert.deepEqual(s.shown, [['a', false]], v);
   }
 });
+test('what is for this driver alone comes first, once, and nothing that the city says takes it away', () => {
+  const s = set(), own = { id: 'friends', title: 'x', page: '/filoi' };
+  s.updates.hear([u('a', 0)]), s.updates.tell(own), s.drive(0.5);
+  assert.deepEqual([s.shown, pageOf(s.updates.on)], [[['friends', undefined]], '/filoi']);
+  s.updates.hear([]), s.drive(SHOWN - 1), assert.equal(s.shown.length, 1);
+  s.updates.hear([u('a', 1)]), s.drive(60), assert.deepEqual(s.shown.map((v) => v?.[0]), ['friends', undefined, 'a', undefined]);
+});

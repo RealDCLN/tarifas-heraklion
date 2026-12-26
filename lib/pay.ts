@@ -160,6 +160,9 @@ export async function hear(text: string, signature: string) {
 /** Tells the city who has paid. It sees to it that one pass is not in two cabs. Then until when the others see a finer cab, and last whether money was paid for any of it, or it was all given to them: a city from before does not read that far. */
 export const seat = (player: string, p: Paid) => seal(`${p.until} ${p.id} ${p.fine || 0} ${p.at} ${p.free ? 0 : 1}`, `paid ${player} `);
 
+/** And who goes in front of those who wait, as the friend of somebody (lib/friends.ts). Good for a day: from their first shift on they get no other one. */
+export const place = (player: string, now = Date.now()) => seal(String(now + 24 * HOUR), `first ${player} `);
+
 export type Sale = { id: string; fine: boolean; at: Date; until: Date; cents: number; refunded: boolean };
 const BOUGHT = eq(passes.kind, 'paid');
 /** For get_city (lib/mcp.ts): the last ones, and how much in the last 30 days, without what went back. */

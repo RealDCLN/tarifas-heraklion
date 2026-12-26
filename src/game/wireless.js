@@ -147,6 +147,7 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
 @keyframes on-air { to { transform: scale(1.5); } }
 @media (prefers-reduced-motion: reduce) { .menu .ear-to button::before { animation: none !important; } }
 `;
+const ANEW = 5; // seconds in which whoever has refused the rules can press again to read them
 const READ = 1200; // milliseconds before the sign can be put away: a key or a thumb was perhaps already on its way down
 /** So many seconds, in words. */
 const long = (secs) => (secs > 129600 ? `${Math.round(secs / 86400)} μέρες` : secs > 5400 ? `${Math.round(secs / 3600)} ώρες` : secs > 3540 ? 'μία ώρα' : secs > 90 ? `${Math.ceil(secs / 60)} λεπτά` : 'ένα λεπτό');
@@ -159,10 +160,10 @@ const saved = () => {
     return {};
   }
 };
-/** Whoever has it on has agreed. agreed: whoever has not may have done so before. */
+/** Whoever has it on has agreed. agreed: whoever has not may have done so before. Kept as `rules`: 0 is a no, and without it they have not seen them. */
 const keep = (since, on, agreed = on) => {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ since, on, ...(agreed && { rules: RULES }) }));
+    localStorage.setItem(STORE, JSON.stringify({ since, on, rules: agreed ? RULES : 0 }));
   } catch {}
 };
 /** What has to be read and ticked before it opens, also only to hear it: at the wheel, in the queue and on the menu. The rules are those that a strike is for (lib/talk/referee.ts), each of them in one of the lines. */
@@ -172,7 +173,7 @@ export const page = ({ touch, pad }) => ({
     `Όσο οδηγείτε και κρατάτε το ${pad?.on ? pad.names.y : touch ? 'κουμπί του' : 'C'}, <b>σας ακούνε ζωντανά αληθινοί άνθρωποι</b>: οι άλλοι οδηγοί, όσοι περιμένουν στην ουρά και όποιος τον ανοίξει από την αρχική σελίδα.`,
     'Παρακαλούμε να μιλάτε όπως ένας πραγματικός ταρίφας στη βάρδια του.',
     [
-      'Μην απειλείτε άλλους παίκτες, μην τους επιτίθεστε και μην τους βρίζετε συνέχεια.', // who agreed on 26 Dec 2026 read it without the last part. That is an attack too, so nobody is asked again
+      'Μην απειλείτε και μη βρίζετε τους άλλους παίκτες.', // who agreed on 26 Dec 2026 before 19:00 read «μην τους επιτίθεστε», which is the same, so nobody is asked again
       'Μη λέτε ρατσιστικά, σεξιστικά, ομοφοβικά ή ακραία χυδαία σχόλια.',
       'Μη δίνετε και μη ζητάτε τηλέφωνα, διευθύνσεις ή Instagram.',
     ],
@@ -331,10 +332,10 @@ export class Ear extends Listener {
 export default class Wireless {
   /** seat: the Licence. since: when an admin switched it on. */
   constructor(seat, since) {
-    Object.assign(this, { seat, g: seat.g, since, on: false, asked: true, agreed: false, sign: null, marks: null });
+    Object.assign(this, { seat, g: seat.g, since, on: false, asked: true, agreed: false, refused: false, sign: null, marks: null });
     this.nudge = new Nudge(this);
     const was = saved();
-    if (was.since === since) (this.agreed = was.rules === RULES), (this.want = was.on), (this.asked = was.on && !this.agreed); // whoever had it on before there were rules is asked once more
+    if (was.since === since) (this.agreed = was.rules === RULES), (this.refused = was.rules === 0), (this.want = was.on), (this.asked = was.on && !this.agreed); // whoever had it on before there were rules is asked once more
     this.css = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: LOOKS }));
     const e = (this.e = document.createElement('div'));
     e.className = 'air';
@@ -377,6 +378,7 @@ export default class Wireless {
     this.want = on;
     this.asked = false;
     keep(this.since, on, (this.agreed ||= on));
+    this.refused = !this.agreed;
   }
   /** The shift begins, or goes on after the line was cut. */
   begin() {
@@ -397,7 +399,13 @@ export default class Wireless {
     this.show();
   }
   turn(on) {
-    if (on && !this.agreed) return this.explain();
+    if (on && !this.agreed) {
+      if (!this.refused || performance.now() < this.anew) return (this.anew = 0), this.explain();
+      // They have said no, and on a phone many of these presses are a thumb that wanted to steer: one line, and not the whole page over the street again
+      this.anew = performance.now() + ANEW * 1000;
+      this.g.record.use('air refused');
+      return this.g.hud.toast('Ο ασύρματος ανοίγει αφού δεχτείτε τους κανόνες. Πατήστε ξανά για να τους δείτε.', ANEW);
+    }
     if (on === this.on) return;
     this.choose(on);
     this.tune(on);

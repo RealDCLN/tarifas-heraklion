@@ -1,14 +1,15 @@
 // What a driver has bought with what the passengers paid. There is no shop: somebody comes to the window at a red light (seller.js), or sits in the back and
-// owns a workshop (workshop.js), or one stops beside somebody who roasts chestnuts (chestnuts.js), or beside a grill (souvlaki.js), or a café (coffee.js). Like the money it is kept in this browser alone, and goes with it when somebody starts all over.
+// owns a workshop (workshop.js), or one stops beside somebody who roasts chestnuts (chestnuts.js), or beside a grill (souvlaki.js), or a café (coffee.js), or a kiosk (cigars.js). Like the money it is kept in this browser alone, and goes with it when somebody starts all over.
 const STORE = 'tarifas-bought';
 /** In euros of the game. */
-export const PRICES = { tree: 3, magnet: 5, dog: 10, brakes: 40, tyres: 60, nuts: 2, gps: 90, souvlaki: 4, fringe: 12, leopard: 15, lights: 20, doily: 30, coffee: 5 };
+export const PRICES = { tree: 3, magnet: 5, dog: 10, brakes: 40, tyres: 60, nuts: 2, gps: 90, souvlaki: 4, fringe: 12, leopard: 15, lights: 20, doily: 30, coffee: 5, cigar: 8 };
 const DEAREST = 7; // coffee: each costs a euro more than the one before, until it costs this
 export const PIECES = 6; // chestnuts in a paper cone, and one of them is bad
+export const CIGARS = 3; // in a box, and until the last of them is lit the driver smokes no cigarettes
 export const BITES = 8, RIDES = 3; // in a souvlaki, and for how many rides the cab smells of it
 const HEARD = 12; // remarks about the smell that are kept, so that none of them comes twice in a row
 /** What it is called where the money is taken. */
-export const NAMES = { tree: 'Δεντράκι', magnet: 'Μαγνητάκι', dog: 'Σκυλάκι', brakes: 'Φρένα', tyres: 'Λάστιχα', nuts: 'Κάστανα', gps: 'GPS', souvlaki: 'Σουβλάκι', fringe: 'Κρόσσια', leopard: 'Λεοπάρ', lights: 'Φωτάκια', doily: 'Σεμεδάκι', coffee: 'Φρέντο' };
+export const NAMES = { tree: 'Δεντράκι', magnet: 'Μαγνητάκι', dog: 'Σκυλάκι', brakes: 'Φρένα', tyres: 'Λάστιχα', nuts: 'Κάστανα', gps: 'GPS', souvlaki: 'Σουβλάκι', fringe: 'Κρόσσια', leopard: 'Λεοπάρ', lights: 'Φωτάκια', doily: 'Σεμεδάκι', coffee: 'Φρέντο', cigar: 'Πούρα' };
 
 export class Bought {
   constructor() {
@@ -17,15 +18,17 @@ export class Bought {
     this.called = {}; // when the seller was last there, the mechanic and who washes windscreens, by the city's clock
     this.nuts = 0; // how many chestnuts are left
     this.bad = false; // and whether the bad one is among them
+    this.cigars = 0; // how many of those
     this.bites = 0; // how much there is of a souvlaki
     this.smell = 0; // and for how many rides more it will be noticed
     this.said = []; // what passengers have said to that, see REMARKS in souvlaki.js
     this.cups = 0; // how many coffees that was so far
     this.dirt = 0; // how dirty the windscreen is, from 0 to 1 (cab/dirt.js)
     this.off = false; // whether the driver has switched the GPS off
+    this.dim = false; // and the blue lights
     try {
-      const { has = [], nos = {}, called = {}, nuts = 0, bad = false, dirt = 0, bites = 0, smell = 0, said = [], cups = 0, off = false } = JSON.parse(localStorage.getItem(STORE)) || {};
-      Object.assign(this, { has: new Set(has.filter((id) => PRICES[id] && (id !== 'nuts' || nuts > 0) && (id !== 'souvlaki' || bites > 0))), nos, called, nuts, bad, bites, smell, said, cups, off, dirt: Math.min(1, Math.max(0, +dirt || 0)) });
+      const { has = [], nos = {}, called = {}, nuts = 0, bad = false, dirt = 0, cigars = 0, bites = 0, smell = 0, said = [], cups = 0, off = false, dim = false } = JSON.parse(localStorage.getItem(STORE)) || {};
+      Object.assign(this, { has: new Set(has.filter((id) => PRICES[id] && (id !== 'nuts' || nuts > 0) && (id !== 'cigar' || cigars > 0) && (id !== 'souvlaki' || bites > 0))), nos, called, nuts, bad, cigars, bites, smell, said, cups, off, dim, dirt: Math.min(1, Math.max(0, +dirt || 0)) });
     } catch {}
   }
   /** What somebody who sells these would offer now, or undefined: only what the driver can pay and does not have. First what was refused least, of those the cheapest. */
@@ -48,7 +51,9 @@ export class Bought {
     if (id === 'coffee') this.cups++; // nothing that one has: it is drunk (cab/freddo.js)
     else this.has.add(id);
     if (id === 'gps') this.off = false;
+    if (id === 'lights') this.dim = false;
     if (id === 'nuts') (this.nuts = PIECES), (this.bad = true);
+    if (id === 'cigar') this.cigars = CIGARS;
     if (id === 'souvlaki') (this.bites = BITES), (this.smell = RIDES);
     delete this.nos[id];
     this.save();
@@ -58,6 +63,13 @@ export class Bought {
     if (bad) this.bad = false;
     if (--this.nuts < 1) this.has.delete('nuts');
     this.save();
+  }
+  /** The driver lights one of the cigars. False: there is none. The box goes with the last of them. */
+  light() {
+    if (!this.cigars) return false;
+    if (!--this.cigars) this.has.delete('cigar');
+    this.save();
+    return true;
   }
   /** Somebody bites into the souvlaki. n: how often. The last of it leaves only the paper. */
   bite(n = 1) {
@@ -104,18 +116,18 @@ export class Bought {
     this.called = {};
     this.nuts = 0;
     this.bad = false;
-    this.bites = this.smell = 0;
+    this.cigars = this.bites = this.smell = 0;
     this.said = [];
     this.cups = 0;
     this.dirt = 0;
-    this.off = false;
+    this.off = this.dim = false;
     try {
       localStorage.removeItem(STORE);
     } catch {}
   }
   save() {
     try {
-      localStorage.setItem(STORE, JSON.stringify({ has: [...this.has], nos: this.nos, called: this.called, nuts: this.nuts, bad: this.bad, bites: this.bites, smell: this.smell, said: this.said, cups: this.cups, off: this.off, dirt: Math.round(this.dirt * 100) / 100 }));
+      localStorage.setItem(STORE, JSON.stringify({ has: [...this.has], nos: this.nos, called: this.called, nuts: this.nuts, bad: this.bad, cigars: this.cigars, bites: this.bites, smell: this.smell, said: this.said, cups: this.cups, off: this.off, dim: this.dim, dirt: Math.round(this.dirt * 100) / 100 }));
     } catch {}
   }
 }

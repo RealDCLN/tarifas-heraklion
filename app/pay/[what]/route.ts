@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { cityOf, reserve } from '@/lib/city';
 import { maybeDb } from '@/lib/db';
+import { bind, friendly } from '@/lib/friends';
 import { PLAYER, cookie, crowded, dry, ours, seal, signed } from '@/lib/guard';
 import { secret } from '@/lib/keys';
 import { reduced, wanted } from '@/lib/passes';
@@ -49,7 +50,8 @@ export async function POST(req: Request, { params }: RouteContext<'/pay/[what]'>
       const q = z.object({ id: z.string().max(300) }).safeParse(await req.json());
       if (!q.success) return json({ is: 'unknown' });
       if (await crowded(req.headers, 'code', 0)) return json({ error: 'enough' }, 429); // somebody is guessing
-      const is = await claim(q.data.id, player);
+      const friend = friendly(q.data.id), bound = friend && (await bind(player, friend, 'typed', req.headers)); // five signs are of somebody who has sent them, and one field takes both
+      const is = bound ? (bound === 'ok' ? 'friend' : bound) : await claim(q.data.id, player);
       if (is === 'unknown') await crowded(req.headers, 'code');
       return json({ is });
     }

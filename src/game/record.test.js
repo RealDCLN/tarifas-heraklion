@@ -55,6 +55,25 @@ test('the mark says what happened last, and is gone when the page goes in the or
   assert.equal(mark(), null);
 });
 
+test('in the first minute the mark tells what is on its way and how the card fills, and the next page hears which one was here before', async (t) => {
+  let now = 0, textures = 10;
+  t.mock.method(performance, 'now', () => now);
+  const r = new Record({ ms: 30 }), at = (secs) => ((now = secs * 1e3), textures++, r.step());
+  r.look = () => ({ stage: 'compile' }), r.full = () => ({ geometries: 1, textures, shaders: 3 }), r.loads = () => ({ files: ['far.bin'] });
+  for (let secs = 2; secs < 20; secs += 2) assert.ok(at(secs));
+  const { steps, files, city } = mark();
+  assert.deepEqual([steps.length, steps.at(-1), files, city], [6, [18, 'compile', 1, 19, 3, null], ['far.bin'], 'athens']);
+  assert.equal(at(60), false);
+  assert.deepEqual([mark().steps, mark().files, mark().textures], [undefined, undefined, 20], 'later on only how full it is');
+  tell('pagehide');
+  const { Record: Next } = await import('./record.js?after'), next = new Next({ ms: 30 }), open = next.log.find(([, what]) => what === 'open')[2];
+  assert.deepEqual([open.prior.city, open.prior.secs, open.prior.ago < 5], ['athens', 60, true]);
+  now = 2e3, next.step();
+  assert.deepEqual(mark().prior, open.prior);
+  const { Record: Later } = await import('./record.js?afterwards');
+  assert.equal(new Later({ ms: 30 }).log[0][2].prior, undefined, 'once');
+});
+
 test('a report says how long there was less in the picture than the shift began with, and on which level', async () => {
   const r = new Record({ ms: 50 });
   await r.start({ hour: 1, weather: 'dry' }, { x: 0, z: 0, v: 0 });

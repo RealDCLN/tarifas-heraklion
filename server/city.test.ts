@@ -34,6 +34,20 @@ test('whoever comes to a full city waits, and gets the first licence that comes 
   c.city.take('c');
   assert.equal(c.last('c', 'seat')?.licence, 1);
 });
+test('a friend whom somebody has sent goes in front of those who wait, and behind whoever has a pass', () => {
+  const c = open(1);
+  c.drive('a');
+  c.city.join('b'), c.wait(5), c.city.join('friend', undefined, null, false, true), c.wait(5), c.city.join('second', undefined, null, false, true), c.city.join('c'), c.wait(1);
+  const places = () => ['friend', 'second', 'b', 'c'].map((id) => c.last(id, 'wait')?.place);
+  assert.deepEqual(places(), [1, 2, 3, 4]);
+  const { city } = open(1);
+  city.load(JSON.parse(JSON.stringify(c.city.save()))); // also after a release
+  assert.deepEqual(['friend', 'b'].map((id) => city.people.get(id)?.first), [true, false]);
+  c.city.leave('a');
+  assert.equal(c.state('friend'), 'offer');
+  c.city.join('second'); // the web does not say it any more
+  assert.deepEqual(places().slice(1), [2, 1, 3]);
+});
 test('an offer runs out only while somebody else waits', () => {
   const c = open(1);
   c.city.join('a');

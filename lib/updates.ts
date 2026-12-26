@@ -3,7 +3,7 @@
 // Not the news of the day, which passengers bring up: those are in lib/news.ts.
 import { randomBytes } from 'node:crypto';
 import { type SQL, and, desc, eq, inArray, isNotNull, isNull, max, min, or, sql } from 'drizzle-orm';
-import { sessions, updates } from '../db/schema';
+import { likes, players, sessions, updates } from '../db/schema';
 import { SIGNS } from '../src/cities/signs.js';
 import { IDS, type Id } from './city';
 import { moment } from './crowd';
@@ -112,6 +112,22 @@ export async function dropUpdate(id: string) {
   const [was] = await (await db()).delete(updates).where(eq(updates.id, id)).returning({ id: updates.id });
   if (was) await call();
   return !!was;
+}
+
+/** How many like it, and whether whoever asks does. */
+export type Liked = { likes: number; mine: boolean };
+/** All of them that somebody likes. player: whoever asks. */
+export async function liked(player?: string | null): Promise<Map<string, Liked>> {
+  const list = await rows<Liked & { id: string }>(sql`select update_id as id, count(*)::int as likes, coalesce(bool_or(player_id = ${player ?? null}::uuid), false) as mine from likes group by update_id`);
+  return new Map(list.map(({ id, ...is }) => [id, is]));
+}
+/** Somebody likes it, once, or no longer does. Says how it stands then, or null: it is not out. They need not have played yet. */
+export async function like(id: string, player: string, on: boolean): Promise<Liked | null> {
+  const d = await db(), [is] = await d.select({ id: updates.id }).from(updates).where(and(eq(updates.id, id), sql`${updates.at} <= now()`));
+  if (!is) return null;
+  if (on) await d.insert(players).values({ id: player }).onConflictDoNothing(), await d.insert(likes).values({ updateId: id, playerId: player }).onConflictDoNothing();
+  else await d.delete(likes).where(and(eq(likes.updateId, id), eq(likes.playerId, player)));
+  return { likes: await d.$count(likes, eq(likes.updateId, id)), mine: on };
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);

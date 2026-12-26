@@ -46,14 +46,23 @@ export function leave({ to, code, name }, tell) {
 }
 
 let from;
-/** Where they came from: the site and the app, also one that they have left for this browser (`outside`), the receipt that somebody sent them (lib/share.ts), or a link that we have put somewhere (VIA in lib/site.ts). reload: the page was open already. It leaves the address, so that nobody passes it on. */
+/** Where they came from: the site and the app, also one that they have left for this browser (`outside`), the receipt that somebody sent them (lib/share.ts), or a link that we have put somewhere (VIA in lib/site.ts). friend: the code of whoever has sent them (lib/friends.ts), which stays in the address until they drive: from an app it has to come along to the phone's own browser. reload: the page was open already. All but that code leaves the address, so that nobody passes it on. */
 export function came() {
   if (from) return from;
-  const u = new URL(location), take = (k) => [u.searchParams.get(k)?.slice(0, 20), u.searchParams.delete(k)][0], left = take('app');
-  from = { sent: take('sent'), via: take('via'), fb: !!take('fbclid'), app: APP || left, ...(left && !APP && { left: true }), from: (document.referrer && new URL(document.referrer).host) || '', ...(performance.getEntriesByType('navigation')[0]?.type === 'reload' && { reload: true }) };
+  const u = new URL(location), take = (k) => [u.searchParams.get(k)?.slice(0, 20), u.searchParams.delete(k)][0], left = take('app'), friend = u.searchParams.get('f')?.slice(0, 20);
+  from = { sent: take('sent'), via: take('via'), ...(friend && { friend }), fb: !!take('fbclid'), app: APP || left, ...(left && !APP && { left: true }), from: (document.referrer && new URL(document.referrer).host) || '', ...(performance.getEntriesByType('navigation')[0]?.type === 'reload' && { reload: true }) };
   if (from.sent) from.from = letter()?.from || ''; // the page of the receipt was in between
   if (from.sent || from.via || from.fb || left) history.replaceState(history.state, '', u);
   return from;
+}
+/** The code of the friend who has sent them, or nothing. */
+export const friend = () => (globalThis.location?.search && came().friend) || '';
+/** They drive, and the server knows who has sent them. */
+export function arrived() {
+  const u = new URL(location);
+  if (!u.searchParams.has('f')) return;
+  u.searchParams.delete('f');
+  history.replaceState(history.state, '', u);
 }
 /** What the page of that receipt has left here: { code, stars, from }. */
 function letter() {
@@ -61,8 +70,13 @@ function letter() {
     return JSON.parse(sessionStorage.getItem('tarifas-sent'));
   } catch {}
 }
-/** A word about it. */
-export function sentWord() {
+/** A word about it. sent: that somebody has sent them, as the server says (greeting() in lib/friends.ts). */
+export function sentWord(sent) {
+  if (sent?.is === 'own') return 'Αυτός είναι ο δικός σας σύνδεσμος. Στείλτε τον σε φίλους.';
+  const paper = receiptWord();
+  return sent ? `${paper ? `${paper} Όποιος την έστειλε βλέπει` : 'Σας έστειλε φίλος. Βλέπει'} πόση ώρα οδηγείτε.` : paper;
+}
+function receiptWord() {
   const r = letter();
   if (!r?.stars) return '';
   return `Σας έστειλαν απόδειξη με ${String(r.stars).replace('.', ',')} ${r.stars === 1 ? 'αστέρι' : 'αστέρια'}. ${r.stars < 4 ? 'Δύσκολα θα τα πάτε χειρότερα.' : 'Τώρα οδηγείτε εσείς.'}`;

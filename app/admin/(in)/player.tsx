@@ -179,6 +179,8 @@ function About({ p, many: towns, none, small, again }: { p: Player; many: boolea
         <dt>Βάρδιες</dt><dd>{n1(p.shifts)}{p.km >= 1 && `, ${n1(Math.round(p.km))} χλμ`}</dd>
         {p.cities.some((c) => c.city !== FIRST) && <><dt>{p.cities.length > 1 ? 'Πόλεις' : 'Πόλη'}</dt><dd>{p.cities.map((c) => `${SIGNS[c.city].is}${p.cities.length > 1 ? ` ${n1(c.shifts)}` : ''}`).join(', ')}</dd></>}
         {p.answers > 0 && <><dt>Κουβέντες</dt><dd>{many(p.answers, 'απάντηση', 'απαντήσεις')} σε πελάτες</dd></>}
+        {p.friends.brought && <><dt>Έφερε</dt><dd><Link href={`/admin/players/friends?open=${p.friends.brought.code}`} onClick={small}>{many(p.friends.brought.came, 'φίλο', 'φίλους')}</Link>, {p.friends.brought.counted === 1 ? 'μετράει ο ένας' : `μετράνε ${n1(p.friends.brought.counted)}`}</dd></>}
+        {p.friends.by && <><dt>Τον έφερε</dt><dd><Who id={p.friends.by.player}>{p.friends.by.player.slice(0, 8)}</Who></dd></>}
         <dt>Κωδικός παίκτη</dt><dd>{p.id.slice(0, 8)}</dd>
         {p.known.addresses.length > 0 && <><dt>Διεύθυνση IP</dt><dd>{p.known.addresses.map((a) => a.ip).join(', ')}</dd></>}
       </dl>

@@ -7,6 +7,7 @@ import { fell, restarted } from '../level.js';
 import { CREST, bare, cap, el, esc, euro, keyList, passName, talkless } from './bits.js';
 import { put } from './cabs.js';
 import { codePage } from './code.js';
+import { likeButton } from './like.js';
 import { buy, early, plainOne, ticket, till } from './pay.js';
 import { Sheets } from './sheet.js';
 import { DEAF, beforehand, chrome, elsewhere, leave, posted, sentWord } from './where.js';
@@ -79,7 +80,7 @@ export class Menu {
         <p class="nokeys">Η κουβέντα είναι κλειστή προς το παρόν. Μπορείτε όμως να οδηγήσετε.</p>
         <section class="offer"><div class="tickets two">${BLANK}${BLANK}</div></section>
         <nav class="more"><a href="/odigos" data-page="how">Πώς παίζεται</a>${last ? '<a href="/nea" data-page="news">Τα νέα</a>' : ''}<button data-page="code"${SOLO ? ' hidden' : ''}>Έχω κωδικό</button><button data-page="options">Ρυθμίσεις</button></nav>
-        <p class="foot"><a href="${UPSTREAM_URL}" target="_blank" rel="noopener">Fork του ${UPSTREAM}</a> <a href="${REPO_URL}" target="_blank" rel="noopener">Πηγαίος κώδικας</a> <a href="/aporrito" target="_blank">Τι κρατάμε</a></p></div>
+        <p class="foot"><a class="friends" href="/filoi" target="_blank" hidden>Φέρτε φίλους</a> <a href="${UPSTREAM_URL}" target="_blank" rel="noopener">Fork του ${UPSTREAM}</a> <a href="${REPO_URL}" target="_blank" rel="noopener">Πηγαίος κώδικας</a> <a href="/aporrito" target="_blank">Τι κρατάμε</a></p></div>
       </div>
       <div class="city"><figure class="others" hidden><figcaption></figcaption><div class="athens"></div></figure></div>`));
     if (CITY.poster) m.classList.add('painted'), m.setAttribute('style', Object.entries(CITY.poster).map(([k, v]) => `--${k}: ${v}`).join('; '));
@@ -191,9 +192,9 @@ export class Menu {
     return this.sheets.e && innerWidth > 720 && this.sheets.kind;
   }
   /** Whether they talk to the passengers, and with whose keys. passes: what it costs to be in at once, by how long that lasts. fine: the dearer pass, if they can have it. paid: { until, code, link, free, and of the dearer one fine (until when) and name }. told: what went wrong with a payment or a code.
-      plain: they have none of that and drive for nothing, and the menu offers them the rest. */
+      plain: they have none of that and drive for nothing, and the menu offers them the rest. brings: three friends would bring them a pass. friends: what there is to say about that, sent for a friend and pass for one that has been earned (lib/friends.ts). */
   talks(can) {
-    const { think, own, paid, told, air, plain } = (this.can = can), m = this.e, off = talkless(can);
+    const { think, own, paid, told, air, plain, brings, friends } = (this.can = can), m = this.e, off = talkless(can);
     this.talkless = off;
     m.classList.add('told');
     m.classList.toggle('mute', !think && !plain);
@@ -201,7 +202,10 @@ export class Menu {
     this.hud.onAir?.(air, m);
     this.pass(paid, think);
     this.offer(can);
-    this.at('.pal').textContent = paid ? '' : told || sentWord();
+    this.at('.pal').textContent = paid ? '' : told || sentWord(friends?.sent);
+    if (friends?.pass && !told) this.at('.pal').innerHTML = 'Οδήγησαν και οι τρεις φίλοι σας. <a href="/filoi" target="_blank">Πάρτε το πάσο σας</a>';
+    if (friends?.sent?.is === 'new' && this.at('.fresh')) this.at('.fresh').hidden = true; // they have never driven, so nothing is news to them
+    this.at('.friends').hidden = (!brings && !friends?.pass) || off;
     this.at('[data-page=code]').hidden = !!paid || DEAF || off;
     if (this.sheets.kind === 'how' && this.sheets.e) this.sheets.e.querySelector('li.no-talk').textContent = this.noTalk();
     if (DEAF) this.at('.chrome').href = chrome();
@@ -284,6 +288,7 @@ export class Menu {
   async news(e) {
     const list = await fetch('updates').then((r) => r.json()).catch(() => null), into = e.querySelector('.page > div');
     into.innerHTML = list?.map((u) => `<article${u.pinned ? ' class="pinned"><b>Καρφιτσωμένο</b' : ''}><time>${u.day}</time><h3>${esc(u.title)}</h3>${u.html}</article>`).join('') || '<p>Δεν ήρθαν. Ξαναδοκιμάστε σε λίγο.</p>';
+    list?.forEach((u, i) => u.id && into.children[i].append(likeButton(u)));
     for (const a of into.querySelectorAll('a')) a.target = '_blank'; // nobody leaves a page that is still loading
     into.nextSibling.hidden = !(list?.length >= 8); // here are the last eight
   }

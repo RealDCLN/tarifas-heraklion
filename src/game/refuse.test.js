@@ -84,6 +84,18 @@ test('a second no is the end of it, or they go up once more. After that it is th
   up.go(1), up.no(), up.go(3), up.no(), up.go(3);
   assert.ok(up.f.refusal.nos <= 4 && [5, 10, 15].every((n) => up.promises.filter((p) => p === n).length < 2));
 });
+test('from the second passenger in a row on, each who gets out leaves a star, and the button says so', (t) => {
+  const r = ride(t), { f } = r, again = () => Object.assign(f, { state: 'ride', stopFor: 1, ride: ride(t).f.ride });
+  f.stars = [5, 5, 4];
+  r.begin(), r.go(2), assert.deepEqual(r.seen.at(0), ['Πάμε', 'Δεν πάω']), r.no(), r.go(2);
+  assert.deepEqual([f.stars, r.toasts, r.last('refused').stars], [[5, 5, 4], [], undefined], 'the first is free');
+  r.seen.length = 0, again(), r.begin(), r.go(2), assert.deepEqual(r.seen.at(0), ['Πάμε', 'Δεν πάω, ★ 4,7 → 3,8']), r.no(), r.go(2);
+  assert.deepEqual([f.stars, r.toasts, r.last('refused').stars, r.last('refused').rating], [[5, 5, 4, 1], ['Ο πελάτης σάς έβαλε ένα αστέρι'], 1, 3.75]);
+  again(), r.begin(), r.go(2), f.out('voice'), r.go(2);
+  assert.deepEqual([f.stars, r.last('put out').stars], [[5, 5, 4, 1, 1], 1], 'in other words it is the same');
+  again(), r.begin(), r.go(8), assert.equal(f.refusal.on, false), again(), r.seen.length = 0, r.begin(), r.go(2), assert.deepEqual(r.seen.at(0), ['Πάμε', 'Δεν πάω']), r.no(), r.go(2);
+  assert.equal(f.stars.length, 5, 'whoever takes somebody begins again');
+});
 test('more stay in the rain, at night and when it is far, and say so. Fewer do for a driver who refuses everybody', (t) => {
   assert.deepEqual([stays({}), stays({ rain: true }), stays({ rain: true, night: true, far: true })].map((n) => +n.toFixed(2)), [0.3, 0.5, 0.6]);
   assert.ok(stays({ rain: true }, 3) < 0.12);

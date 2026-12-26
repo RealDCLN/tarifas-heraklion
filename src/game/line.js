@@ -1,6 +1,7 @@
 // The line to the city server (server/index.ts): one WebSocket, which calls again by itself whenever it is cut.
 import { CITY } from '#here';
 import { doorOf } from '../cities/signs.js';
+import { friend } from '../ui/where.js';
 
 /** At home each city has a port of its own. */
 const address = (city) => { const { path, port } = doorOf(city); return location.protocol === 'https:' ? `wss://${location.host}${path}` : `ws://${location.hostname}:${port}${path}`; };
@@ -13,9 +14,9 @@ const MOVED = 1012; // what it hangs up with when there is a new city server: th
 const BLINK = 1500; // milliseconds: a cut that was announced and is over by then is not worth a word
 const REFUSED = 3; // tries without ever getting through, and we ask who we are once more
 
-/** Only the web can say who we are, and whether we have paid. */
+/** Only the web can say who we are, whether we have paid, and whether we go in front of those who wait because a friend has sent us. */
 async function ask() {
-  const r = await fetch('/talk/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout?.(RINGS) });
+  const r = await fetch('/talk/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ friend: friend() || undefined }), signal: AbortSignal.timeout?.(RINGS) });
   if (r.status === 429) return { crowd: true };
   if (!r.ok) throw new Error('join ' + r.status);
   return r.json();
@@ -93,13 +94,14 @@ export class Line {
     if (this.asking) return;
     const early = asked && performance.now() - asked.at < FRESH, mine = (this.asking = early ? asked.answer : ask());
     asked = null;
-    mine.then(({ crowd, paid }) => {
+    mine.then(({ crowd, paid, first }) => {
       if (this.asking !== mine) return; // something has changed, and we have asked again
       this.asking = null;
       if (crowd) return this.on && (this.stop(), this.hear({ t: 'out', why: 'crowd' }));
       this.known = true;
       this.paid = paid;
-      if (this.up && paid && !this.shown) this.ended(this.ws); // the city took us for somebody without a pass. It keeps the place
+      this.first = first;
+      if (this.up && (paid || first) && !this.shown) this.ended(this.ws); // the city took us for somebody without either. It keeps the place
       else this.ring();
     }, (e) => {
       if (this.asking !== mine) return;
@@ -127,8 +129,8 @@ export class Line {
       this.up = true;
       this.heard = performance.now();
       this.tries = 0;
-      this.shown = !!this.paid;
-      this.say({ t: this.what, ticket: this.ticket, paid: this.paid, near: true, stands: true }); // near: we know that a list of cabs may be only those nearby. stands: and what to do at a taxi rank
+      this.shown = !!(this.paid || this.first);
+      this.say({ t: this.what, ticket: this.ticket, paid: this.paid, first: this.first, near: true, stands: true }); // near: we know that a list of cabs may be only those nearby. stands: and what to do at a taxi rank
       const { kept } = this;
       this.kept = null;
       this.hear({ t: 'up' });

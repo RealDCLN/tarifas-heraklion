@@ -52,7 +52,7 @@ export default function config(phase: string): NextConfig {
       ...small.map((ask) => ({ ...ask, destination: `/packed${ask.source}.br` })),
     ] }),
     redirects: async () => [
-      ...(solo ? [{ source: '/oroi', destination: '/aporrito', permanent: true }] : []), // no payments in the public edition: its terms page does not exist
+      ...(solo ? [{ source: '/oroi', destination: '/aporrito', permanent: true }, { source: '/filoi', destination: '/', permanent: false }, { source: '/f/:code', destination: '/', permanent: false }] : []), // no payments or passes in the public edition: its terms page and friends offer do not exist
       ...[['map', 'city'], ['news', 'questions']].map(([was, is]) => ({ source: `/admin/${was}`, destination: `/admin/${is}`, permanent: false })), // pages of the panel that others have taken in
     ],
     headers: async () => [
