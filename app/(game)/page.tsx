@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { type Asked, goOn } from '@/lib/cities';
 import { ABOUT, LATIN, NAME, REPO_URL, SITE, SOLO, UPSTREAM_URL, shared } from '@/lib/site';
 import { Game } from './game';
 import tall from './heraklion-tall.avif';
@@ -24,9 +23,8 @@ const CARD = {
   ],
 };
 
-/** Whoever last drove in another city goes on there, with whatever the address says. Otherwise: Heraklion, the city of this fork. */
-export default async function Page({ searchParams }: { searchParams: Asked }) {
-  await goOn(searchParams);
+/** Heraklion is always the base page, whatever city was last played. Other cities live at their own paths. */
+export default function Page() {
   return (
     <>
       <canvas id="view" />

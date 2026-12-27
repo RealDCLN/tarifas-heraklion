@@ -53,7 +53,7 @@ Heraklion is at `/` · Athens is at [/athens](https://tarifas-heraklion.vercel.a
 
 ## Site, brand and fork polish
 
-- **Heraklion first**: `/` is Heraklion, `/athens` is Athens, `/thessaloniki` is Thessaloniki; old `/heraklion` links redirect to `/`.
+- **Heraklion first**: `/` is always Heraklion, `/athens` is Athens, `/thessaloniki` is Thessaloniki; old `/heraklion` links redirect to `/`. Editing `/thessaloniki` or `/athens` back to the base URL opens Heraklion even if the `tarifas_city` cookie still names the other city (no cookie clearing needed).
 - **Brand**: Tarifas Heraklion name, icons, share cards and metadata; per-city receipts; the fine pass is named `Ταρίφας Ηράκλειο Excellence`.
 - **Solo Vercel edition**: `NEXT_PUBLIC_SOLO=1` and `SITE_URL` are the only environment variables — no database, keys, admin or payments; `/admin` explains it is closed.
 - **Greek pages and cleanup**: `/odigos`, `/tarifes` and `/nea` rewritten for Heraklion; `/aporrito` and `/oroi` are upstream's legal pages adapted for this fork (Heraklion branding, solo section, no Instagram); upstream's social, advertising, contact and deploy bits removed; ban contact points to GitHub issues.
