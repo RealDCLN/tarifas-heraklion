@@ -72,11 +72,13 @@ Details that are easy to get wrong when adding another city:
 
 ## Run it
 
+Fresh machine or new clone? Start with [fresh-clone.md](fresh-clone.md) for prerequisites, ignored files, Windows notes, checks, deployment and closed decisions.
+
 From the repository root, in PowerShell:
 
 ```powershell
 # make sure Node 24 is on PATH, e.g. $env:Path = "<folder with Node 24>;$env:Path"
-npm install
+npm ci
 npm run dev
 ```
 
@@ -88,11 +90,13 @@ The city server for other players is `npm run city` (Heraklion, port 5181); `CIT
 
 ## Rebuild the map
 
-Everything is scripted; about 8 minutes on this machine (16 threads). From the repo root in PowerShell:
+Everything is scripted; about 8 minutes on a 16-thread machine. A fresh clone has no `data/raw/heraklion` (it is ignored): the fetch steps below download it. From the repo root in PowerShell:
 
 ```powershell
 $env:CITY_ID = "heraklion"             # the default city of this fork; kept here to be explicit
-$py = ".\.venv\Scripts\python.exe"      # numpy scipy pillow rasterio pyarrow
+python -m venv .venv                   # optional: only for map/asset/voice rebuilds, not needed to play
+.\.venv\Scripts\pip install numpy scipy pillow rasterio pyarrow shapely scikit-image trimesh fast-simplification fonttools gTTS
+$py = ".\.venv\Scripts\python.exe"      # voice step also needs ffmpeg/ffprobe on PATH
 
 # 1. OSM (~2 min, Overpass, cached in data/raw/heraklion) + outer houses (~30 s, Overture/Microsoft)
 node tools/heraklion-osm.mjs
@@ -122,6 +126,8 @@ python tools/heraklion-voice-names.py
 `build-map.mjs` wipes `public/heraklion/map/`; run the overlay steps `small-map.mjs`, `hills.mjs`, `greens.mjs`, `poles.mjs`, `avenues.mjs` and `pieces.mjs` after it to restore the files they write. It uses `ground.bin` as it is (no soft/fine surface blend) and its `calm` pass runs only when `PLACE.calm` is set (Heraklion), so Athens and Thessaloniki rebuild unchanged. `heraklion-voice-names.py` reuses existing clips unless `--force` is passed and reads the map from git HEAD with `--head` when the working copy is being rebuilt.
 
 If the floor letters printed by `heights.py` change (the data changed), paste them into `FLOORS` in `tools/cities/heraklion.mjs`. A clean-ground rebuild keeps the current `FLOORS` unchanged.
+
+Terrain/ground work is closed for now: the clean-ground rebuild above is the current state, and the earlier terrain commit `3f1e58e3` remains in history only. Do not resume terrain experiments unless the user explicitly asks.
 
 The icons and Athens share card are tracked and regenerated deterministically: `node tools/brand.mjs icons` redraws `app/icon.png`, `app/apple-icon.png`, `app/favicon.ico`, `public/icons/icon-192.png` and `icon-512.png` from `tools/icon.svg`; `node tools/brand.mjs share-athens` redraws `public/icons/share-athens.jpg` from the tracked Athens screenshot; bare `node tools/brand.mjs` does both. The Heraklion first-page pictures, `public/icons/share.jpg` share card and the two pictures of `/odigos` still come from `node data/raw/heraklion/make-images.cjs` (takes screenshots from `data/raw/heraklion/shots/`).
 

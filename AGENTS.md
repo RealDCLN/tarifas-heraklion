@@ -2,6 +2,8 @@
 
 This repository is **public** and powers **https://tarifas-heraklion.vercel.app**. Keep it clean, private-free, synchronized and working for everyone who opens it.
 
+**Starting on a new machine or clean clone?** Read [docs/fresh-clone.md](docs/fresh-clone.md) first: setup, ignored files, checks, Windows notes, deployment, upstream sync and closed decisions are all there. This repo is the single source of truth; no private handover outside it is needed.
+
 ## Working with subagents
 
 - The user talks to the main agent in the main chat; the main agent is the coordinator and talks to subagents. Relay results, decisions and questions back clearly and plainly; the user does not need to talk to subagents themselves.
@@ -44,19 +46,20 @@ This repository is **public** and powers **https://tarifas-heraklion.vercel.app*
 2. `npx tsc --noEmit` — TypeScript clean.
 3. `npm test` for code/game/data changes (full suite ~3–4 min; use `node tools/test.mjs <files...>` for quick targeted runs). `npm test` forces `CITY_ID=athens` because upstream tests assume Athens as loaded city; Heraklion is the first city of the fork.
 4. `npm run build` for anything that affects runtime/build; smoke-test `NEXT_PUBLIC_SOLO=1` locally when touching solo/menu/game code.
+   - If `npm run dev` is serving on port 5180, `tools/db.mjs` stops with `The game is running and has the database open. Stop it first.` Either stop it or use a temporary ignored dist: `LOCAL_DB=memory:// NEXT_DIST=.next-check npm run build` (PowerShell: set both `$env:` values). Remove `.next-check` afterwards and revert any generated `tsconfig.json` include entries.
+   - On Windows some upstream tests are POSIX/CRLF/path-sensitive. Targeted tests locally plus GitHub Ubuntu `ci` are authoritative for the full suite; do not normalize line endings repo-wide.
 5. `git status --short` empty, `git diff --cached --name-only` shows only intended files; check no `data/raw`, `.data`, `.env*`, logs or generated pieces are staged.
 6. Update `README.md`, `docs/heraklion.md` / `docs/upstream-sync.md` / this file when facts (tests counts, features, setup, sync/overlay rules) change. **Permanent rule:** whenever the fork gains or changes any feature that differs from upstream, update the README's **Features over upstream** section in the same batch so the list stays complete.
 
-### Fast verification via WSL2 (targeted checks)
+### Optional WSL2 speedup
 
-WSL2 Ubuntu has the project at `~/tarifas` (the older `/root/tarifas` symlink still points there) with native Node 24.24.0 and installed `node_modules`. Use it for fast targeted checks and builds, then finish with the one final full suite on the main working copy or CI:
+WSL is not required and a fresh clone has none. If WSL2 with Node 24 is available, clone the repo inside WSL (not on `/mnt/c`, where file I/O is slow), run `npm ci` there, use it for fast targeted tests and builds, and keep one source-of-truth working copy. Commit and push there, then sync another checkout with `git fetch origin main && git reset --hard origin/main`. Leave the final full suite to the main checkout or GitHub `ci`; low-memory WSL may need `NODE_OPTIONS=--max-old-space-size=4096` and `--test-concurrency=2`. Full setup and Windows notes: [docs/fresh-clone.md](docs/fresh-clone.md).
 
-- `npx tsc --noEmit` (~12s); `node tools/check-public.mjs` (<1s, the hygiene check).
-- Solo production build: `NEXT_PUBLIC_SOLO=1 SITE_URL=https://tarifas-heraklion.vercel.app npm run build` (~40s).
-- Targeted tests: `node tools/test.mjs <files...>`.
-- The full suite in the 7.4GB WSL environment is slow and needs `NODE_OPTIONS=--max-old-space-size=4096` plus `--test-concurrency=2`; do not use WSL for the final full `npm test` run.
-- Sync WSL after pushes: `git -C ~/tarifas fetch origin main && git -C ~/tarifas reset --hard origin/main`.
-- Do not edit the shared `/mnt/c` checkout from WSL (slow I/O). The main working copy stays the source of truth: commit and push before syncing WSL.
-- The `sync-upstream` workflow runs every 2 hours with the overlay engine (`tools/fork/sync.mjs`, `tools/fork/overlay.json`, `tools/fork/resolve/*.mjs`) and keeps `main` close to `upstream/main`; when a merge has unresolved conflicts or fails hygiene/tests/build it blocks the push and updates the open `upstream-sync` issue in place (no comment spam). Check its status during polish passes.
+## Closed decisions
+
+- **Terrain work is closed for now.** Commit `3f1e58e3` stays in history only; the current ground model is documented in [docs/heraklion.md](docs/heraklion.md). Do not resume terrain experiments unless the user explicitly asks.
+- **This fork is its own Heraklion edition.** Draft upstream PR #417 was closed unmerged; do not reopen it or chase upstream PRs. Upstream improvements arrive through the overlay sync.
+- **Public site is solo-only** (`NEXT_PUBLIC_SOLO=1`); `npm run friends` is a separate local multiplayer path. Keep Heraklion first, fork branding/attribution, no social/ad/contact leftovers.
+- **Μούτζα is the Greek open-palm insult**, not a wave or "five"; keybinds and shared-file overlay resolvers are described in [docs/fresh-clone.md](docs/fresh-clone.md).
 
 When in doubt: if it should not be visible to a stranger on the internet, do not put it in the repo, an issue, a screenshot, a commit message or a public env variable.

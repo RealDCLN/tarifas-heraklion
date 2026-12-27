@@ -20,6 +20,13 @@ On each run the workflow checks out `main`, fetches the latest `upstream/main` f
 
 ### Local use
 
+A fresh clone has only `origin`; add the upstream remote once before running dry-runs locally:
+
+```bash
+git remote add upstream https://github.com/christosporios/tarifas.git
+git fetch upstream --prune
+```
+
 From the repository root:
 
 ```bash
@@ -27,7 +34,7 @@ node tools/fork/sync.mjs            # dry run: report the next tree and any unre
 node tools/fork/sync.mjs --apply    # build the merged tree locally for inspection, then test it
 ```
 
-A local apply produces the same tree the workflow would push, so run the usual checks (`npm run hygiene`, `npm test`, `npm run build`) on it and commit/push `main` normally if it is good. Do not push an unverified or unresolved tree.
+A local apply produces the same tree the workflow would push, so run the usual checks (`npm run hygiene`, `npm test`, `npm run build`) on it and commit/push `main` normally if it is good. Do not push an unverified or unresolved tree. Fresh-clone setup and Windows/build notes are in [fresh-clone.md](fresh-clone.md).
 
 ## Manifest rules (`tools/fork/overlay.json`)
 

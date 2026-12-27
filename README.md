@@ -66,21 +66,24 @@ Heraklion is at `/` · Athens is at [/athens](https://tarifas-heraklion.vercel.a
 ## Docs and development
 
 - [docs/heraklion.md](docs/heraklion.md) — full map rebuild, coordinates, details and honest limits.
+- [docs/fresh-clone.md](docs/fresh-clone.md) — what to know on a new machine or clean clone: setup, ignored files, Windows/WSL notes, checks, deployment, upstream sync and closed decisions.
 - [docs/upstream-sync.md](docs/upstream-sync.md) — how the fork keeps up with upstream through the overlay sync (manifest, resolvers, workflow; the draft upstream PR #417 was closed unmerged).
 - [docs/free-multiplayer.md](docs/free-multiplayer.md) — play with friends from your PC for free: `npm run friends` prints one temporary link they open in a browser (no account or install for them).
 - [CREDITS.md](CREDITS.md) — attribution, licences and data credits.
 - [AGENTS.md](AGENTS.md) — working rules, public-repo safety and checks.
 - [docs/upstream/README.md](docs/upstream/README.md) — the upstream README, kept verbatim.
 
-Requirements: Node 24. To run locally:
+Requirements: Git and Node 24. A fresh clone needs no env file. To run locally:
 
 ```bash
-npm install
+git clone https://github.com/RealDCLN/tarifas-heraklion.git
+cd tarifas-heraklion
+npm ci
 npm run dev
 ```
 
-Open <http://localhost:5180>. Add `?alone` for single player without a city server, or set `NEXT_PUBLIC_SOLO=1` and `SITE_URL` for a Vercel solo site.
+Open <http://localhost:5180>. Add `?alone` for single player without a city server, or set `NEXT_PUBLIC_SOLO=1` and `SITE_URL` for a Vercel solo site. Add the upstream remote once (`git remote add upstream https://github.com/christosporios/tarifas.git && git fetch upstream --prune`) if you want to run the overlay sync locally.
 
-The generated map, voice clips and overlays are tracked in git, so a fresh clone can play without rebuilding; `data/raw/` and `public/*/pieces/` are ignored and generated on demand.
+The generated map, voice clips and overlays are tracked in git, so a fresh clone can play without rebuilding; `.data/`, `data/raw/` and `public/*/pieces/` are ignored and generated on demand. See [docs/fresh-clone.md](docs/fresh-clone.md) for setup details, Windows build/server notes and verification steps.
 
 Run the checks with `npm test` and `npm run hygiene`. `main` is the only branch. The fork's additions are © this fork's author; see [CREDITS.md](CREDITS.md).

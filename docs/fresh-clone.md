@@ -1,0 +1,93 @@
+# Fresh clone and new machine
+
+This file is the handover for a maintainer or AI starting from a clean clone with no old chat history, local folders, generated data or saved environment. Everything important should be derivable from the repo; never copy local machine details or secrets into it.
+
+## First run
+
+Requirements: **Git** and **Node.js 24.x**. Python, ffmpeg and WSL are optional (only for rebuilding map/voice assets or for a faster local check environment).
+
+```bash
+git clone https://github.com/RealDCLN/tarifas-heraklion.git
+cd tarifas-heraklion
+
+# Only needed for local upstream dry-runs. The GitHub Action adds this remote itself.
+git remote add upstream https://github.com/christosporios/tarifas.git
+git fetch upstream --prune
+
+npm ci
+npm run dev
+```
+
+Open <http://localhost:5180/> (Heraklion). Add `?alone` for single-player without a city server; `/athens` and `/thessaloniki` also work. `npm run friends` starts local multiplayer and prints a share link (see [free-multiplayer.md](free-multiplayer.md)); it is separate from the public solo site.
+
+No environment file is needed to run locally. `npm run dev` runs `predev` (`node tools/db.mjs` and `node tools/pieces.mjs all`), which creates the local PGlite database in the ignored `.data/` folder and cuts the ignored `public/*/pieces/` files from the tracked maps. Local cookie secrets are generated into `.data/` or `.env.keys` when needed. Optional integration variables are listed in [`.env.example`](../.env.example); never commit a filled `.env*` file or put secrets in `NEXT_PUBLIC_*`.
+
+The generated maps, voice clips, overlays and brand assets are tracked in git, so a fresh clone plays and builds without downloading raw map data. `data/raw/` and `public/*/pieces/` are ignored and regenerated only when rebuilding map/voice assets. See [heraklion.md](heraklion.md#rebuild-the-map) for the optional Python/ffmpeg tooling and steps.
+
+## What is ignored / never commit
+
+Local/generated paths are in `.gitignore`: `node_modules/`, `.next*`, `.data/`, `data/`, `.venv/`, `.env*` (except `.env.example`), `.phone`, `.vercel/`, `*.tsbuildinfo`, `next-env.d.ts`, `public/pieces/`, `public/*/pieces/`, `public/packed/`, Python caches. They are not part of a clone and should not be force-added.
+
+`AGENTS.md` and `npm run hygiene` (`node tools/check-public.mjs`) are the public-repo safety rules. In particular do not commit: API keys, Stripe/Resend keys, `DATABASE_URL`, `SESSION_SECRET`, `ADMIN_PASSWORD`, cookies, tokens, customer data, private screenshots, local absolute paths, machine names, WSL/private folder details, or personal contact details. `public/` and every `NEXT_PUBLIC_*` value are world-readable. Keep fake test credentials fake. Describe commands with generic placeholders instead of one machine's paths.
+
+## Checks and tests
+
+Run before pushing a finished batch:
+
+```bash
+npm run hygiene          # public-repo hygiene (<1s)
+npx tsc --noEmit         # TypeScript
+node tools/test.mjs src/ui/keybinds.test.js src/ui/whole.test.js src/ui/pad.test.js src/game/wireless.test.js   # targeted examples
+npm test                 # full suite, several minutes
+npm run build            # production build (also runs db + pieces)
+```
+
+`npm test` forces `CITY_ID=athens` because upstream tests assume Athens as the loaded city; Heraklion is at `/` in the app. Run `node tools/test.mjs src/cities/heraklion/map.test.js` when touching the Heraklion map. GitHub Actions `ci` (`.github/workflows/tests.yml`) runs hygiene, build and the full suite on Ubuntu for pushes to `main`; it is the authoritative full-suite result.
+
+### Windows notes
+
+- Use Node 24.x on `PATH` and `npm ci` once. Some upstream tests are POSIX/CRLF/path-sensitive; a full `npm test` on Windows can show known failures that pass on Ubuntu CI. Do not mass-convert line endings to chase them. Verify with targeted tests locally and let GitHub `ci` confirm the full suite.
+- `npm run build` while `npm run dev` is serving on port 5180 fails in `tools/db.mjs` with `The game is running and has the database open. Stop it first.` Either stop the dev server or build into a separate ignored dist without locking the local database:
+
+  ```powershell
+  $env:LOCAL_DB = "memory://"; $env:NEXT_DIST = ".next-check"; npm run build
+  ```
+
+  In bash: `LOCAL_DB=memory:// NEXT_DIST=.next-check npm run build`. Remove `.next-check` afterwards. Next may add `.next-check/types/**/*.ts` to `tsconfig.json`; revert that generated change so it is not committed.
+- WSL is optional, not assumed to exist on a fresh machine. If you choose to use it, clone the repo fresh inside WSL, run `npm ci` there, and use it only for faster targeted checks/builds; keep one source-of-truth working copy, commit/push there, and sync the other checkout with `git fetch`/`git reset --hard origin/main`. Do not edit a repo through `/mnt/c` from WSL if native WSL I/O is available.
+
+## Deployment
+
+Production is Vercel project `tarifas-heraklion` (team DCLN; see [AGENTS.md](../AGENTS.md) for its IDs) connected to `main` of `RealDCLN/tarifas-heraklion`. Normal deployment is just a push to `main` — no local Vercel login or deploy command is needed, and no Vercel/API credentials belong in this repo. The project's environment is already configured with the public solo variables `NEXT_PUBLIC_SOLO=1` and `SITE_URL=https://tarifas-heraklion.vercel.app`; the public site has no database, keys, admin password, payments or analytics.
+
+A new machine only needs Git authenticated with a GitHub account that has write access to the repository (SSH or `gh auth login` / a credential manager); never save tokens in the repo or docs. The GitHub workflows use GitHub's built-in token, so there are no repository secrets to recreate for CI or upstream sync. Viewing Vercel dashboard/logs needs access to that Vercel team, but normal deployments do not need Vercel CLI credentials on the machine.
+
+- `main` is the only branch; finish verified batches with a normal commit and push, never force-push or rebase.
+- `tools/ignore-build.mjs` cancels preview builds and production builds whose commit touches only `docs/`, any `.md`, `.github/` or `tools/ignore-build.mjs`. A documentation-only commit therefore produces no new production deployment by design; check the last runtime commit if verifying the live site.
+- After a runtime push, wait for the Vercel production deployment for that commit to be `READY`, then verify <https://tarifas-heraklion.vercel.app/> (and smoke-test changed UI/API routes). If a deployment fails, read its build logs before retrying.
+- Vercel's production build is `npm run build`; this repo has no Docker/Caddy deploy step for the public site.
+
+## Upstream sync
+
+The fork is an independent Heraklion edition; draft upstream PR #417 was closed unmerged. Do not reopen upstream PRs or chase maintainers.
+
+`.github/workflows/sync-upstream.yml` runs every two hours and on manual dispatch. It fetches `christosporios/tarifas` `main`, builds the next tree with `git merge-tree` via `tools/fork/sync.mjs`, applies `tools/fork/overlay.json` (`takeMain`, `keepDeleted`, and resolvers in `tools/fork/resolve/*.mjs`), and pushes one two-parent merge commit to `main` only if hygiene, full tests and production build pass. Otherwise it pushes nothing and creates/updates the open issue labelled `upstream-sync` with the unresolved files and run link. Branches are never rebased, force-pushed or mirrored.
+
+Locally:
+
+```bash
+git fetch upstream --prune
+node tools/fork/sync.mjs            # dry run; changes nothing
+node tools/fork/sync.mjs --apply    # create the merge commit for inspection, then run checks/tests/build before pushing
+```
+
+A new remote only has `origin`; add `upstream` as in [First run](#first-run) before local sync work. When upstream changes a shared file, prefer an additive fork change; if both sides must edit it, add or update a small resolver in `tools/fork/resolve/` and list it in `tools/fork/overlay.json`. Resolvers start from upstream's file and reapply only the fork's rules; if upstream changed the surrounding shape, they return `null` and the sync reports a visible unresolved conflict instead of silently dropping upstream work. Fork-owned `src/ui/keybinds*.js` are in `takeMain`; the shared keybind hook files have resolvers listed in `overlay.json`. Full rules: [docs/upstream-sync.md](upstream-sync.md).
+
+## Project decisions and closed threads
+
+- **Terrain work is closed for now.** The terrain/ground experiment (commit `3f1e58e3`) stays in history only; current ground generation and the clean-ground rebuild are described in [heraklion.md](heraklion.md). Do not resume terrain experiments unless the user explicitly asks.
+- **Public site is solo-only.** `NEXT_PUBLIC_SOLO=1` is the Vercel build: no city server, accounts, ads, admin, payments or talking passengers. `npm run friends` is the separate local multiplayer path for friends; it auto-updates from `origin/main` and prints a temporary Cloudflare link.
+- **Heraklion first.** `/` is Heraklion, `/athens` and `/thessaloniki` come from upstream along with upstream features; do not regress city order, fork branding/attribution or solo-mode guards.
+- **Μούτζα is the Greek open-palm insult**, not a wave or a "five": it has a visible desktop button, key `5`, touch palm button, controller R3, passenger reactions and an automatic crash gesture with cooldown. Do not reinterpret it.
+- **Keybinds** live in `src/ui/keybinds.js` (defaults, validation, conflicts, `localStorage` key `tarifas-keys`), with the editor in `src/ui/keybinds-panel.js` and live labels in the shared UI/input files. Controller synthetic keys and touch controls stay on defaults. When adding a keyboard action, add it to `ACTIONS` in `src/ui/keybinds.js`, wire its canonical code in `src/main.js` (or the relevant module), update labels/help, add a test in `src/ui/keybinds.test.js`, and update any affected resolver in `tools/fork/resolve/`.
+- **Docs are the memory.** Future improvements must keep `README.md` (especially **Features over upstream**), `docs/`, `CREDITS.md` and `AGENTS.md` current; there is no private handover outside the repo.
