@@ -9,7 +9,7 @@ const near = (actual, expected, eps = 1e-9, msg = '') => assert.ok(Math.abs(actu
 
 test('the helicopter is tuned with the agreed numbers', () => {
   assert.deepEqual(HELI, {
-    SPEED: 58, STRAFE: 36, VERTICAL: 21, TURN_RATE: 2.1, ACCEL: 6, VERT_ACCEL: 6,
+    SPEED: 30, STRAFE: 20, VERTICAL: 12, TURN_RATE: 1.8, ACCEL: 4.5, VERT_ACCEL: 4,
     LOOK_SENS: 0.003, PITCH_MIN: -0.08, PITCH_MAX: 0.85, START_HEIGHT: 46,
     MIN_CLEARANCE: 3, MAX_ALT: 700, PICK_RADIUS: 38, PICK_MAX_ALT: 95, JOB_WAIT: 2.5,
   });
