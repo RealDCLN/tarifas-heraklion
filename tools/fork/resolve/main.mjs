@@ -53,6 +53,7 @@ export default function resolve({ path, base, ours, theirs }) {
     const anchor = "import { mountMoutzaButton } from './ui/moutza-button.js';";
     const imports = [
       "import { HELI, Helicopter, AirTaxi } from './game/heli.js';",
+      "import { hard, wireHard } from './game/hard.js';",
       "import { HeliView } from './heli/view.js';",
       "import { mountHeliUI } from './ui/heli-ui.js';",
       "import { angle } from './angle.js';",
@@ -75,7 +76,7 @@ export default function resolve({ path, base, ours, theirs }) {
     const oi = ours.indexOf('// ---- Αεροταξί:'), oj = ours.indexOf('const better = new Better(game, view);', oi >= 0 ? oi : 0);
     if (oi < 0 || oj < 0) return null;
     const block = norm(ours.slice(oi, oj)).replace(/\n$/, '');
-    for (const need of ['function setHeli(on = !heli.active) {', 'function readHeli(dt, now) {', 'heliUI = mountHeliUI(root,', 'heli.enter({', 'pieces.hold(\'heli\'']) {
+    for (const need of ['function setHeli(on = !heli.active) {', 'function readHeli(dt, now) {', 'heliUI = mountHeliUI(root,', 'heli.enter({', 'pieces.hold(\'heli\'', 'wireHard({ fares, hud, map, state: hard });', 'function setHard(on = !hard.on) {']) {
       if (!block.includes(need)) return null;
     }
     const btnRe = /^([ \t]*)mountMoutzaButton\(hud\.kb, \(\) => moutza\.ask\(\)\);[^\n]*$/m;
@@ -171,15 +172,21 @@ export default function resolve({ path, base, ours, theirs }) {
   out = out.replace(/name: 'Φωνές πελατών', key: 'K'/g, "name: 'Φωνές πελατών', key: () => keyLabel('voices')");
   out = out.replace(/name: 'Ασύρματος', key: 'L'/g, "name: 'Ασύρματος', key: () => keyLabel('wireless')");
 
-  // Fork Αεροταξί switch in the menu's settings, before the wireless's own switches.
+  // Fork Αεροταξί and hard mode switches in the menu's settings, before the wireless's own switches.
   {
     const heliSwitch = "{ name: 'Αεροταξί', key: () => keyLabel('heli'), now: () => heli.active, turn: () => setHeli() },";
-    if (!out.includes(heliSwitch)) {
+    const hardSwitch = "{ name: 'Δύσκολη λειτουργία', now: () => hard.on, turn: () => setHard() },";
+    const addHeli = !out.includes(heliSwitch), addHard = !out.includes(hardSwitch);
+    if (addHeli || addHard) {
       const swRe = /^([ \t]*)\.\.\.\(extra\?\.switches \|\| \[\]\),[^\n]*$/gm;
       const found = out.match(swRe);
       if (!found || found.length !== 1) return null;
-      out = out.replace(swRe, (line) => `${line.match(/^[ \t]*/)[0]}${heliSwitch}${nl}${line}`);
+      out = out.replace(swRe, (line) => {
+        const indent = line.match(/^[ \t]*/)[0], add = [addHeli ? heliSwitch : null, addHard ? hardSwitch : null].filter(Boolean);
+        return add.length ? add.map((s) => `${indent}${s}`).join(nl) + nl + line : line;
+      });
     }
+    if (!out.includes(heliSwitch) || !out.includes(hardSwitch)) return null;
   }
   // Fork Αεροταξί: the menu and the shop pages leave the flight first, so the cab is waiting on the street below.
   {
@@ -450,6 +457,7 @@ export default function resolve({ path, base, ours, theirs }) {
   const once = (s) => out.split(s).length === 2;
   for (const one of [
     "import { HELI, Helicopter, AirTaxi } from './game/heli.js';",
+    "import { hard, wireHard } from './game/hard.js';",
     "import { HeliView } from './heli/view.js';",
     "import { mountHeliUI } from './ui/heli-ui.js';",
     "import { angle } from './angle.js';",
@@ -460,6 +468,9 @@ export default function resolve({ path, base, ours, theirs }) {
     'function readHeli(dt, now) {',
     'heliUI = mountHeliUI(root, { onToggle: (on) => setHeli(on), onUp: (on) => (heliTouch.up = !!on), onDown: (on) => (heliTouch.down = !!on) });',
     "{ name: 'Αεροταξί', key: () => keyLabel('heli'), now: () => heli.active, turn: () => setHeli() },",
+    "{ name: 'Δύσκολη λειτουργία', now: () => hard.on, turn: () => setHard() },",
+    'wireHard({ fares, hud, map, state: hard });',
+    'function setHard(on = !hard.on) {',
     '  const action = keybinds.eventAction(e);',
     "if (e.code === 'Escape' || action === 'heli' || code === 'KeyI') e.preventDefault(), setHeli(false);",
     "if (action === 'heli' || code === 'KeyI') return e.preventDefault(), setHeli(true), undefined;",

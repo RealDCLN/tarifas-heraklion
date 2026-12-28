@@ -75,6 +75,7 @@
     "src/game/tips.js": "tools/fork/resolve/tips.mjs",
     "src/game/talk.js": "tools/fork/resolve/talk.mjs",
     "src/game/wireless.js": "tools/fork/resolve/wireless.mjs",
+    "src/game/gps.js": "tools/fork/resolve/gps.mjs",
     "lib/connect.test.ts": "tools/fork/resolve/connect-test.mjs",
     "lib/mcp.test.ts": "tools/fork/resolve/mcp-test.mjs",
     "lib/moderate.test.ts": "tools/fork/resolve/moderate-test.mjs",

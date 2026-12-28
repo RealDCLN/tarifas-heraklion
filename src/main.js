@@ -89,6 +89,7 @@ import { Moutza } from './cab/moutza.js';
 import { crashMoutza } from './cab/moutza-crash.js';
 import { mountMoutzaButton } from './ui/moutza-button.js';
 import { HELI, Helicopter, AirTaxi } from './game/heli.js';
+import { hard, wireHard } from './game/hard.js';
 import { HeliView } from './heli/view.js';
 import { mountHeliUI } from './ui/heli-ui.js';
 import { angle } from './angle.js';
@@ -499,16 +500,33 @@ function readHeli(dt, now) {
     heliHoldAt = { x: heli.x, z: heli.z, t: now };
     pieces.hold('heli', [{ x: heli.x, z: heli.z, wide: 7000, side: 1000 }]);
   }
-  const t = taxi.target, key = t ? `${t.kind}:${t.name}:${t.x}:${t.z}` : '';
+  const t = hard.on ? null : taxi.target, key = t ? `${t.kind}:${t.name}:${t.x}:${t.z}` : '';
   if (key !== heliTargetKey) {
     heliTargetKey = key;
     heliView.setTarget(t || null, t ? city.H(t.x, t.z) : 0);
   }
   heliView.update(dt, heli, now);
-  heliUI?.update({ altitude: heli.altitude, speed: heli.speed, stage: taxi.stage, targetName: taxi.target?.name, distance: taxi.distance(heli.x, heli.z), fare: taxi.fare, completed: taxi.completed, earned: taxi.earned });
+  heliUI?.update({ altitude: heli.altitude, speed: heli.speed, stage: taxi.stage, targetName: taxi.target?.name, distance: hard.on ? null : taxi.distance(heli.x, heli.z), fare: taxi.fare, completed: taxi.completed, earned: taxi.earned });
 }
 
 heliUI = mountHeliUI(root, { onToggle: (on) => setHeli(on), onUp: (on) => (heliTouch.up = !!on), onDown: (on) => (heliTouch.down = !!on) });
+
+// ---- Δύσκολη λειτουργία: μόνο το όνομα του προορισμού. Κρύβει βέλος, κύκλο και διαδρομή στον χάρτη, και το σήμα του αεροταξί.
+wireHard({ fares, hud, map, state: hard });
+hud.onHard = () => setHard(!hard.on);
+/** Turns hard mode on or off, bringing a ride that is already on the road into line with it. */
+function setHard(on = !hard.on) {
+  if (hard.on === !!on) return hard.on;
+  hard.set(on);
+  const R = fares.ride;
+  if (R) {
+    map.ride(R.start || null, hard.on ? null : { x: R.dest.px, z: R.dest.pz });
+    if (!R.arrow) fares.guided();
+    if (hard.on) hud.arrow?.(null);
+  }
+  record.note('hard', { on: hard.on });
+  return hard.on;
+}
 const better = new Better(game, view); // the finer cab, for those with the pass
 const own = new Own(game, view); // and what the driver has bought for it
 new Atlas(root, map, { // the map with every shop: for those who have bought it, and for as long as the finer pass runs
@@ -792,6 +810,7 @@ hud.options.switches = () => {
     { name: 'Φωνές πελατών', key: () => keyLabel('voices'), now: () => !sound.mute, turn: voices },
     extra && (extra.on || fares.done) && { name: 'Ασύρματος', key: () => keyLabel('wireless'), now: () => extra.on, turn: () => (extra.turn(!extra.on), door.open && hud.card?.close()) }, // whoever has never had it on reads first who hears them, on the black screen
     { name: 'Αεροταξί', key: () => keyLabel('heli'), now: () => heli.active, turn: () => setHeli() },
+    { name: 'Δύσκολη λειτουργία', now: () => hard.on, turn: () => setHard() },
     ...(extra?.switches || []),
   ];
 };

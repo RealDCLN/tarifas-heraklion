@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { everything } from '../../tools/dividers.mjs';
 import { BANS } from '../cities/athens/bans.js';
 import { Gps } from './gps.js';
+import { hard } from './hard.js';
 import { Way } from './way.js';
 
 const nav = everything(), known = nav.places.famous.map((f) => [f[0], f[1], f[2] / 10, f[3] / 10]), STEP = 4; // metres
@@ -70,6 +71,21 @@ test('who gets in decides where it leads to, and a place without a street is non
   assert.equal(await gps.set(-610, -984), false, 'not now');
   game.fares.ride = null, wait(1), assert.equal(gps.shows, 'idle');
   assert.equal(await gps.set(-30000, 30000), false);
+});
+test('in hard mode it does not lead to the passenger\'s place, and leads again when it is switched off', async () => {
+  const { gps, game, wait } = cab(60, 20);
+  wait(7);
+  game.fares.ride = { dest: spot(1500, -900) };
+  hard.set(true);
+  try {
+    wait(2);
+    assert.deepEqual([gps.dest, gps.plan, gps.shows], [null, null, 'idle']);
+    hard.set(false);
+    wait(2);
+    assert.deepEqual([gps.shows, gps.plan.dest], ['way', game.fares.ride.dest], 'with hard mode off the same ride is led as before');
+  } finally {
+    hard.set(false);
+  }
 });
 test('switched off it forgets the way, and on again it finds it', async () => {
   const { gps, game, wait } = cab(60, 20);

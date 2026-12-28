@@ -11,6 +11,20 @@ export default function resolve({ base, ours, theirs } = {}) {
     if (!out.includes(bits)) return null;
     out = out.replace(bits, () => `${bits}${nl}import { keybinds } from './keybinds.js';${nl}import { keybindsPanel } from './keybinds-panel.js';`);
   }
+  // Fork Δύσκολη λειτουργία switch before the first shift too (at the wheel it comes with main's switches).
+  if (!out.includes("import { hard } from '../game/hard.js';")) {
+    const anchor = "import { driver } from '../game/driver.js';";
+    if (!out.includes(anchor)) return null;
+    out = out.replace(anchor, () => `${anchor}${nl}import { hard } from '../game/hard.js';`);
+  }
+  {
+    const old = 'const graphics = hud.graphics.part(!!street, () => sheets.back()), all = [full, ...(street ? this.switches() : [])].filter(Boolean).map((s) => toggle(s, tell)), [shift, by] = gears(hud, tell), { pad } = hud;';
+    const next = "const graphics = hud.graphics.part(!!street, () => sheets.back()), hardMode = street ? null : { name: 'Δύσκολη λειτουργία', now: () => hard.on, turn: () => hud.onHard?.() }, all = [full, hardMode, ...(street ? this.switches() : [])].filter(Boolean).map((s) => toggle(s, tell)), [shift, by] = gears(hud, tell), { pad } = hud;";
+    if (!out.includes(next)) {
+      if (!out.includes(old)) return null; // upstream changed the options list: look at it by hand
+      out = out.replace(old, () => next);
+    }
+  }
 
   // toggle(): the fork accepts a function for a live key label. Only replace the
   // block when upstream has not rewritten it since the merge base.
@@ -75,6 +89,8 @@ export default function resolve({ base, ours, theirs } = {}) {
     !out.includes('!SOLO && street?.career') ||
     !out.includes('!SOLO && move') ||
     !out.includes("import { keybindsPanel } from './keybinds-panel.js';") ||
+    !out.includes("import { hard } from '../game/hard.js';") ||
+    !out.includes("hardMode = street ? null : { name: 'Δύσκολη λειτουργία'") ||
     !out.includes("typeof key === 'function'") ||
     !out.includes("key: () => keybinds.label('fullscreen')") ||
     !out.includes('const keys = keybindsPanel();') ||

@@ -2,6 +2,7 @@
 // on the paper map. It goes by the same streets as the passengers' own directions (way.js) and knows one thing more: every turn that a sign forbids. Fetched by own.js together with the
 // device (cab/gps.js), for those who have one.
 import { called } from './way.js';
+import { hard } from './hard.js';
 
 const EVERY = 0.4, SLOW = 1.2, SURE = 4; // seconds from one look at the street to the next, and from one way to the next for a cab that has to turn back; after how many looks somebody has really gone another way
 const SKY = 6, WARM = 3, CALC = 1.2; // seconds until it has found its satellites, until it finds them again, and for a way
@@ -18,8 +19,9 @@ export class Gps {
     this.sky = this.on = true;
     this.ways.heed(bans);
   }
-  /** Where it leads to, or null. */
+  /** Where it leads to, or null. In hard mode a passenger's place is not shown or led to either (a pin of one's own still is). */
   get dest() {
+    if (hard.on && this.g.fares.ride) return null;
     return this.g.fares.ride?.dest ?? this.goal;
   }
   /** Whether the driver may choose. */
