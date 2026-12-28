@@ -56,12 +56,12 @@ Heraklion is at `/` · Athens is at [/athens](https://tarifas-heraklion.vercel.a
 ## Site, brand and fork polish
 
 - **Heraklion first**: `/` is always Heraklion, `/athens` is Athens, `/thessaloniki` is Thessaloniki; old `/heraklion` links redirect to `/`. Editing `/thessaloniki` or `/athens` back to the base URL opens Heraklion even if the `tarifas_city` cookie still names the other city (no cookie clearing needed).
-- **Brand**: Tarifas Heraklion name, icons, share cards and metadata; per-city receipts; the fine pass is named `Ταρίφας Ηράκλειο Excellence`.
+- **Brand**: Tarifas Heraklion name, icons, share cards and metadata; per-city receipts; the fine pass is named `Ταρίφας Ηράκλειο Excellence`; the site footer, in-game menu, `/nea` and page metadata credit **DCLN**.
 - **Solo Vercel edition**: `NEXT_PUBLIC_SOLO=1` and `SITE_URL` are the only environment variables — no database, keys, admin or payments; `/admin` explains it is closed, and server-only save sync, device-move and career pages are hidden/disabled.
 - **Greek pages and cleanup**: `/odigos`, `/tarifes` and `/nea` rewritten for Heraklion; `/aporrito` and `/oroi` are upstream's legal pages adapted for this fork (Heraklion branding, solo section, no Instagram); upstream's social, advertising, contact and deploy bits removed; ban contact points to GitHub issues.
 - **Performance, SEO and PWA**:
   - Cache headers, Greek 404, 308 redirects, metadata and JSON-LD, manifest and static `/aporrito`.
-  - Solo talking UI fixes, and real static `/nea` news with 13 items.
+  - Solo talking UI fixes, and a redesigned static `/nea` changelog with 25 items.
 - **Checks and sync**: `npm run hygiene` guards public-repo hygiene and CI runs tests and build. A workflow runs every two hours (`sync-upstream.yml`): `tools/fork/sync.mjs` builds the next tree from the latest `upstream/main` with `git merge-tree` and applies the fork overlay (`tools/fork/overlay.json`, `tools/fork/resolve/*.mjs`); only a clean, resolved result that passes hygiene, tests and build is pushed as one merge commit to `main`. Conflicts or failures push nothing and update the open `upstream-sync` issue in place. This fork is an independent Heraklion edition — its draft upstream PR #417 was closed unmerged — see [docs/upstream-sync.md](docs/upstream-sync.md).
 - **From upstream, untouched by this fork**: Thessaloniki, real cars, passes, multi-city admin and spoken turns all come from upstream merges — see [the upstream repo](https://github.com/christosporios/tarifas).
 
@@ -70,7 +70,7 @@ Heraklion is at `/` · Athens is at [/athens](https://tarifas-heraklion.vercel.a
 - [docs/heraklion.md](docs/heraklion.md) — full map rebuild, coordinates, details and honest limits.
 - [docs/fresh-clone.md](docs/fresh-clone.md) — what to know on a new machine or clean clone: setup, ignored files, Windows/WSL notes, checks, deployment, upstream sync and closed decisions.
 - [docs/upstream-sync.md](docs/upstream-sync.md) — how the fork keeps up with upstream through the overlay sync (manifest, resolvers, workflow; the draft upstream PR #417 was closed unmerged).
-- [docs/free-multiplayer.md](docs/free-multiplayer.md) — play with friends from your PC for free: `npm run friends` prints one temporary link they open in a browser (no account or install for them).
+- [docs/free-multiplayer.md](docs/free-multiplayer.md) — play with friends from your PC for free: `npm run friends` prints one temporary link they open in a browser (no account or install for them), with an automatic free localhost.run fallback when Cloudflare's Quick Tunnel is slow or unavailable.
 - [CREDITS.md](CREDITS.md) — attribution, licences and data credits.
 - [AGENTS.md](AGENTS.md) — working rules, public-repo safety and checks.
 - [docs/upstream/README.md](docs/upstream/README.md) — the upstream README, kept verbatim.
