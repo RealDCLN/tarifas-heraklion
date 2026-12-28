@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { type Asked, cities, leadTo, opened } from '@/lib/cities';
+import { PICTURES } from '@/app/shared';
 import { about, shared } from '@/lib/site';
 import { CITIES } from '@/src/cities/all.js';
 import { FIRST, SIGNS } from '@/src/cities/signs.js';
@@ -16,7 +17,7 @@ const { is, path } = SIGNS.thessaloniki, BRAND = `Ταρίφας ${is}`, ABOUT =
 
 export async function generateMetadata(): Promise<Metadata> {
   if (!(await opened()).includes('thessaloniki')) return { robots: { index: false, follow: false } };
-  const base = shared(`${BRAND}: οδηγείτε ταξί στην αληθινή ${is}`, ABOUT, path, null); // no share picture of its own yet: it does not borrow Heraklion's
+  const base = shared(`${BRAND}: οδηγείτε ταξί στην αληθινή ${is}`, ABOUT, path, PICTURES.thessaloniki);
   return {
     ...base,
     title: `${BRAND}: το παιχνίδι που σας κάνει ταξιτζή στη ${is}`,

@@ -1,9 +1,10 @@
 // Our letters: the paper they are written on, and Resend, which carries them. Without RESEND_API_KEY nothing goes out. Who writes what is in lib/mail.ts (codes), lib/accounts.ts (links into /admin) and lib/alarm.ts, which belongs to the city server: so nothing here may need more than this.
 import { key } from './keys';
-import { NAME } from './site';
+import { NAME, SITE } from './site';
 import { why } from './why';
 
-const FROM = 'hello@tarifas.cab'; // resend.com/domains has to know the part behind the @
+/** Where the letters are sent from: MAIL_FROM, or noreply@ the site's own domain. resend.com/domains has to know the domain. */
+const FROM = key('MAIL_FROM') || `noreply@${SITE.replace(/^https?:\/\/(www\.)?/, '').replace(/[:/].*$/, '')}`;
 export const AGAIN = [0, 5e3, 60e3, 600e3]; // milliseconds before each time we try. After that it is lost
 
 export const mails = () => !!key('RESEND_API_KEY');
@@ -17,7 +18,7 @@ export const sheet = (head: string, body: string) => `<!doctype html><html lang=
 <body style="margin:0;padding:0;background:#e9e4d6">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#e9e4d6"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:480px;background:#fffdf4;color:#1b1a17;font-family:'Avenir Next','Helvetica Neue',Arial,sans-serif;text-align:left">
-<tr><td style="padding:14px 24px;background:#1b1a17;color:#f2b008;font-size:22px;font-weight:900">ΤΑΡΙΦΑΣ</td></tr>
+<tr><td style="padding:14px 24px;background:#1b1a17;color:#f2b008;font-size:22px;font-weight:900">ΤΑΡΙΦΑΣ ΗΡΑΚΛΕΙΟ</td></tr>
 <tr><td style="padding:22px 24px;background:#f2b008">${head}</td></tr>
 <tr><td style="padding:22px 24px 8px">${body}</td></tr>
 </table></td></tr></table></body></html>`;

@@ -1,6 +1,7 @@
 'use client';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import type { Friend, State } from '@/lib/friends';
+import { FIRST, SIGNS } from '@/src/cities/signs.js';
 import { Cab } from './cab';
 
 const LONG = 10, ROOM = 3, MORE = 12, EVERY = 20e3; // minutes that each has to drive for longer than; seats; how many others are listed under them; and ms between two looks at how far they are
@@ -41,7 +42,7 @@ export function Friends() {
   }, [look]);
 
   if (s === null) return <Name><h1>Αυτή η προσφορά έχει κλείσει.</h1><p>Οδηγείτε όπως πάντα, δωρεάν. <a href="/">Στο παιχνίδι</a></p></Name>;
-  const friends = s?.friends || [], seated = friends.slice(0, ROOM), others = friends.slice(ROOM), { pass, late } = s || {}, done = !!pass || late;
+  const host = s ? new URL(s.link).host : '', friends = s?.friends || [], seated = friends.slice(0, ROOM), others = friends.slice(ROOM), { pass, late } = s || {}, done = !!pass || late;
   const why = new Set(friends.map((f) => f.why)), phone = !!s && !!navigator.share && matchMedia('(pointer: coarse)').matches;
   const copied = async (text: string, what: string) => {
     if (await copy(text)) return say(what), setTimeout(() => say(''), 3000);
@@ -50,14 +51,14 @@ export function Friends() {
   const send = () => {
     post('sent', {}).catch(() => {});
     if (!phone) return copied(s!.link, 'link');
-    navigator.share({ text: 'Οδηγείς ταξί στην αληθινή Αθήνα, χωρίς GPS. Έλα κι εσύ:', url: s!.link }).catch(() => {}); // they have thought better of it
+    navigator.share({ text: `Οδηγείς ταξί ${SIGNS[FIRST].in}, χωρίς GPS. Έλα κι εσύ:`, url: s!.link }).catch(() => {}); // they have thought better of it
   };
   return (
     <>
       <Name>
         <h1>{pass?.is === 'over' ? 'Το πάσο που κερδίσατε τελείωσε.' : done ? 'Οδήγησαν και οι τρεις. Το πάσο είναι δικό σας.' : 'Φέρτε τρεις φίλους, πάρτε πάσο για τρεις μέρες.'}</h1>
         <p>{pass?.is === 'over' ? 'Κερδίζεται μία φορά. Οδηγείτε δωρεάν, όπως πριν.' : late ? 'Τα πάσα της ημέρας τελείωσαν. Το δικό σας έρχεται τις επόμενες μέρες, σε αυτή τη σελίδα.' : done ? 'Μιλάτε με τους πελάτες και μπαίνετε χωρίς ουρά.' : 'Με το πάσο μιλάτε με τους πελάτες και μπαίνετε χωρίς ουρά.'}</p>
-        {s?.fresh && !done && <p className="fresh" role="alert"><b>Από εδώ δεν έχετε οδηγήσει ποτέ.</b> Ανοίξτε το <b>tarifas.cab/filoi</b> στη συσκευή και στον browser όπου παίζετε, για να έρθει εκεί το πάσο.</p>}
+        {s?.fresh && !done && <p className="fresh" role="alert"><b>Από εδώ δεν έχετε οδηγήσει ποτέ.</b> Ανοίξτε το <b>{host}/filoi</b> στη συσκευή και στον browser όπου παίζετε, για να έρθει εκεί το πάσο.</p>}
       </Name>
       <section className="seats" aria-label="Οι φίλοι σας">
         <Cab friends={seated} />
