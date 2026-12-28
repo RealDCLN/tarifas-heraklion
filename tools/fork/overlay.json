@@ -84,6 +84,7 @@
     "lib/moderate.ts": "tools/fork/resolve/moderate.mjs",
     "src/game/rare.test.js": "tools/fork/resolve/rare-test.mjs",
     "app/talk/[what]/route.ts": "tools/fork/resolve/talk-route.mjs",
+    "app/filoi/friends.tsx": "tools/fork/resolve/friends.mjs",
     "docs/multiplayer.md": "tools/fork/resolve/multiplayer-doc.mjs",
     "lib/mail.test.ts": "tools/fork/resolve/mail-test.mjs",
     "lib/ranks.ts": "tools/fork/resolve/ranks.mjs",

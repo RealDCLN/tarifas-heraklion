@@ -234,13 +234,22 @@ export default function resolve({ path, base, ours, theirs } = {}) {
       'letter guard'
     );
     must(/name \? CREST \+ esc\(name\)/, 'name ? CREST + esc(passName(name))', 'pass name');
-    must(
-      /\n([ \t]*)const b = e\.querySelector\('button'\);/,
-      (_m, indent) =>
-        `\n${indent}if (name) e.querySelector('b').title = name; // the whole name of the pass on hover; «Excellence» fits where it stands\n` +
-        `${indent}const b = e.querySelector('button');`,
-      'pass hover title'
-    );
+    // Fork pass name hover title. Upstream used to draw the copy-code button inline
+    // (`const b = e.querySelector('button');`); newer versions delegate it to
+    // `secret(code, ...)`, so anchor on whichever copy-code line is present.
+    {
+      const oldCopy = /\n([ \t]*)const b = e\.querySelector\('button'\);/;
+      const newCopy = /\n([ \t]*)if \(code\) e\.append\(secret\(code, 'Πάσο για άλλη συσκευή'\)\);/;
+      const title = (indent) =>
+        `\n${indent}if (name) e.querySelector('b').title = name; // the whole name of the pass on hover; «Excellence» fits where it stands`;
+      if (oldCopy.test(out)) {
+        out = out.replace(oldCopy, (_m, indent) => title(indent) + `\n${indent}const b = e.querySelector('button');`);
+      } else if (newCopy.test(out)) {
+        out = out.replace(newCopy, (_m, indent) => title(indent) + `\n${indent}if (code) e.append(secret(code, 'Πάσο για άλλη συσκευή'));`);
+      } else {
+        throw new Error('missing anchor: pass hover title');
+      }
+    }
     must(
       /name: fine\.name\.replace\(\/\^Ταρίφας \/, ''\)/,
       'name: passName(fine.name)',
