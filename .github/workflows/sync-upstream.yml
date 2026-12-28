@@ -83,8 +83,6 @@ jobs:
       - name: Test and build the synced tree
         if: steps.sync.outputs.state == 'merged'
         env:
-          NEXT_PUBLIC_SOLO: '1'
-          SITE_URL: https://tarifas-heraklion.vercel.app
           NEXT_TELEMETRY_DISABLED: '1'
         run: |
           set -o pipefail
@@ -92,7 +90,7 @@ jobs:
           node tools/check-public.mjs 2>&1 | tee -a /tmp/build.log
           npm ci --no-audit --no-fund 2>&1 | tee -a /tmp/build.log
           npm test 2>&1 | tee -a /tmp/build.log
-          npm run build 2>&1 | tee -a /tmp/build.log
+          NEXT_PUBLIC_SOLO=1 SITE_URL=https://tarifas-heraklion.vercel.app npm run build 2>&1 | tee -a /tmp/build.log
       - name: Push to main
         if: success() && steps.sync.outputs.state == 'merged'
         run: |
