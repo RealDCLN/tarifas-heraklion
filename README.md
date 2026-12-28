@@ -12,7 +12,7 @@ Heraklion is at `/` · Athens is at [/athens](https://tarifas-heraklion.vercel.a
 >
 > **Want the whole picture?** For the full game and everything else, see the upstream repo **[christosporios/tarifas](https://github.com/christosporios/tarifas)**. This README only covers what this fork adds or changes; Athens and Thessaloniki are playable here because they come from upstream.
 >
-> **Licence:** upstream has no licence file, so the original work remains © its author, all rights reserved; this fork does not grant a licence to it either. Read [CREDITS.md](CREDITS.md) before reusing or publishing anything.
+> **Licence:** DCLN's original fork contributions are under the MIT Licence in [LICENSE](LICENSE). Upstream has no licence file, so its original work remains © its author, all rights reserved, and this fork grants no licence to it; third-party data and assets keep their own terms. Read [LICENSE](LICENSE) and [CREDITS.md](CREDITS.md) before reusing or publishing anything.
 
 ## Heraklion city and map
 

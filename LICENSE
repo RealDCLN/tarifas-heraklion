@@ -1,0 +1,45 @@
+MIT License
+
+Copyright (c) 2026 DCLN
+
+SCOPE AND CARVE-OUTS
+
+This licence applies only to original contributions made by DCLN for the
+Tarifas Heraklion fork (the "Fork Contributions"), such as Heraklion-specific
+source code, text and curated data authored by DCLN.
+
+It does NOT apply to, and does not grant any rights in:
+
+  * the upstream project christosporios/tarifas
+    (https://github.com/christosporios/tarifas) or any of its source code,
+    writing, voices, recordings, models, artwork or other assets, which remain
+    the property of their respective authors (upstream declares no licence;
+    all rights reserved); or
+  * third-party data and assets, which remain under their own licences as
+    described in CREDITS.md (including OpenStreetMap data under ODbL 1.0,
+    Copernicus DEM terms, ESA WorldCover CC BY 4.0, and the free TTS voice
+    licences).
+
+Where a Fork Contribution is a derivative of upstream or third-party work,
+this licence covers only DCLN's original contribution and does not grant
+rights to the underlying work. See CREDITS.md for attribution and provenance.
+
+MIT LICENCE TERMS
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of the Fork Contributions and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

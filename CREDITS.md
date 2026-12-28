@@ -11,7 +11,7 @@ The fork is its own independent Heraklion edition, not a pending upstream contri
 
 **Upstream licence: none was declared.** As of 26 December 2026 the upstream repository has no `LICENSE` file, which means the code and assets there remain © their authors with all rights reserved. Forking on GitHub is allowed by GitHub's terms, but if you plan to publish, redistribute or commercialise this fork beyond what GitHub's terms allow, ask the original author for permission or a licence first. If you do not have it, do not present the original's brand, artwork or recorded voices as your own.
 
-`package.json` says `UNLICENSED` for that reason: this fork does not grant a licence to the upstream work either.
+**Fork licence (scoped).** DCLN's original contributions to this fork are licensed under the MIT Licence in [LICENSE](LICENSE). That licence is scoped: it does **not** cover upstream code or assets (above), nor third-party data and assets (below). `package.json` points to `LICENSE` (`SEE LICENSE IN LICENSE`).
 
 ## What this fork adds
 
@@ -20,7 +20,7 @@ The fork is its own independent Heraklion edition, not a pending upstream contri
 - Heraklion street content and audio: the curated real shop/business list and shop boards (`tools/cities/heraklion-shops-data.mjs`, `tools/cities/heraklion-shops.mjs`), street life and Christmas decorations (`src/cities/heraklion/life.js`), weekly markets/night checks/bells, the draft passenger talk and Cretan dialect (`src/cities/heraklion/talk.js`), the map "you are here" locator (`src/ui/locate.js`) and generated Greek place-name and line clips (`public/voices/heraklion/`, `tools/heraklion-voice-names.py`), plus the free multi-voice pilot line clips for anna, chrysa and sloane (`tools/heraklion-voice-lines.py`, Pocket TTS Greek and Piper, no paid API or account).
 - Removing the original author's social accounts, contact address, advertising page and server scripts, making Heraklion the first city, and adding this attribution.
 - The overlay upstream sync (`tools/fork/sync.mjs`, `tools/fork/overlay.json`, `tools/fork/resolve/*.mjs`, `.github/workflows/sync-upstream.yml`), which merges new upstream work into `main` without rebasing and keeps Heraklion-first, the solo edition, fork cleanup and attribution; see [docs/upstream-sync.md](docs/upstream-sync.md).
-- These additions are offered under the same terms as the upstream work (no separate licence).
+- DCLN's original additions are offered under the scoped MIT Licence in [LICENSE](LICENSE); that does not grant any rights to upstream or third-party work.
 
 ## Data and assets
 
