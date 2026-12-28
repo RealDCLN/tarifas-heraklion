@@ -1,18 +1,22 @@
 #!/usr/bin/env node
-// All-free multiplayer from this PC: city servers + Next.js behind a small local proxy + a Cloudflare Quick Tunnel.
-// Friends only open the printed https://<random>.trycloudflare.com link in a browser. No accounts, no install for them.
+// All-free multiplayer from this PC: city servers + Next.js behind a small local proxy + a public tunnel.
+// Primary: Cloudflare Quick Tunnel (https://<random>.trycloudflare.com). If its link is not reachable within a short
+// wait (trycloudflare DNS can lag 5-15 minutes) or it cannot start, a free localhost.run tunnel over OpenSSH
+// (https://<id>.app.lhr.life, no account) is opened and verified; the Cloudflare link stays open as an alternate.
+// Friends only open the printed https link in a browser. No accounts, no install for them.
 //   npm run friends                  tunnel + share link
-//   npm run friends -- --no-tunnel   local / same Wi-Fi only (no Cloudflare)
+//   npm run friends -- --no-tunnel   local / same Wi-Fi only (no tunnel)
 // What it starts: Heraklion/Athens/Thessaloniki city servers (5181/5191/5201), Next `npm start` (5180), the proxy
-// (FRIENDS_PORT, default 8080) and cloudflared (downloaded once into ignored data/tools/ if it is not on PATH).
+// (FRIENDS_PORT, default 8080), cloudflared (downloaded once into ignored data/tools/ if it is not on PATH) and, when
+// needed, ssh (found on PATH or in the usual Windows Git/OpenSSH folders; known_hosts kept in ignored data/tools/).
 // See docs/free-multiplayer.md. No secrets are ever printed; .env.keys stays ignored by git.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpServer, request as httpRequest } from 'node:http';
 import { connect as netConnect, createServer as createNetServer } from 'node:net';
 import { networkInterfaces } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, win32 } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -22,19 +26,23 @@ import { FIRST, SIGNS, doorOf } from '../src/cities/signs.js';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const WIN = process.platform === 'win32';
 const WEB_PORT = 5180;
-const READY = { city: 120_000, web: 60_000, tunnel: 60_000, reach: 60_000 };
+const READY = { city: 120_000, web: 60_000, tunnel: 60_000, reach: 60_000, fallback: 30_000, fallbackReach: 30_000 };
 const MAPS = { heraklion: 'public/heraklion/map/graph.json', athens: 'public/map/graph.json', thessaloniki: 'public/thessaloniki/map/graph.json' };
 const NAMES = { heraklion: 'Heraklion', athens: 'Athens', thessaloniki: 'Thessaloniki' };
 // In the same order as doorOf(): Heraklion /city :5181, Athens /city/athens :5191, Thessaloniki /city/thessaloniki :5201.
 const CITIES = Object.keys(SIGNS).filter((id) => MAPS[id] && existsSync(join(ROOT, MAPS[id])));
-const TUNNEL_RE = /https:\/\/(?!(?:api|www)\.)[a-z0-9][a-z0-9-]*\.trycloudflare\.com/i;
+export const TUNNEL_RE = /https:\/\/(?!(?:api|www)\.)[a-z0-9][a-z0-9-]*\.trycloudflare\.com/i;
+export const FALLBACK_TUNNEL_RE = /https:\/\/(?!(?:www|admin)\.)[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:lhr\.life|localhost\.run)(?![\w.-])/i;
+const HEALTH_PATH = '/__friends/health'; // answered by the local proxy itself, so a tunnel can be verified before Next starts
+const HEALTH_BODY = 'tarifas-friends ok';
+const DEFAULT_CLOUDFLARE_WAIT = 20; // seconds to wait for the Cloudflare share link before opening the free fallback
 
 const HELP = `Tarifas friends launcher - play with friends from this PC for free.
 
 Usage: npm run friends [-- options]
 
 Options:
-  --no-tunnel, --local   Do not open a Cloudflare Quick Tunnel; play on this PC / same Wi-Fi only
+  --no-tunnel, --local   Do not open a public tunnel (Cloudflare/localhost.run); play on this PC / same Wi-Fi only
   --port <number>        Local proxy port (default 8080, or FRIENDS_PORT)
   --rebuild              Force a fresh multiplayer build (no NEXT_PUBLIC_SOLO in .next)
   --no-update            Skip the startup check for a newer origin/main (offline use or local edits)
@@ -48,16 +56,27 @@ What npm run friends does:
      After a fast-forward the build is refreshed automatically so friends play the latest version.
   4. Starts the city servers: Heraklion :5181, Athens :5191, Thessaloniki :5201.
   5. Starts Next.js ("npm start", :5180) behind a local proxy that also forwards WebSockets.
-  6. Opens a Cloudflare Quick Tunnel and prints the https://<random>.trycloudflare.com link to share.
+  6. Opens a Cloudflare Quick Tunnel. If https://<random>.trycloudflare.com is not reachable within a short wait
+     (trycloudflare DNS can lag 5-15 minutes), opens a free localhost.run fallback tunnel over OpenSSH (no account),
+     verifies it, and prints https://<id>.app.lhr.life as the share link; the Cloudflare link stays open as an alternate.
   7. Ctrl+C stops everything it started.
 
-Environment: FRIENDS_PORT (proxy port), FRIENDS_NO_TUNNEL=1, FRIENDS_NO_UPDATE=1 (skip the origin/main check), FRIENDS_DEBUG=1 (show tunnel/city logs).
+Environment: FRIENDS_PORT (proxy port), FRIENDS_NO_TUNNEL=1, FRIENDS_NO_UPDATE=1 (skip the origin/main check), FRIENDS_DEBUG=1 (show tunnel/city logs),
+  FRIENDS_CLOUDFLARE_WAIT=<seconds> (default 20; how long to wait for the Cloudflare link before the free fallback),
+  FRIENDS_NO_FALLBACK=1 (never use the localhost.run fallback; keep Cloudflare-only behaviour).
 Optional in .env.keys: DATABASE_URL (free Postgres for admin, radio, settings, persistence), ADMIN_PASSWORD, keys.
 More: docs/free-multiplayer.md`;
 
+export function parseCloudflareWait(raw, fallback = DEFAULT_CLOUDFLARE_WAIT) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return fallback;
+  const seconds = Number(String(raw).trim());
+  if (!Number.isFinite(seconds) || seconds < 0 || seconds > 900) throw new Error(`Invalid FRIENDS_CLOUDFLARE_WAIT: ${raw} (seconds, 0-900)`);
+  return Math.floor(seconds);
+}
+
 function parseArgs() {
   const on = (name) => process.env[name] === '1' || process.env[name] === 'true';
-  const opts = { noTunnel: on('FRIENDS_NO_TUNNEL'), noUpdate: on('FRIENDS_NO_UPDATE'), rebuild: false, port: Number(process.env.FRIENDS_PORT || 8080), help: false };
+  const opts = { noTunnel: on('FRIENDS_NO_TUNNEL'), noUpdate: on('FRIENDS_NO_UPDATE'), noFallback: on('FRIENDS_NO_FALLBACK'), cloudflareWait: parseCloudflareWait(process.env.FRIENDS_CLOUDFLARE_WAIT), rebuild: false, port: Number(process.env.FRIENDS_PORT || 8080), help: false };
   const args = process.argv.slice(2);
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
@@ -77,6 +96,19 @@ function parseArgs() {
 
 // ---- output -------------------------------------------------------------------------------------------------------
 const stripAnsi = (s) => s.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/\x1b\][^\x07]*\x07/g, '');
+/** First tunnel URL of the given kind in a chunk of process output (ANSI colours stripped), or null. */
+export function matchTunnelUrl(text, re = FALLBACK_TUNNEL_RE) {
+  const m = stripAnsi(String(text ?? '')).match(re);
+  return m ? m[0] : null;
+}
+function isMainModule() {
+  try {
+    if (!process.argv[1]) return false;
+    const entry = realpathSync(resolve(process.argv[1]));
+    const self = realpathSync(fileURLToPath(import.meta.url));
+    return WIN ? entry.toLowerCase() === self.toLowerCase() : entry === self;
+  } catch { return false; }
+}
 const log = (...a) => console.log(...a);
 const warn = (...a) => console.warn(...a);
 const line = (s = '') => log(s);
@@ -172,18 +204,20 @@ async function shutdown(code = 0, announce = true) {
   process.exit(code);
 }
 
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-  process.on(sig, () => {
-    if (shuttingDown) process.exit(0);
-    void shutdown(0);
+if (isMainModule()) {
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.on(sig, () => {
+      if (shuttingDown) process.exit(0);
+      void shutdown(0);
+    });
+  }
+  process.on('exit', () => {
+    for (const e of procs) {
+      if (e.exited || !e.child?.pid) continue;
+      try { if (WIN) spawnSync('taskkill', ['/pid', String(e.child.pid), '/T', '/F'], { stdio: 'ignore', timeout: 5000, windowsHide: true }); else e.child.kill('SIGTERM'); } catch {}
+    }
   });
 }
-process.on('exit', () => {
-  for (const e of procs) {
-    if (e.exited || !e.child?.pid) continue;
-    try { if (WIN) spawnSync('taskkill', ['/pid', String(e.child.pid), '/T', '/F'], { stdio: 'ignore', timeout: 5000, windowsHide: true }); else e.child.kill('SIGTERM'); } catch {}
-  }
-});
 
 // ---- .env.keys ----------------------------------------------------------------------------------------------------
 function parseEnv(text) {
@@ -437,6 +471,11 @@ function upstream(req, target, headers) {
   });
 }
 function forwardHttp(req, res) {
+  if (String(req.url || '/').split('?')[0] === HEALTH_PATH) {
+    res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+    res.end(`${HEALTH_BODY}\n`);
+    return;
+  }
   const target = pickTarget(req.url);
   if (!target?.alive) {
     res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
@@ -508,6 +547,11 @@ function startProxy(host) {
   });
 }
 
+// ---- tunnels ------------------------------------------------------------------------------------------------------
+let tunnelDown = false; // Cloudflare tunnel stopped after being ready
+let fallbackDown = false; // localhost.run fallback stopped after being ready
+let shareKind = null; // 'cloudflare' | 'fallback' | null: which link was chosen to share, for exit messages
+
 // ---- cloudflared --------------------------------------------------------------------------------------------------
 function runsCloudflared(bin) {
   try {
@@ -577,37 +621,156 @@ async function startTunnel(bin, port) {
   entry.onExit = () => {
     if (!entry.ready || entry.killRequested || shuttingDown) return;
     tunnelDown = true;
-    warn(`[!] The Cloudflare tunnel stopped (${entry.code ?? entry.signal ?? entry.error?.message}). The share link is down; local http://localhost:${port} still works. Restart npm run friends for a new link.`);
+    const why = entry.code ?? entry.signal ?? entry.error?.message;
+    if (shareKind === 'cloudflare') warn(`[!] The Cloudflare tunnel stopped (${why}). The share link is down; local http://localhost:${port} still works. Restart npm run friends for a new link.`);
+    else warn(`[!] The Cloudflare tunnel stopped (${why}).${shareKind === 'fallback' ? ' The localhost.run share link is unaffected.' : ''}`);
   };
-  const tunnelUrl = await new Promise((resolveUrl, rejectUrl) => {
-    let done = false;
-    const finish = (fn, v) => { if (done) return; done = true; clearTimeout(timer); fn(v); };
-    const timer = setTimeout(() => finish(rejectUrl, new Error(`Cloudflare Quick Tunnel did not give an address within ${READY.tunnel / 1000}s.${recent.length ? '\n' + tail() : ''}`)), READY.tunnel);
-    const check = () => { if (url) finish(resolveUrl, url); };
-    child.stdout.on('data', check);
-    child.stderr.on('data', check);
-    child.once('error', (e) => finish(rejectUrl, new Error(`Could not run cloudflared: ${e.message}`)));
-    child.once('exit', (code, signal) => finish(rejectUrl, new Error(`cloudflared exited (${code ?? signal}) before giving a tunnel address.${recent.length ? '\n' + tail() : ''}`)));
-    // check synchronously in case the URL arrived before this listener was attached
-    check();
-  });
-  entry.ready = true;
-  return { entry, url: tunnelUrl };
+  try {
+    const tunnelUrl = await new Promise((resolveUrl, rejectUrl) => {
+      let done = false;
+      const finish = (fn, v) => { if (done) return; done = true; clearTimeout(timer); fn(v); };
+      const timer = setTimeout(() => finish(rejectUrl, new Error(`Cloudflare Quick Tunnel did not give an address within ${READY.tunnel / 1000}s.${recent.length ? '\n' + tail() : ''}`)), READY.tunnel);
+      const check = () => { if (url) finish(resolveUrl, url); };
+      child.stdout.on('data', check);
+      child.stderr.on('data', check);
+      child.once('error', (e) => finish(rejectUrl, new Error(`Could not run cloudflared: ${e.message}`)));
+      child.once('exit', (code, signal) => finish(rejectUrl, new Error(`cloudflared exited (${code ?? signal}) before giving a tunnel address.${recent.length ? '\n' + tail() : ''}`)));
+      // check synchronously in case the URL arrived before this listener was attached
+      check();
+    });
+    entry.ready = true;
+    return { entry, url: tunnelUrl };
+  } catch (e) {
+    await killEntry(entry);
+    untrack(entry);
+    throw e;
+  }
 }
-let tunnelDown = false;
 
-async function tunnelReachable(url, timeout = READY.reach) {
+// ---- free fallback: localhost.run reverse SSH tunnel (OpenSSH, no account) -----------------------------------------
+/** Candidate ssh commands, PATH first; on Windows also the usual Git for Windows and built-in OpenSSH Client paths. */
+export function sshCandidates(platform = process.platform, env = process.env) {
+  if (platform !== 'win32') return ['ssh'];
+  const trim = (p) => (typeof p === 'string' ? p.replace(/[\\/]+$/, '') : '');
+  const out = ['ssh'];
+  const roots = [env.ProgramFiles, env.ProgramW6432, env['ProgramFiles(x86)']].map(trim).filter(Boolean);
+  if (env.LOCALAPPDATA) roots.push(win32.join(String(env.LOCALAPPDATA), 'Programs'));
+  for (const root of roots) {
+    out.push(win32.join(root, 'Git', 'usr', 'bin', 'ssh.exe'));
+    out.push(win32.join(root, 'Git', 'bin', 'ssh.exe'));
+  }
+  const sys = trim(env.SystemRoot) || 'C:\\Windows';
+  out.push(win32.join(sys, 'System32', 'OpenSSH', 'ssh.exe'));
+  out.push(win32.join(sys, 'Sysnative', 'OpenSSH', 'ssh.exe'));
+  return [...new Set(out)];
+}
+/** Arguments for the localhost.run reverse tunnel: forward local 127.0.0.1:<port> as public port 80, dedicated known_hosts file. */
+export function fallbackSshArgs(port, knownHosts) {
+  return [
+    '-T',
+    '-o', 'StrictHostKeyChecking=accept-new',
+    '-o', `UserKnownHostsFile=${String(knownHosts).replace(/\\/g, '/')}`,
+    '-o', 'ServerAliveInterval=30',
+    '-o', 'ServerAliveCountMax=3',
+    '-o', 'ExitOnForwardFailure=yes',
+    '-o', 'BatchMode=yes',
+    '-o', 'ConnectTimeout=20',
+    '-R', `80:127.0.0.1:${port}`,
+    'nokey@localhost.run',
+  ];
+}
+/** Which link to share: a reachable Cloudflare link stays primary; a verified localhost.run link replaces an unverified/unavailable Cloudflare one. */
+export function pickShareLink({ cloudflareUrl, cloudflareVerified, fallbackUrl, fallbackVerified }) {
+  if (cloudflareUrl && cloudflareVerified) return { kind: 'cloudflare', url: cloudflareUrl, verified: true };
+  if (fallbackUrl && fallbackVerified) return { kind: 'fallback', url: fallbackUrl, verified: true };
+  if (cloudflareUrl) return { kind: 'cloudflare', url: cloudflareUrl, verified: false };
+  return null;
+}
+function fallbackKnownHostsPath() {
+  return join(ROOT, 'data', 'tools', 'localhost.run.known_hosts'); // under ignored data/, never committed
+}
+function runsSsh(bin) {
+  try {
+    const r = spawnSync(bin, ['-V'], { encoding: 'utf8', timeout: 10_000, windowsHide: true });
+    const out = `${r.stdout || ''}${r.stderr || ''}`;
+    return /OpenSSH/i.test(out);
+  } catch { return false; }
+}
+function findSsh() {
+  for (const bin of sshCandidates()) if (runsSsh(bin)) return bin;
+  return null;
+}
+async function startFallbackTunnel(ssh, port) {
+  const knownHosts = fallbackKnownHostsPath();
+  mkdirSync(dirname(knownHosts), { recursive: true });
+  const args = fallbackSshArgs(port, knownHosts);
+  const child = spawn(ssh, args, {
+    cwd: ROOT, env: { ...process.env }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: !WIN,
+  });
+  let url = null, buf = '', recent = [];
+  const remember = (text) => {
+    const clean = stripAnsi(text);
+    buf += clean;
+    const lines = buf.split(/\r?\n/);
+    buf = lines.pop() ?? '';
+    for (const l of lines) {
+      if (!l.trim()) continue;
+      recent.push(l); if (recent.length > 30) recent.shift();
+      if (!url) { const m = l.match(FALLBACK_TUNNEL_RE); if (m) url = m[0]; }
+      if (process.env.FRIENDS_DEBUG) log(`[fallback] ${l}`);
+    }
+    if (!url) { const m = buf.match(FALLBACK_TUNNEL_RE); if (m) url = m[0]; }
+  };
+  for (const s of [child.stdout, child.stderr]) { s.setEncoding('utf8'); s.on('data', remember); }
+  const tail = (n = 8) => recent.slice(-n).map((l) => `    | ${l}`).join('\n');
+  const entry = track('fallback', child, { label: 'localhost.run tunnel', onExit: null });
+  entry.ready = false;
+  entry.onExit = () => {
+    if (!entry.ready || entry.killRequested || shuttingDown) return;
+    fallbackDown = true;
+    const why = entry.code ?? entry.signal ?? entry.error?.message;
+    if (shareKind === 'fallback') warn(`[!] The localhost.run fallback tunnel stopped (${why}). The share link is down; local http://localhost:${port} still works. Restart npm run friends for a new link.`);
+    else warn(`[!] The localhost.run tunnel stopped (${why}).`);
+  };
+  try {
+    const tunnelUrl = await new Promise((resolveUrl, rejectUrl) => {
+      let done = false;
+      const finish = (fn, v) => { if (done) return; done = true; clearTimeout(timer); fn(v); };
+      const timer = setTimeout(() => finish(rejectUrl, new Error(`localhost.run did not give an address within ${READY.fallback / 1000}s.${recent.length ? '\n' + tail() : ''}`)), READY.fallback);
+      const check = () => { if (url) finish(resolveUrl, url); };
+      child.stdout.on('data', check);
+      child.stderr.on('data', check);
+      child.once('error', (e) => finish(rejectUrl, new Error(`Could not run ssh (${ssh}): ${e.message}`)));
+      child.once('exit', (code, signal) => finish(rejectUrl, new Error(`ssh exited (${code ?? signal}) before opening a localhost.run tunnel.${recent.length ? '\n' + tail() : ''}`)));
+      check();
+    });
+    entry.ready = true;
+    return { entry, url: tunnelUrl };
+  } catch (e) {
+    await killEntry(entry);
+    untrack(entry);
+    throw e;
+  }
+}
+
+/** True when `<url>/__friends/health` answers from our own proxy through the tunnel. `alive` lets a dead tunnel stop the wait early. */
+async function tunnelReachable(url, timeout = READY.reach, alive = () => true) {
   const deadline = Date.now() + timeout;
+  const probe = `${String(url).replace(/\/+$/, '')}${HEALTH_PATH}`;
   let last = '';
-  while (Date.now() < deadline && !shuttingDown && !tunnelDown) {
+  while (Date.now() < deadline && !shuttingDown && alive()) {
     try {
-      const r = await fetch(`${url}/`, { redirect: 'manual', signal: AbortSignal.timeout(10_000), headers: { 'cache-control': 'no-cache', 'user-agent': 'tarifas-friends-check' } });
+      const r = await fetch(probe, { redirect: 'manual', signal: AbortSignal.timeout(10_000), headers: { 'cache-control': 'no-cache', 'user-agent': 'tarifas-friends-check' } });
       last = `HTTP ${r.status}`;
-      try { await r.body?.cancel(); } catch {}
-      if (r.status >= 200 && r.status < 400) return true;
+      if (r.status >= 200 && r.status < 400) {
+        const text = await r.text().catch(() => '');
+        if (text.includes(HEALTH_BODY)) return true;
+        last = `HTTP ${r.status} (not our proxy)`;
+      } else { try { await r.body?.cancel(); } catch {} }
     } catch (e) { last = e.cause?.code || e.message; }
     await sleep(1000);
   }
+  if (process.env.FRIENDS_DEBUG && last) log(`[tunnel] ${url} not reachable yet: ${last}`);
   return false;
 }
 async function waitWeb(entry, timeout) {
@@ -765,20 +928,71 @@ async function main() {
   await startProxy(proxyHost);
   log(`[ok] local proxy on ${opts.noTunnel ? `0.0.0.0:${proxyPort} (LAN)` : `127.0.0.1:${proxyPort}`} -> web :${WEB_PORT}, city :5181, athens :5191, thessaloniki :5201`);
 
-  let tunnelUrl = null, tunnelVerified = false;
+  const cloudflare = { url: null, verified: false, error: null };
+  const fallback = { url: null, verified: false, error: null };
+  let share = null;
   if (!opts.noTunnel) {
+    // 1. Cloudflare Quick Tunnel stays primary when its link is reachable within the short wait.
     try {
       const bin = await findCloudflared();
       const tunnel = await startTunnel(bin, proxyPort);
-      tunnelUrl = tunnel.url;
-      log(`[ok] Cloudflare Quick Tunnel: ${tunnelUrl}`);
+      cloudflare.url = tunnel.url;
+      log(`[ok] Cloudflare Quick Tunnel: ${cloudflare.url}`);
+      if (opts.cloudflareWait > 0) {
+        log(`Waiting up to ${opts.cloudflareWait}s for the Cloudflare link to be reachable...`);
+        cloudflare.verified = await tunnelReachable(cloudflare.url, opts.cloudflareWait * 1000, () => !tunnelDown);
+      }
+      if (cloudflare.verified) log('[ok] Cloudflare link is reachable from the internet');
+      else if (tunnelDown) warn('[!] Cloudflare tunnel stopped before its link became reachable.');
+      else if (opts.cloudflareWait === 0) warn('[!] Cloudflare reachability wait skipped (FRIENDS_CLOUDFLARE_WAIT=0).');
+      else warn(`[!] Cloudflare link is not reachable after ${opts.cloudflareWait}s (trycloudflare DNS can lag 5-15 minutes).`);
     } catch (e) {
       if (shuttingDown) return;
-      fail(`${e.message}\n  Local play still works: npm run friends -- --no-tunnel`);
+      cloudflare.error = e;
+      warn(`[!] Cloudflare Quick Tunnel could not start: ${e.message}`);
     }
+
+    // 2. Free fallback: localhost.run over OpenSSH, only when Cloudflare is not reachable or did not start.
+    if (!cloudflare.verified && !shuttingDown) {
+      if (opts.noFallback) {
+        warn('[!] FRIENDS_NO_FALLBACK=1 is set: not trying the free localhost.run fallback.');
+      } else {
+        try {
+          const ssh = findSsh();
+          if (!ssh) throw new Error('OpenSSH (ssh) was not found on PATH or in the usual Git for Windows / Windows OpenSSH folders. Install Git for Windows or OpenSSH Client, or use --no-tunnel.');
+          log('Opening the free localhost.run fallback tunnel (OpenSSH, no account)...');
+          const fb = await startFallbackTunnel(ssh, proxyPort);
+          fallback.url = fb.url;
+          const reachable = await tunnelReachable(fallback.url, READY.fallbackReach, () => !fb.entry.exited && !fallbackDown);
+          if (!reachable) {
+            await killEntry(fb.entry);
+            untrack(fb.entry);
+            throw new Error(`localhost.run gave ${fallback.url} but it did not answer within ${Math.round(READY.fallbackReach / 1000)}s.`);
+          }
+          fallback.verified = true;
+          log(`[ok] localhost.run fallback tunnel is reachable: ${fallback.url}`);
+        } catch (e) {
+          if (shuttingDown) return;
+          fallback.error = e;
+          warn(`[!] Free fallback tunnel (localhost.run) failed: ${e.message}`);
+        }
+      }
+    }
+    if (shuttingDown) return;
+
+    // 3. Pick the link to share (and set SITE_URL to it below): reachable Cloudflare > verified fallback > unverified Cloudflare.
+    share = pickShareLink({ cloudflareUrl: cloudflare.url, cloudflareVerified: cloudflare.verified, fallbackUrl: fallback.url, fallbackVerified: fallback.verified });
+    if (share) shareKind = share.kind;
+    if (!share) {
+      const extra = fallback.error ? `\n  The free localhost.run fallback also did not work: ${fallback.error.message}` : '';
+      if (cloudflare.error) fail(`${cloudflare.error.message}${extra}\n  Local play still works: npm run friends -- --no-tunnel`);
+      fail(`No public tunnel could be opened.${extra}\n  Local play still works: npm run friends -- --no-tunnel`);
+    }
+    if (share.kind === 'fallback') log('[ok] Using the free localhost.run link; the Cloudflare link stays open as an alternate.');
+    else if (!share.verified && !tunnelDown) warn(`[!] Could not confirm ${share.url} from here yet; the link is printed below, check it in a browser.`);
   }
 
-  const publicUrl = tunnelUrl || `http://localhost:${proxyPort}`;
+  const publicUrl = share?.url || `http://localhost:${proxyPort}`;
   line('Starting Next.js (npm start on :5180)...');
   const webEnv = childEnv(keys, { NEXT_PUBLIC_SOLO: '', CITY_URL: '', SITE_URL: publicUrl, NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1' });
   const npmStart = npmCommand(['start']);
@@ -792,14 +1006,8 @@ async function main() {
   log(`[ok] Next.js ready on http://localhost:${WEB_PORT} (SITE_URL=${publicUrl})`);
 
   await checkLocal(proxyPort);
-  if (tunnelUrl) {
-    log('Waiting for the tunnel to be reachable...');
-    tunnelVerified = await tunnelReachable(tunnelUrl);
-    if (tunnelVerified) log('[ok] tunnel is reachable from the internet');
-    else if (!tunnelDown) warn(`[!] Could not confirm ${tunnelUrl} from here yet (DNS/tunnel may need a few more seconds). The link is printed below; check it in a browser.`);
-  }
 
-  printReady({ noTunnel: opts.noTunnel, tunnelUrl, tunnelVerified, hasDb, hasAdmin, running });
+  printReady({ noTunnel: opts.noTunnel, share, cloudflareUrl: cloudflare.url, hasDb, hasAdmin, running });
 }
 
 function lanAddresses(port) {
@@ -810,17 +1018,32 @@ function lanAddresses(port) {
   return [...new Set(out)];
 }
 
-function printReady({ noTunnel, tunnelUrl, tunnelVerified, hasDb, hasAdmin, running }) {
+function printReady({ noTunnel, share, cloudflareUrl, hasDb, hasAdmin, running }) {
+  const shareDown = share?.kind === 'cloudflare' ? tunnelDown : share?.kind === 'fallback' ? fallbackDown : false;
   line();
   line('================================================================');
-  if (tunnelUrl && !tunnelDown) {
-    line('  Share this link with your friends:');
-    line();
-    line(`    ${tunnelUrl}`);
-    line();
+  if (share && !shareDown) {
+    if (share.kind === 'fallback') {
+      line('  Share this link with your friends (free localhost.run fallback):');
+      line();
+      line(`    ${share.url}`);
+      line();
+      if (cloudflareUrl && !tunnelDown) {
+        line('  Cloudflare Quick Tunnel is still open as an alternate (trycloudflare DNS can lag 5-15 min):');
+        line(`    ${cloudflareUrl}   (not confirmed reachable yet - may start working later)`);
+        line('  Always send the localhost.run link above for now; the Cloudflare one can be a backup later.');
+        line();
+      }
+    } else {
+      line('  Share this link with your friends:');
+      line();
+      line(`    ${share.url}`);
+      line();
+    }
     line('  They only open it in a browser - no install, no account, no pass.');
     line(`  On this PC: http://localhost:${proxyPort}`);
-    if (!tunnelVerified) line('  (Tunnel reachability could not be confirmed yet; give it a few seconds.)');
+    if (!share.verified) line('  (Tunnel reachability could not be confirmed yet; give it a few seconds.)');
+    if (share.kind === 'fallback') line('  (Next.js SITE_URL is the localhost.run link, so page metadata uses it; pages work on either link.)');
   } else if (noTunnel) {
     line('  Local mode (no tunnel). Open:');
     line(`    http://localhost:${proxyPort}`);
@@ -841,7 +1064,9 @@ function printReady({ noTunnel, tunnelUrl, tunnelVerified, hasDb, hasAdmin, runn
   line('================================================================');
 }
 
-main().then(() => new Promise(() => {})).catch(async (err) => {
-  if (!shuttingDown) console.error(`\n[!] ${err?.message || err}`);
-  await shutdown(1, false);
-});
+if (isMainModule()) {
+  main().then(() => new Promise(() => {})).catch(async (err) => {
+    if (!shuttingDown) console.error(`\n[!] ${err?.message || err}`);
+    await shutdown(1, false);
+  });
+}
