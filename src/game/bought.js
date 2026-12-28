@@ -12,10 +12,14 @@ export const SLICES = 8; // of a bougatsa, and its icing sugar lies about for as
 const HEARD = 12; // remarks about either that are kept, so that none of them comes twice in a row
 /** What it is called where the money is taken. */
 export const NAMES = { tree: 'Δεντράκι', magnet: 'Μαγνητάκι', dog: 'Σκυλάκι', brakes: 'Φρένα', tyres: 'Λάστιχα', nuts: 'Κάστανα', gps: 'GPS', souvlaki: 'Σουβλάκι', fringe: 'Κρόσσια', leopard: 'Λεοπάρ', lights: 'Φωτάκια', doily: 'Σεμεδάκι', coffee: 'Φρέντο', cigar: 'Πούρα', bougatsa: 'Μπουγάτσα', atlas: 'Αναλυτικός χάρτης' };
+/** What nobody sells: it comes from us alone (give_things in lib/mcp.ts), and only who has it hears that there is such a thing. */
+export const GIFTS = { potato: 'Πατατούλα' };
 const GONE = new Set(['nuts', 'souvlaki', 'coffee', 'cigar', 'bougatsa']); // before long
-export const called = (id) => NAMES[id];
+export const called = (id) => NAMES[id] ?? GIFTS[id];
 /** What stays in a cab. */
 export const STAYS = Object.keys(PRICES).filter((id) => !GONE.has(id));
+/** And all that we can put into one. */
+export const GIVES = [...STAYS, ...Object.keys(GIFTS)];
 
 const share = (v, other) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : other), round = (v) => Math.round(v * 1e4) / 1e4; // of a tank
 
@@ -42,7 +46,7 @@ export class Bought {
     this.dim = false; // and the blue lights
     try {
       const { has = [], nos = {}, called = {}, nuts = 0, bad = false, dirt = 0, cigars = 0, bites = 0, smell = 0, slices = 0, sugar = 0, inside, said = [], cups = 0, off = false, dim = false, fuel = 1, begun = false, finer = 0 } = JSON.parse(localStorage.getItem(STORE)) || {};
-      Object.assign(this, { has: new Set(has.filter((id) => PRICES[id] && (id !== 'nuts' || nuts > 0) && (id !== 'cigar' || cigars > 0) && (id !== 'souvlaki' || bites > 0) && (id !== 'bougatsa' || slices > 0))), nos, called, nuts, bad, cigars, bites, smell, slices, sugar, inside: INSIDE.includes(inside) ? inside : INSIDE[0], said, cups, off, dim, fuel: share(fuel, 1), begun: begun === true, finer: Math.min(share(finer, 0), share(fuel, 1)), dirt: Math.min(1, Math.max(0, +dirt || 0)) });
+      Object.assign(this, { has: new Set(has.filter((id) => (PRICES[id] || GIFTS[id]) && (id !== 'nuts' || nuts > 0) && (id !== 'cigar' || cigars > 0) && (id !== 'souvlaki' || bites > 0) && (id !== 'bougatsa' || slices > 0))), nos, called, nuts, bad, cigars, bites, smell, slices, sugar, inside: INSIDE.includes(inside) ? inside : INSIDE[0], said, cups, off, dim, fuel: share(fuel, 1), begun: begun === true, finer: Math.min(share(finer, 0), share(fuel, 1)), dirt: Math.min(1, Math.max(0, +dirt || 0)) });
     } catch {}
   }
   /** What somebody who sells these would offer now, or undefined: only what the driver can pay and does not have. First what was refused least, of those the cheapest. */
@@ -51,7 +55,7 @@ export class Bought {
   }
   /** What stays in the cab, the dearest first: nothing that is eaten, drunk or smoked. */
   get lasting() {
-    return [...this.has].filter((id) => !GONE.has(id)).sort((a, b) => PRICES[b] - PRICES[a]);
+    return [...this.has].filter((id) => !GONE.has(id)).sort((a, b) => (PRICES[b] ?? 0) - (PRICES[a] ?? 0));
   }
   /** Whether a GPS shows the way: they have one, and it is on. */
   get guided() {
@@ -79,7 +83,7 @@ export class Bought {
   }
   /** These are from us (give() in lib/saves.ts). Says which of them are new here. Written down in any case: by that our server knows that they have arrived. */
   given(ids) {
-    const fresh = ids.filter((id) => STAYS.includes(id) && !this.has.has(id));
+    const fresh = ids.filter((id) => GIVES.includes(id) && !this.has.has(id));
     for (const id of fresh) this.add(id);
     this.save();
     return fresh;

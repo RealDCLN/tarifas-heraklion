@@ -23,7 +23,7 @@ import { type Term, isTerm, until } from '@/lib/terms';
 import { hold as holdStretch, release as letGo } from '@/lib/tapes';
 import { correct } from '@/lib/thanks';
 import { dropUpdate as eraseUpdate, pinUpdate as holdUpdate, saveUpdate as keepUpdate } from '@/lib/updates';
-import { STAYS } from '@/src/game/bought.js';
+import { GIVES } from '@/src/game/bought.js';
 import { LIMIT as HEAVY } from '@/src/game/onair.js';
 import { LIMIT } from '@/src/world/posters.js';
 
@@ -167,7 +167,7 @@ export async function bringBack(id: string): Promise<Told> {
 /** Things for the cab, for nothing. */
 export async function giveThings(id: string, things: string[]): Promise<Told> {
   await requireAdmin();
-  if (!player(id) || !Array.isArray(things) || !things.length || !things.every((t) => STAYS.includes(t))) return { error: GONE };
+  if (!player(id) || !Array.isArray(things) || !things.length || !things.every((t) => GIVES.includes(t))) return { error: GONE };
   const is = await give(id, things);
   return typeof is === 'string' ? { error: UNGIVEN[is] } : null;
 }

@@ -75,7 +75,7 @@ export function dividers(nav) {
       };
       for (const p of line) {
         const [x, z, up] = p?.at || [], last = run.at(-1);
-        if (!p || (fits && WIDE - p.room > SPARE) || bare?.(x, z) || opening(x, z) || !free(nav, p.sides, x, z, p.dx, p.dz, up, tracks) || done.some((q) => Math.abs(q[0] - x) < 2.5 * STEP && Math.hypot(q[0] - x, q[1] - z) < 2.5 * STEP && Math.abs(q[2] - up) < LEVEL)) { finish(); continue; }
+        if (!p || (fits && WIDE - p.room > (fits === true ? SPARE : fits)) || bare?.(x, z) || opening(x, z) || !free(nav, p.sides, x, z, p.dx, p.dz, up, tracks) || done.some((q) => Math.abs(q[0] - x) < 2.5 * STEP && Math.hypot(q[0] - x, q[1] - z) < 2.5 * STEP && Math.abs(q[2] - up) < LEVEL)) { finish(); continue; }
         if (last && Math.hypot(last[0] - x, last[1] - z) > 3 * STEP) finish();
         run.push(p.at);
         for (const e of p.sides) into.set(e.i, Math.max(into.get(e.i) || 0, WIDE - p.room));
@@ -156,7 +156,7 @@ function thin(run) {
 export const everything = () => { const w = whole(); return new Nav().read(w.graph, w.places); };
 
 const M = 100; // stored units per metre
-/** As the page reads them: by piece of the map, [kind + 2 if it runs over a bridge or down a ramp + 4 if it begins here + 8 if it ends here + 16 for a hedge + 32 for a wall, x, z(, up), x, z(, up) ...] in cm from the corner of the piece. */
+/** As the page reads them: by piece of the map, [kind + 2 if it runs over a bridge or down a ramp + 4 if it begins here + 8 if it ends here + 16 for a hedge + 32 for a wall + 64 for a yellow kerb under it, x, z(, up), x, z(, up) ...] in cm from the corner of the piece. */
 export function pieces(runs) {
   const out = {};
   for (const { kind, pts } of runs) {

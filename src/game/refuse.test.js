@@ -160,3 +160,11 @@ test('every line is short, in both languages, and there once', () => {
   assert.equal(new Set(LINES.flat()).size, LINES.length * 2);
   for (const l of LINES) assert.ok(l.every((s) => s && s.length < 70), l[0]);
 });
+test('a passenger who has agreed to seventeen pays seventeen, and the server hears of it', (t) => {
+  const r = ride(t);
+  r.f.ride.deal = 17;
+  r.f.arrive(4.7);
+  const { fare, tip, proper, extra } = r.f.paper, [how, paid] = r.ends[0];
+  assert.deepEqual([how, Math.round((fare + extra) * 100) / 100], ['paid', 17]);
+  assert.ok(Math.abs(paid.tip - (tip + proper + extra)) < 1e-9 && Math.abs(r.f.money - 10 - (fare + tip + proper + extra)) < 1e-9);
+});

@@ -2,6 +2,7 @@
 import { SITE, inside } from '../../src/cities/athens/airfield-plan.js';
 import ground from './athens-ground.json' with { type: 'json' };
 import { AVENUES } from './athens-avenues.mjs';
+import { ISLANDS } from './athens-islands.mjs';
 import * as G from '../geo.mjs';
 import { KOLONAKI, PLAKA, quarter } from '../../src/world/quarters.js';
 
@@ -91,8 +92,8 @@ export default {
     { streets: [[-10051.2, 3289], [-10091, 3088.4]], from: [-10048, 3341], to: [-10070, 3119] },
     { streets: [[-10100.8, 3095], [-10063.8, 3292.1]], from: [-10081, 3119], to: [-10060, 3339] },
   ],
-  /** Avenues with a guard rail down the middle (tools/dividers.mjs), by what the map calls them, and what stands there: red and white with palms (1), plain steel (0), a hedge (16), where OpenStreetMap or photographs have one nearly all the way, or a wall of concrete (32).
-      fits: only where the island is wide enough, so that the lanes stay where they are. bare: where on it nothing stands. */
+  /** Avenues with a guard rail down the middle (tools/dividers.mjs), by what the map calls them, and what stands there: red and white with palms (1), plain steel (0), a hedge (16), where OpenStreetMap or photographs have one nearly all the way, or a wall of concrete (32). With 64 its kerb is yellow.
+      fits: only where the island is wide enough, so that the lanes stay where they are, or give way by so many metres at most. bare: where on it nothing stands. */
   divided: [
     { name: /^Ανδρέα Συγγρού$/, kind: 1 },
     { name: /^(Λεωφόρος |Ακτή |Παλαιά |Παλαιά Λεωφόρος )?Ποσειδώνος$/, kind: 0 },
@@ -105,6 +106,7 @@ export default {
     { name: /^Αμφιθέας$/, kind: 16 },
     { name: /^Ελευθερίας$/, kind: 16 },
     { name: /^Αλεξάνδρας$/, kind: 16, fits: true, bare: (x) => x > 850 && x < 1000 }, // tiles and lamps there, as photographs show
+    { name: /^Ηρώων Πολυτεχνείου$/, kind: 16 + 64, fits: 0.24, bare: (x, z) => x < 1400 || x > 2200 || z < 5235 || z > 6700 }, // the one of Ηλιούπολη, as photographs show: further north the map has hardly any room for it
     { name: /^$/, kind: 0, ramps: true }, // those where Συγγρού meets Ποσειδώνος (tools/delta.mjs)
   ],
   /** Cinemas under the open sky: they play in summer only. The map does not say which ones these are. */
@@ -122,6 +124,8 @@ export default {
   /** How streets are marked and paved, for tools/lines.mjs. ground: what photographs of measured corners show of each arm: [street, x and z of the corner, { paving, guide: the strip for the blind, middle: the middle line, wear from 0 to 2,
       kerb: the side with a yellow line, island: a middle strip with a yellow kerb, edge: what stands along the kerb }], only what could be told for certain. avenues: what holds for a whole one. */
   ground, avenues: AVENUES,
+  /** What stands on the islands of the avenues, for tools/islands.mjs. */
+  islands: ISLANDS,
   metro: {
     /** Lines of every station, for the coloured stripe on its sign. Those not named are on line 2. */
     lines: {

@@ -24,6 +24,7 @@ import { Refusal } from './refuse.js';
 import { hot } from './season.js';
 import { Talk } from './talk.js';
 import { Tape } from './tape.js';
+import { above } from './haggle.js';
 import { PARTING, PAYING, worth } from './tales.js';
 import { raised } from './decks.js';
 import { half as drawn } from '../level.js';
@@ -1291,7 +1292,7 @@ export class Fares {
     const bumps = Math.round((tip + story - cut) * Math.min(1, R.hurt || 0) * 10) / 10;
     const half = R.arrow && !R.first && !own?.free ? Math.round(fare * ARROW * 10) / 10 : 0, swap = own?.free ? fare : 0; // what was paid with something else than money
     if (R.turns) this.talk.keep(verdict, times);
-    const before = this.rank, extra = R.extra || 0, proper = own?.free ? 0 : adds(R, fare); // extra: promised when the driver would not go there
+    const before = this.rank, extra = own?.free ? R.extra || 0 : above(R, fare), proper = own?.free ? 0 : adds(R, fare); // extra: promised when the driver would not go there, or agreed on later (haggle.js)
     this.money += fare + tip + proper + story + extra - cut - bumps - half - swap;
     this.done++;
     if (stars >= 3) this.good++;

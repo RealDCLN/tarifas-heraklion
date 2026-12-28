@@ -10,8 +10,12 @@ export type Question = {
   role?: string; // of one who is not like the others, see roles.ts. Whoever asks brings it along
   guide?: string; // the same for the first passenger of somebody new (host() in roles.ts). It is long and says nothing about who they are, so it stands with the rules and stays in the cache for all of them
   fresh?: boolean; // the passenger has just said where to go, and the driver may still refuse (src/game/refuse.js)
+  money?: Money; // the two speak of paying
   sells?: boolean; // they have a GPS for sale, and the driver has the money (src/game/dealer.js)
 };
+
+/** What the passenger knows about paying (src/game/haggle.js). owes: what the ride costs, which is less than the meter says after a tour of the city. extra: promised on top so that the driver goes there. gives: they are one of the few who pay what they are asked for, up to so much. deal: they have agreed to so much, fare included. */
+export type Money = { meter: number; owes: number; extra?: number; gives?: number; deal?: number };
 
 /** What suits the passenger now, see RHYTHM. The game chooses. */
 export const RHYTHMS = ['ask', 'give', 'odd', 'back', 'rest', 'alone'] as const;
@@ -159,6 +163,14 @@ const odd = () => ODD[Math.floor(Math.random() * ODD.length)];
 /** Whether the driver has just spoken Greek to a tourist. */
 export const astray = (q: Question) => q.english && q.rhythm !== 'alone' && isGreek(q.talk.at(-1)?.text || '');
 const ASTRAY = 'The driver has just spoken Greek, which you do not understand. Answer in English, and never as if you had understood. Go by one word that you caught or think you caught, by the tone, or by what drivers usually say, and get it wrong in a small and believable way. For «Το γάλα είναι δηλητήριο»: "A gala? Oh lovely, is it tonight?", which you never use. You have already said that you do not speak Greek, so do not say it again unless they ask.';
+const euros = (n: number) => `${n.toFixed(2)} euros`;
+/** Goes along only when somebody speaks of paying, so that the rules, which are read from the cache, stay as they are. */
+export const paying = ({ meter, owes, extra = 0, gives, deal }: Money) => `The meter reads ${euros(meter)}. ${meter > owes + 0.4 ? `The driver took a long way round, and you owe no more than ${euros(owes)}.` : meter < owes ? `The least that any ride costs is ${euros(owes)}, and so does this one so far.` : 'That is what this ride costs so far.'}${extra ? ` You promised ${extra} euros on top when you got in, and you keep to that: ${euros(owes + extra)} in all.` : ''}
+This is for when the driver speaks of what you pay. Money inside a story is a story like any other: then forget all of this.
+${deal ? `You have agreed to pay ${euros(deal)} in all, fare included. You stand by it and hand it over as you get out. If the driver wants still more, or has forgotten it, remind them of that sum. You agree to nothing else.` : `${gives ? `This once you give in. If the driver has just named what they want from you, and it comes to no more than ${gives} euros together with the fare, you pay it: grudgingly, amused or resigned, as suits you, and your line shows that you know what the meter says. Then, and only then, begin your answer with [pays N], N being all that you pay in digits, fare included. That mark is not heard. For «δώσε μου δέκα παραπάνω» it is [pays ${(owes + extra + 10).toFixed(2)}], for «είκοσι ευρώ» [pays 20]. In every other case this holds:
+` : ''}You pay what the meter says and not a cent more. If the driver wants more, you notice at once, as anybody would, and it is an old trick to you. Your answer is about what they want: the size of the sum, what one gets for that much, or the reason they gave, seen from your own work, purse and temper. You laugh, bristle, tease, or ask what the rest is for. To read out the meter is the dullest answer there is, for they can see it too: do that once in the ride at the most, and not first. But it is clear that you will not pay it: you do not agree, hand it over or promise it, not for later and not by phone or bank either, and you never say that you have paid already. If they want less than the meter says, you are pleased and still pay what it says.
+If they insist, you never go round in circles: say something new, shorter and firmer each time, and after the second time it is settled for you. A crash, a detour or rudeness in this ride is a good reason to give nothing on top. Asked for a tip, you say that you will see when you get out, and name no sum. You pay in cash and have the right money.`}
+While you settle this, no word about what you spoke of before.`;
 const speaks = (p: Person, english: boolean, at: Local) => (english ? 'Speaks English.' : `Speaks Greek${p.woman ? ', a woman' : ', a man'}.${p.away ? ' ' + (at.away || '') : ''}`.trim());
 /** What the one who gives the marks reads. A page from before this was added does not say who the passenger was. */
 export const court = (talk: Said[], at: Local, p?: Person) => `${p ? `<passenger>${p.name}, ${p.about}. ${`${p.woman ? 'A woman' : 'A man'}. ${(p.away && at.away) || ''}`.trim()}</passenger>\n` : ''}<conversation>\n${lines(talk)}\n</conversation>`;
@@ -174,7 +186,7 @@ export function scene(q: Question): { kept: string[]; now: string } {
       ...q.talk.map((l) => '\n' + lines([l])),
     ],
     now: `\n</conversation>
-<ride>${q.ride}</ride>${q.news ? `\n<news>${q.news}</news>` : ''}${q.map ? `\n<map>\n${q.map}\n</map>` : ''}
+<ride>${q.ride}</ride>${q.news ? `\n<news>${q.news}</news>` : ''}${q.map ? `\n<map>\n${q.map}\n</map>` : ''}${q.money ? `\n<money>\n${paying(q.money)}\n</money>` : ''}
 <rhythm>${astray(q) && !q.map ? ASTRAY : (RHYTHM[q.rhythm] || RHYTHM.give).replace('{odd}', odd)}</rhythm>
 
 What do you say next?`,

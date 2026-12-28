@@ -8,6 +8,7 @@ import { sight } from './admire.js';
 import { NOTHING, hears } from './aloud.js';
 import { TRACES } from './bougatsa.js';
 import { bought } from './bought.js';
+import { deals, purse } from './haggle.js';
 import { told } from './local.js';
 import { MOMENTS } from './moments.js';
 import { doubts, sends } from './out.js';
@@ -759,7 +760,7 @@ export class Talk {
       told: the driver has just answered what the passenger brought up. That may be the story of the ride, and nothing comes in between. */
   beat(R, asks, told) {
     const paying = this.f.state === 'paying';
-    if (R.host) return 'give'; // they answer, also at the kerb, and ask nothing back
+    if (R.host || purse(this.f, R)) return 'give'; // they answer, also at the kerb, and ask nothing back
     if (R.turns > 2 && !R.recalled && !asks && !told && (paying || R.left < Math.max(NEAR, R.dist / 3))) return 'back';
     if (paying || (R.run > 4 && !asks)) return 'rest';
     if (R.sane > 1 && !R.p?.guest && !R.baited && !asks && !told) return 'odd';
@@ -840,7 +841,8 @@ export class Talk {
     try {
       // the oldest lines go twenty at a time: as long as the beginning stays the same, the server has it in its cache
       const from = Math.max(0, Math.ceil((R.talk.length - 40) / 20) * 20);
-      const q = { city: CITY.id, session: this.g.record.session, ride: R.key, prompt: R.topic, who: R.p.voice, english: !!R.tourist, person: R.person, scene: this.ride(R), talk: R.talk.slice(from), asked: R.asked, rumour: R.rumour, map: rhythm === 'alone' ? '' : this.f.facts(R), rhythm, ...(this.f.refusal.on && { fresh: true }), ...(this.f.workshop.sells(R) && { sells: true }), ...(R.host && { host: this.f.host.pass ? 'pass' : 'none' }) };
+      const money = rhythm === 'alone' ? undefined : purse(this.f, R);
+      const q = { city: CITY.id, session: this.g.record.session, ride: R.key, prompt: R.topic, who: R.p.voice, english: !!R.tourist, person: R.person, scene: this.ride(R), talk: R.talk.slice(from), asked: R.asked, rumour: R.rumour, map: rhythm === 'alone' ? '' : this.f.facts(R), rhythm, ...(this.f.refusal.on && { fresh: true }), ...(this.f.workshop.sells(R) && { sells: true }), ...(R.host && { host: this.f.host.pass ? 'pass' : 'none' }), ...(money && { money }) };
       const res = await post('turn', q, AbortSignal.any([my.signal, net.signal]));
       if (res.status === 429) return this.enough({ message: 'enough', ...(await res.json()) });
       if (!res.ok) throw new Error('talk ' + res.status);
@@ -884,7 +886,8 @@ export class Talk {
           else if (spent) continue;
           else if (m.firm && LOUD.includes(m.mood) && m.marks?.absurd > 3.5 && !astray && !log.asks) react(fits); // it is worth two. Anything else gets the answer alone
           else sound.say(pick(NODS)[R.tourist ? 1 : 0], R.p.voice, 'soft');
-        } else if (m.t === 'say') {
+        } else if (m.t === 'pays') deals(this.f, m.sum);
+        else if (m.t === 'say') {
           line += m.text;
           if (showAt) show();
         } else if (m.t === 'words') {

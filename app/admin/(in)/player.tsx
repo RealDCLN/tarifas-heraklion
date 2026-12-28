@@ -8,7 +8,7 @@ import type { Pass, Player } from '@/lib/player';
 import { FIRST, SIGNS } from '@/src/cities/signs.js';
 import { EVER, EXTREME, MINOR, TERMS, type Term, until } from '@/lib/terms';
 import { NAME } from '@/src/game/fine.js';
-import { STAYS, called } from '@/src/game/bought.js';
+import { GIVES, called } from '@/src/game/bought.js';
 import { ban, bringBack, expel, giveThings, silence } from '../actions';
 import { Columns, Gauge } from './charts';
 import { useEdits } from './only';
@@ -88,7 +88,7 @@ function Buttons({ id, licence, cab, only, done, ...said }: Done) {
         </fieldset>
       ) : gives ? (
         <fieldset className="act gives" aria-label="Τι να μπει στο ταξί">
-          {STAYS.map((t) => { const has = !!cab?.includes(t); return <label key={t}><input type="checkbox" checked={has || gives.includes(t)} disabled={has} onChange={() => pick(gives.includes(t) ? gives.filter((g) => g !== t) : [...gives, t])} /> {called(t)}</label>; })}
+          {GIVES.map((t) => { const has = !!cab?.includes(t); return <label key={t}><input type="checkbox" checked={has || gives.includes(t)} disabled={has} onChange={() => pick(gives.includes(t) ? gives.filter((g) => g !== t) : [...gives, t])} /> {called(t)}</label>; })}
           <div className="act"><button type="button" className="plain" disabled={!gives.length} onClick={() => give(gives)}>Δώστε</button><button type="button" className="plain" onClick={() => pick(null)}>Άκυρο</button></div>
         </fieldset>
       ) : (

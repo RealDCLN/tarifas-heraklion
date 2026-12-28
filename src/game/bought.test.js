@@ -7,7 +7,7 @@ globalThis.location = new URL('http://localhost/?q=light');
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 const kept = {}, CITIES = Object.values(ALL);
 globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => void (kept[k] = v), removeItem: (k) => void delete kept[k] };
-const { Bought, bought, CIGARS, NAMES, PRICES } = await import('./bought.js'), { Fares } = await import('./fares.js');
+const { Bought, bought, called, CIGARS, GIVES, NAMES, PRICES, STAYS } = await import('./bought.js'), { Fares } = await import('./fares.js');
 const { may, offers, SAY, WARES } = await import('./seller.js'), { could, deal, DONE, HINT, LINES, OFFER, OWNERS, PARTS, REPLY, wonders, Workshop } = await import('./workshop.js'), { agrees, Answers } = await import('./answers.js'), dealer = await import('./dealer.js');
 const { Car, PARTS: BETTER, TUNES } = await import('../cab/drive.js');
 
@@ -31,6 +31,14 @@ test('it is there the next time as well, and gone when somebody starts all over'
   assert.deepEqual([[...new Bought().has], kept['tarifas-bought']], [[], undefined]);
   for (const odd of ['{', 'null', '{"has":["yacht","tree"]}']) (kept['tarifas-bought'] = odd), assert.ok([...new Bought().has].every((id) => PRICES[id]));
   again.clear();
+});
+test('what only we give is never offered or counted as something to buy, has a name, and is still there the next time', () => {
+  const b = new Bought();
+  assert.deepEqual([b.given(['potato', 'yacht']), b.given(['potato'])], [['potato'], []]);
+  b.add('gps');
+  assert.deepEqual([[...new Bought().has], b.lasting, called('potato'), called('gps')], [['potato', 'gps'], ['gps', 'potato'], 'Πατατούλα', 'GPS']);
+  assert.ok(!STAYS.includes('potato') && !WARES.includes('potato') && !PRICES.potato && GIVES.includes('potato'));
+  b.clear();
 });
 test('a box of cigars lasts as long as there is one in it, also over shifts, and then he sells the next', () => {
   const b = new Bought();

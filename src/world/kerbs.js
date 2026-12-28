@@ -136,8 +136,8 @@ export function lines(c) {
   return (c.kerbs = out);
 }
 /** Which stones are painted yellow, 1 for each that is: some islands of the avenues, a few corners, and here and there a whole side of a street where nobody parks. It says nothing to whoever drives.
-    known: those of which one knows it (streets.js). */
-export function yellow(c, known = () => false) {
+    known: those of which one knows it (streets.js). isle: what islands.js says of a stone round one of those that it has. */
+export function yellow(c, known = () => false, isle = () => undefined) {
   const all = stones(c), out = new Uint8Array(all.length), S = c.s.cars || NONE, M = c.s.mark || NONE;
   const world = (v, o, size) => Math.floor((v + o) / size);
   for (const [from, to, island] of lines(c)) {
@@ -159,7 +159,7 @@ export function yellow(c, known = () => false) {
       if (q < share) for (let k = i; k < j; k++) out[from + k] = 1;
     }
   }
-  all.forEach((s, k) => known(s) && (out[k] = 1));
+  all.forEach((s, k) => { if (known(s)) out[k] = 1; else { const its = isle(s); if (its !== undefined) out[k] = +its; } });
   return out;
 }
 const ISLANDS = 0.3, CORNERS = 0.035, BUSY = 0.05, QUIET = 0.01;

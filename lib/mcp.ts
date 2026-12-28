@@ -51,7 +51,7 @@ import { sales, sells, testing } from './pay';
 import { LAST24 } from './period';
 import { BACK } from './kept';
 import { UNGIVEN, give, restore } from './saves';
-import { STAYS, called } from '../src/game/bought.js';
+import { GIVES, called } from '../src/game/bought.js';
 import { DAYS, ORDERS, barred, droveIn, named, player, top as ranked } from './player';
 import { voiced } from './prompts';
 import { aired, daily, drop as dropAd, radioAdverts, turnOn } from './radio';
@@ -710,7 +710,7 @@ export const TOOLS: Record<string, Tool> = {
   give_things: tool({
     title: 'Put something into a cab', does: ['giveThings'], ends: true,
     about: 'Gives a player one or more of the things that drivers buy for the cab, for nothing, for instance the GPS that somebody lost through a fault. They cannot be taken away again. All else that they have stays as it is, also in the middle of a shift: a page that is open puts them into the cab within two minutes, any other as soon as it opens. in_the_cab in get_player says what they have.',
-    takes: z.strictObject({ driver: Driver.describe('The short name from get_city, get_player or read_wireless'), things: z.array(z.enum(STAYS as [string, ...string[]])).min(1).max(STAYS.length).describe(STAYS.map((id) => `${id}: ${called(id)}`).join(', ')) }),
+    takes: z.strictObject({ driver: Driver.describe('The short name from get_city, get_player or read_wireless'), things: z.array(z.enum(GIVES as [string, ...string[]])).min(1).max(GIVES.length).describe(GIVES.map((id) => `${id}: ${called(id)}`).join(', ')) }),
     async run({ driver: name, things }) {
       const is = await give(await anybody(name), things);
       if (typeof is === 'string') throw new Refused(UNGIVEN[is]);

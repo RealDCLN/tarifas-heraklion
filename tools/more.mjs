@@ -11,6 +11,7 @@ import { ARCHED, ARCHES, GLASS, LOUVRE, MARBLE, NEO, OFFICE, PUNCHED, ROUGH, SHO
 import { ELLINIKO } from './elliniko.mjs';
 import { FALIRO } from './faliro.mjs';
 import { METRO } from './works.mjs';
+import { OAKA } from './oaka.mjs';
 import { SMYRNI } from './smyrni.mjs';
 import { CORNERS } from './cities/athens-corners.mjs';
 import { archway, balcony, crown, flag, gable, hoods } from './centre.mjs';
@@ -806,6 +807,7 @@ export const MORE = [
   ['Γεννάδειος Βιβλιοθήκη', [1174, -525], ['w5471', 'w5434', 'w5440', 'w5462', 'w5460', 'w5466', 'w5468', 'w5455', 'w5453', 'w5465'], gennadius, 700],
   ...METRO,
   ...CORNERS,
+  ...OAKA,
 ];
 // and houses that stood in what the map already has as a famous building: the tower of the winds
 export const TWICE = [['r11199493', [-683, 145], 12]];

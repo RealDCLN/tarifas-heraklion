@@ -130,6 +130,24 @@ test('one thing at a time: a word at once comes before the answer only to a wild
   sells = true; // they have taken the GPS: that is done at once, and nothing of what the passenger was about to say is heard
   assert.deepEqual([await of({ way: 'take', marks: sane }), said, sent.sells], [[1, 0, 0], ['dealer'], true]);
 });
+test('what the passenger agrees to pay is kept for the receipt, and the server is told of the meter only when it is about paying', async (x) => {
+  x.mock.method(Math, 'random', () => 0);
+  const { t, notes } = set({ think: true }), R = { ...rider('anna'), turns: 1, used: new Set(), shown: 4.7, most: 9, talk: [{ who: 'd', text: 'Χθες είδα έναν.' }] };
+  Object.assign(t, { log: [], tales: [], can: { think: true, quick: true }, ride: () => '', mic: {} });
+  Object.assign(t.f, { ride: R, done: 30, hush: 0, tape: { put() {}, mark() {}, stop() {} }, refusal: { settle() {} }, workshop: { sells: () => false }, facts: () => '', shown: () => 0, show() {}, say() {} });
+  t.g = { hud: { thirst() {}, advice() {} }, sound: { ...t.g.sound, deaf: false, say() {} }, record: { ...t.g.record, session: 's', fault: (...e) => assert.fail(e.join()) } };
+  t.f.g = t.g;
+  let sent;
+  const rows = [{ t: 'quick', reply: true, marks: { absurd: 1, real: 5, taxi: 1 } }, { t: 'pays', sum: 17 }, { t: 'say', text: 'Ορίστε.' }, { t: 'words', line: 'Ορίστε.', other: '' }, { t: 'end' }];
+  globalThis.fetch = async (_, o) => ((sent = JSON.parse(o.body)), new Response(rows.map((r) => JSON.stringify(r) + '\n').join('')));
+  await t.answer(R, 'give', {});
+  assert.deepEqual([sent.money, R.deal], [undefined, undefined], 'a story');
+  t.f.hush = 0; // nobody counts it down here
+  R.talk.push({ who: 'd', text: 'Δεκαεφτά ευρώ μου χρωστάς.' });
+  assert.equal(t.beat({ ...R, turns: 5, left: 10, dist: 900 }, false, false), 'give', 'and no old story now');
+  await t.answer(R, 'give', {});
+  assert.deepEqual([sent.money, R.deal, notes.at(-1), R.talk.at(-1).text], [{ meter: 4.7, owes: 4.7, gives: 50 }, 17, ['haggle', { sum: 17, meter: 4.7 }], 'Ορίστε.']);
+});
 test('everybody has a few things to tell about themselves', () => {
   for (const p of Object.values(CITIES).flatMap(({ talk }) => talk.people)) assert.ok(p.facts.length >= 5 && p.facts.every((f) => f.length <= 120), p.name);
 });

@@ -44,6 +44,7 @@ export const Turn = z.object({
   person: z.object({ name: words(60), about: words(260), woman: z.boolean().optional(), away: z.boolean().optional(), facts: z.array(words(120)).max(3).optional() }), scene: words(700), talk: z.array(line).min(1).max(TALK),
   asked: z.array(words(120)).max(40), rumour: words(90).optional(), map: words(4000).optional(), rhythm: z.enum(RHYTHMS),
   prompt: words(40).optional(), fresh: z.boolean().optional(), sells: z.boolean().optional(), typed: z.boolean().default(false),
+  money: z.object({ meter: num(500), owes: num(500), extra: num(50).optional(), deal: num(500).optional(), gives: num(500).optional() }).optional(), // when they speak of paying (src/game/haggle.js)
   host: z.enum(HOSTS).optional().catch(undefined), // the passenger who says how things are done, and whether the driver has a pass
 });
 export type Turn = z.infer<typeof Turn>;

@@ -144,6 +144,10 @@ export class Rare {
   }
 
   // ---- at the end
+  /** Whether they may pay with something else than money. */
+  trades(R) {
+    return !!GUESTS[R.p.guest].pays;
+  }
   /** The cab has arrived: is there still something to settle? They ask once, and wait for the answer. */
   settles(R) {
     const { f } = this, { pays } = GUESTS[R.p.guest], S = R.rare;

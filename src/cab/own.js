@@ -2,7 +2,7 @@
 import { ROADS } from '#here';
 import { bought } from '../game/bought.js';
 
-const SEEN = { tree: 'trinkets', magnet: 'trinkets', dog: 'trinkets', nuts: 'trinkets', leopard: 'dress', fringe: 'dress', doily: 'dress', lights: 'dress' }; // and which file has it
+const SEEN = { tree: 'trinkets', magnet: 'trinkets', dog: 'trinkets', nuts: 'trinkets', potato: 'trinkets', leopard: 'dress', fringe: 'dress', doily: 'dress', lights: 'dress' }; // and which file has it
 const AGAIN = 20e3; // milliseconds until it asks once more for what did not arrive
 
 export class Own {

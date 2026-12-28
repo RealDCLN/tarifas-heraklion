@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { players, saves } from '../db/schema';
-import { STAYS } from '../src/game/bought.js';
+import { GIVES } from '../src/game/bought.js';
 import { ITEMS, LONGEST, STREETS, purse, worth } from '../src/game/saved.js';
 import { db, rows } from './db';
 import { count } from './guard';
@@ -113,14 +113,14 @@ export const restore = async (player: string) => (await (await db()).update(save
 /** What is in their cab and stays there. null: we have nothing of theirs. */
 export async function things(player: string) {
   const [s] = await (await db()).select({ items: saves.items, moved: saves.moved }).from(saves).where(eq(saves.playerId, player));
-  return !s || s.moved ? null : STAYS.filter((id) => cab(s.items[BOUGHT]).has.includes(id));
+  return !s || s.moved ? null : GIVES.filter((id) => cab(s.items[BOUGHT]).has.includes(id));
 }
 export const UNGIVEN = { has: 'Τα έχει ήδη.', none: 'Δεν έχουμε ακόμα την πρόοδό του. Θα την έχουμε μόλις ανοίξει ξανά το παιχνίδι και κάνει μια κούρσα.' };
 /** Some of these from us, for nothing. Returns those that they did not have. has: they had them all. none: we have nothing of theirs, or not any more, and nowhere to put it. A page that is open hears of it within two minutes, also in the middle of a shift, and goes on writing whatever is new; any other hears of it when it opens. */
 export const give = async (player: string, ids: string[]): Promise<string[] | keyof typeof UNGIVEN> => (await db()).transaction(async (t) => {
   const [is] = await t.select({ items: saves.items, moved: saves.moved }).from(saves).where(eq(saves.playerId, player)).for('update');
   if (!is || is.moved) return 'none';
-  const { has, given } = cab(is.items[BOUGHT]), fresh = STAYS.filter((id) => ids.includes(id) && !has.includes(id));
+  const { has, given } = cab(is.items[BOUGHT]), fresh = GIVES.filter((id) => ids.includes(id) && !has.includes(id));
   if (!fresh.length) return 'has';
   await t.update(saves).set({ items: add(saves.items, { [BOUGHT]: giving(is.items[BOUGHT], [...given, ...fresh]) }) }).where(eq(saves.playerId, player));
   return fresh;

@@ -12,10 +12,10 @@ const LEAF = 0x3a4a26, SPRIG = 3, TALL = [0.86, 0.24], BODY = 0.27, CROWN = 0.17
 const YELLOW = 0xb98d2c, PROFILE = [[0.3, -0.3], [0.3, 0.08], [0.16, 0.34], [0.1, 0.86]]; // the wall: how far its face is from the middle, and how high, from the foot to the top
 const PALM = 4, PALMS = [2280, 3860], APART = 9, YOUNG = [0.64, 0.14]; // the kind of tree, from where to where (z), metres between two, and their size
 
-/** The rails of one piece of the map: { red, green: a hedge, wall: of concrete, pts: [x, z, metres above the ground], first, last: does it begin or end here }. */
+/** The rails of one piece of the map: { red, green: a hedge, wall: of concrete, foot: the colour of its kerb, pts: [x, z, metres above the ground], first, last: does it begin or end here }. */
 export const rails = (i, j) => (GROUND.rails[i + '_' + j] || []).map(([kind, ...v]) => {
   const n = kind & 2 ? 3 : 2, ox = X0 + i * CHUNK, oz = Z0 + j * CHUNK;
-  return { red: !!(kind & 1), green: !!(kind & 16), wall: !!(kind & 32), first: !!(kind & 4), last: !!(kind & 8), pts: Array.from({ length: v.length / n }, (_, k) => [ox + v[k * n] / 100, oz + v[k * n + 1] / 100, n > 2 ? v[k * n + 2] / 100 : 0]) };
+  return { red: !!(kind & 1), green: !!(kind & 16), wall: !!(kind & 32), foot: kind & 64 ? YELLOW : STONE, first: !!(kind & 4), last: !!(kind & 8), pts: Array.from({ length: v.length / n }, (_, k) => [ox + v[k * n] / 100, oz + v[k * n + 1] / 100, n > 2 ? v[k * n + 2] / 100 : 0]) };
 });
 
 /** What a car runs into: [ax, az, bx, bz, from which height, to which], as in spans.js. The steel or the leaves on either side, so that a cab slides along it and not from one palm to the next. */
@@ -88,7 +88,7 @@ const heights = ({ at }) => at.map(([x, , z]) => TALL[0] + TALL[1] * rnd(Math.ro
 
 /** Draws them. quad(four corners, counter-clockwise from the front, its normal, its colour). fine: with the fold of the steel, its back and all sides of the posts. */
 export function draw(i, j, H, fine, quad) {
-  for (const { red, green, wall, pts, first, last } of rails(i, j)) {
+  for (const { red, green, wall, foot, pts, first, last } of rails(i, j)) {
     const way = course(pts, green ? SPRIG : PANEL, H), { n: N, dir, p } = way, tall = green && heights(way);
     const low = dir.map((_, k) => (!green && !wall && ((first && !k) || (last && k === N - 1)) ? DIP : 0));
     for (let k = 0; k < N; k++) {
@@ -105,7 +105,7 @@ export function draw(i, j, H, fine, quad) {
         for (const s of [!k && first && -1, k === N - 1 && last && 1]) if (s) for (let q = 1; q < face.length; q++) quad(p(k, face[q - 1][0] * s, face[q - 1][1]), p(k, -face[q - 1][0] * s, face[q - 1][1]), p(k, -face[q][0] * s, face[q][1]), p(k, face[q][0] * s, face[q][1]), [ux * s, 0, uz * s], YELLOW);
         continue;
       }
-      if (k) strip(0.3, -0.3, 0.27, 0.2, [1, 0], STONE, 0), strip(-0.27, 0.2, -0.3, -0.3, [-1, 0], STONE, 0), strip(0.27, 0.2, -0.27, 0.2, [0, 1], STONE, 0);
+      if (k) strip(0.3, -0.3, 0.27, 0.2, [1, 0], foot, 0), strip(-0.27, 0.2, -0.3, -0.3, [-1, 0], foot, 0), strip(0.27, 0.2, -0.27, 0.2, [0, 1], foot, 0);
       if (green) {
         // only what is seen before its leaves are there (hedges), a little smaller than those
         const [a, b] = [tall[k - 1] - 0.08, tall[k] - 0.08], o = BODY - 0.05, t = CROWN - 0.03, side = (s) => [-uz * s * 0.95, 0.3, ux * s * 0.95];
@@ -143,7 +143,7 @@ export function hedges(P, i, j, H, fine) {
         const [q, r, hq, hr] = s > 0 ? [k - 1, k, a, b] : [k, k - 1, b, a];
         P.quad(p(q, BODY * s, 0.12), p(r, BODY * s, 0.12), p(r, (CROWN + 0.03) * s, hr + 0.07), p(q, (CROWN + 0.03) * s, hq + 0.07), [-uz * s * 0.95, 0.3, ux * s * 0.95], GREEN, tint, SPRIG, 1);
       }
-      P.quad(p(k - 1, CROWN + 0.02, a - 0.02), p(k, CROWN + 0.02, b - 0.02), p(k, -CROWN - 0.02, b - 0.02), p(k - 1, -CROWN - 0.02, a - 0.02), [0, 1, 0], GREEN, 0xc4c2a6, SPRIG, 0.35);
+      P.quad(p(k - 1, CROWN + 0.02, a - 0.02), p(k, CROWN + 0.02, b - 0.02), p(k, -CROWN - 0.02, b - 0.02), p(k - 1, -CROWN - 0.02, a - 0.02), [0, 1, 0], GREEN, 0x9c9e82, SPRIG, 1);
     }
   }
   return { glows: [], spots: [] };

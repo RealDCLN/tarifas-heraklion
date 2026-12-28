@@ -2,10 +2,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toX, toZ, rnd, noise } from '../../../tools/geo.mjs';
+import { shape } from './cuts.js';
 import { ROCKS } from './rocks.js';
 import { mirrored } from '../../world/round.js';
 import { STONE } from '../../world/grain.js';
 import { white } from '../../world/materials.js';
+import { SMALL } from '../../level.js';
 
 const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
 /** A fluted column: narrow facets, slight taper, square capital. */
@@ -114,6 +116,15 @@ function addRocks(scene, city, mats) {
     scene.add(mirrored(m));
     segs.forEach((w) => city.wall(w)); // the car cannot drive into them
   }
+  const { pos, col } = shape(city.H, !SMALL), g = new THREE.BufferGeometry(), c = new THREE.Color();
+  for (let k = 0; k < col.length; k += 3) c.setRGB(col[k], col[k + 1], col[k + 2], THREE.SRGBColorSpace).toArray(col, k);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('glow', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3), 1)); // nobody lights these at night
+  g.computeVertexNormals();
+  const hill = new THREE.Mesh(g, rock);
+  hill.castShadow = hill.receiveShadow = true;
+  scene.add(mirrored(hill));
 }
 
 export function addMonuments(scene, city, mats, modelled) {

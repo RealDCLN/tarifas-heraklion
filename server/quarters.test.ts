@@ -34,8 +34,8 @@ function city(many: number, drivers: Driver[]) {
 }
 
 test('as many quarters as there are processors to spare, and one where there are only two', () => {
-  assert.deepEqual([1, 2, 3, 4, 6, 8, 16].map((n) => quarters(n, true)), [1, 1, 1, 2, 4, 4, 4]);
-  assert.deepEqual([1, 2, 3, 4, 6, 8, 16].map((n) => quarters(n, false)), [1, 1, 1, 1, 1, 2, 2], 'a further city');
+  assert.deepEqual([1, 2, 3, 4, 6, 8, 12, 16, 32].map((n) => quarters(n, true)), [1, 1, 1, 2, 4, 4, 6, 8, 8]);
+  assert.deepEqual([1, 2, 3, 4, 6, 8, 12, 16, 32].map((n) => quarters(n, false)), [1, 1, 1, 1, 1, 2, 3, 4, 4], 'a further city');
 });
 
 test('three quarters: every car is there once, goes over the borders without a jump and without waiting, and the pages notice nothing', { timeout: 180_000 }, async () => {

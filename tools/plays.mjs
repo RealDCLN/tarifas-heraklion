@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { join } from 'node:path';
 import { SIGNS } from '../src/cities/signs.js';
-import { STAYS } from '../src/game/bought.js';
+import { GIVES } from '../src/game/bought.js';
 
 const CHROME = process.env.CHROME || 'google-chrome', PORT = 5191, TALKS = 9335, LOADS = 180e3; // ms at the most until there is a street
 const [, , where = 'both', secs = 60, who = ''] = process.argv;
@@ -94,7 +94,7 @@ async function game(path, { name, q, date, keys, done = 0, all: owns }) {
   };
   const is = async (expression) => { const r = await ask('Runtime.evaluate', { expression, userGesture: true, awaitPromise: true, returnByValue: true }); return r?.exceptionDetails ? void fault(r.exceptionDetails.exception?.description || 'the game stopped') : r?.result?.value; }; // nothing while the page is about to be another one
   await ask('Runtime.enable'), await ask('Page.enable'), await ask('Emulation.setFocusEmulationEnabled', { enabled: true }), await ask('Emulation.setDeviceMetricsOverride', { width: 480, height: 270, mobile: false, deviceScaleFactor: 1 });
-  const has = { ...(done && { tarifas: JSON.stringify({ money: 60 * done, done, good: done, stars: [5] }) }), ...(owns && { 'tarifas-bought': JSON.stringify({ has: STAYS }) }) };
+  const has = { ...(done && { tarifas: JSON.stringify({ money: 60 * done, done, good: done, stars: [5] }) }), ...(owns && { 'tarifas-bought': JSON.stringify({ has: GIVES }) }) };
   await ask('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.clear(), Object.assign(localStorage, ${JSON.stringify(has)})` });
   await ask('Page.navigate', { url: `http://localhost:${PORT}${path}?alone&q=${q}&date=${date}` });
   const end = Date.now() + LOADS;

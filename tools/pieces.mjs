@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 
 Object.assign(globalThis, { localStorage: { getItem: () => null, setItem() {} }, matchMedia: () => ({ matches: false }), location: new URL('http://localhost/?q=light') }); // some of what is read here thinks it is in a page
 const { Flow } = await import('../src/game/flow.js'), { LONG, square, toSteps } = await import('../src/game/pieces.js'), { Nav } = await import('../src/game/nav.js');
-const { FOLDERS, inCity, inPublic, says, whole } = await import('./whole.mjs'), { RIM = {} } = await says('rim-map.js'), { CENTRE, fromSteps, SOUTH } = await import('./geo.mjs'), { FAR = [], FAR_SOUTH = [] } = await says('gone.js'), { LOW = [] } = await says('known.js'), { pack: packed, large, upTo } = await import('../src/world/far.js');
+const { FOLDERS, inCity, inPublic, says, whole } = await import('./whole.mjs'), { RIM = {} } = await says('rim-map.js'), { EMPTY = [] } = await says('edge-map.js'), { CENTRE, fromSteps, pointInRing, SOUTH } = await import('./geo.mjs'), { FAR = [], FAR_SOUTH = [] } = await says('gone.js'), { LOW = [] } = await says('known.js'), { pack: packed, large, upTo } = await import('../src/world/far.js');
 const { CITY } = await import('#here'), { border } = await import('../src/game/south.js');
 const { asksDoor, asksPlace, goes, named: words, town } = await import('../src/game/doors.js'), { called } = await import('../src/game/way.js');
 const { numbers: numbered, pieces: buildings } = await import('./numbers.mjs'), { mapped, trade } = await import('./trade.mjs'), { errands } = await import('./errands.mjs');
@@ -117,12 +117,12 @@ export function houses(all, groups, sheet = CENTRE) {
   }
   return files.set('far', index).set('far.bin', Buffer.concat(first));
 }
-/** Those round the map (tools/beyond.mjs), after the others: nobody sees them from the middle of the city, so all their files come only when somebody is near. sheet: 0 is the centre, 1 the south. */
-export function round(files, all, squares, sheet) {
+/** Those round the map (tools/beyond.mjs), after the others: nobody sees them from the middle of the city, so all their files come only when somebody is near. sheet: 0 is the centre, 1 the south. empty: where none of them stands. */
+export function round(files, all, squares, sheet, empty = []) {
   let from = 0;
-  for (const [of, x0, z0, n] of squares) {
-    const list = Array.from({ length: n }, (_, i) => [...all.subarray((from + i) * 8, (from + i) * 8 + 8)]).sort((a, b) => large(b) - large(a)), index = files.get('far'), k = index.length;
-    from += n;
+  for (const [of, x0, z0, count] of squares) {
+    const list = Array.from({ length: count }, (_, i) => [...all.subarray((from + i) * 8, (from + i) * 8 + 8)]).filter(([x, z]) => !empty.some((r) => pointInRing((x + x0) / 5, (z + z0) / 5, r))).sort((a, b) => large(b) - large(a)), index = files.get('far'), k = index.length, n = list.length;
+    from += count;
     if (of !== sheet) continue;
     const ends = [0, 1].map((j) => list.reduce((m, b) => Math.max(m, b[j]), 0));
     index.push([x0, z0, x0 + ends[0], z0 + ends[1], n, ...[0, 1, 2].map((l) => put(files, `far/${k}_${l}`, packed(list.slice(upTo(n, l - 1), upTo(n, l)))))]);
@@ -136,7 +136,8 @@ if (process.argv[1] === import.meta.filename) {
   const began = performance.now(), to = pathToFileURL(inPublic('pieces/')), [more, moreSouth, squares] = ['more', 'more-south', 'beyond'].map((n) => JSON.parse(own(`${n}.json`) || '[]'));
   for (const l of [...more, ...moreSouth]) for (const p of l.parts) p[8].forEach(fromSteps);
   const numbers = (b) => new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), beyond = squares.length ? numbers(own('beyond.bin')) : [], { graph, places, stops } = whole();
-  const far = (name, sheet) => round(houses(numbers(raw('far.bin', name)), read('far', name), sheet), beyond, squares, sheet === SOUTH ? 1 : 0);
+  const empty = EMPTY.map((r) => { fromSteps(r); return Array.from({ length: r.length / 2 }, (_, k) => [r[k * 2] / 10, r[k * 2 + 1] / 10]); });
+  const far = (name, sheet) => round(houses(numbers(raw('far.bin', name)), read('far', name), sheet), beyond, squares, sheet === SOUTH ? 1 : 0, empty);
   const files = new Map([...cut(graph, places, stops), ...famous(read('landmarks'), more, SOUTH ? [...read('landmarks', 'south'), ...moreSouth] : []), ...far('map', CENTRE)]);
   if (SOUTH) for (const [k, v] of far('south', SOUTH)) files.set(/^far(\.bin)?$/.test(k) ? `notia/${k}` : k, v); // the folder keeps its name: pages that are open ask for it
   const rim = own('rim.bin'); // houses that the map was made without: tools/rim.mjs
