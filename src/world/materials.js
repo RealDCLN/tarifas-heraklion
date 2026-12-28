@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { LOOK } from '#look';
 import { watchRings } from './rings.js';
-import { oneSun, RINGS } from './sun.js';
+import { FIRST, oneSun, PER_DOT, RINGS } from './sun.js';
+import { dullBeam, lessLight, PANES, wall } from './brief.js';
 import { lowBeam } from './headlights.js';
 import { turned } from './slivers.js';
 import { CSM } from 'three/examples/jsm/csm/CSM.js';
@@ -10,22 +11,28 @@ import { noises, facadeTextures, surfaceTextures, propTextures, leafTexture, noi
 import { NEW } from '../look.js';
 import { layer } from './grounds.js';
 import { loadPhotos, photographed, streetSheet, leafPhotos, FACED, GROUND_SIZE, WALL_SIZE } from './photo.js';
-import { LEVEL, LEVELS, SMALL } from '../level.js';
+import { LEVEL, LEVELS, LIGHT, SMALL } from '../level.js';
 import { ambient, AMBIENT_GLSL } from './ambient.js';
 import { roads, ROAD_GLSL } from './roads.js';
 import { SHELTERS, STEP } from './posters.js';
 import { FRONTS, HOMELY, OLD, PIC } from './quarters.js';
 import { adverts, hangAdverts } from './ads.js';
 import { PLATE } from './plates.js';
+import { UNLIT } from './portrait.js';
 import { COLD } from './rooms.js';
+import { SEEN_GLSL } from './seen.js';
 import { roundU, ROUND_GLSL } from './round.js';
 import { SANE } from '../picture/quad.js';
 import { grain, grainTexture, BARK, CAST, METAL, PEEL, STONE } from './grain.js';
+
+/** The lowest levels say it in fewer words: brief.js. */
+const BRIEF = NEW && LIGHT;
 
 /** Uniforms shared by every material; the sky updates them. */
 export const U = {
   night: { value: 0 },
   time: { value: 0 },
+  rich: { value: BRIEF ? 0 : 1 }, // 0 on the lowest levels, where a dot does without what takes it many looks at a photograph: windows that sit back in their walls (up to fifty), and ground that never repeats
   noise: { value: null },
   wet: { value: 0 }, // how wet surfaces are, 0..1
   rain: { value: 0 }, // how hard it is raining now, 0..1
@@ -44,6 +51,7 @@ export const U = {
   edge: { value: new THREE.Vector4(0, 0, 600, 800) }, // where the cab is, and from how many metres to how many a tree and whatever stands along the street fades away: see EDGE
   trunk: { value: new THREE.Vector4(0, 0, 290, 380) }, // the same for trunks
   fresh: { value: [0, 1, 2].map(() => new THREE.Vector3(0, 0, 1)) }, // the pieces of the city whose details came last: where they are, and how much of them is there already: see FRESH
+  tall: { value: 720 }, // of how many rows of pixels the picture of the street is made
   turn: { value: 0 }, // grain that changes with every picture, where pictures are put together; 0 elsewhere
 };
 
@@ -53,6 +61,8 @@ const GLSL_HASH = /* glsl */ `
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 `;
 
+/** Whether the picture is put together from many (picture/rebuild.js), which takes the grain out of whatever is worked out at a few places only. */
+const MANY = NEW && !!LEVELS[LEVEL].fine;
 const { contact = 0, round = 0 } = NEW ? LEVELS[LEVEL] : {};
 const LAST = 'uniform sampler2D prevDepth; uniform mat4 prevVP; uniform vec2 clip; uniform float uTurn;\n';
 /** The last few centimetres of every shadow, too fine for the shadow maps: a short walk towards the sun through the depth of the last picture. */
@@ -115,7 +125,11 @@ export function cascades(scene, camera, shadowMapSize) {
     lightDirection: new THREE.Vector3(-1, -1, 0).normalize(), lightMargin: 260, lightFar: 1200, shadowBias: -0.0002,
   });
   csm.fade = true;
-  THREE.ShaderChunk.lights_fragment_begin = oneSun(THREE.ShaderChunk.lights_fragment_begin); // where CSM has put its own
+  THREE.ShaderChunk.lights_fragment_begin = oneSun(THREE.ShaderChunk.lights_fragment_begin, SMALL); // where CSM has put its own
+  if (LIGHT) {
+    THREE.ShaderChunk.lights_fragment_begin = dullBeam(THREE.ShaderChunk.lights_fragment_begin);
+    THREE.ShaderChunk.lights_physical_pars_fragment = lessLight(THREE.ShaderChunk.lights_physical_pars_fragment);
+  }
   THREE.ShaderChunk.lights_pars_begin = lowBeam(THREE.ShaderChunk.lights_pars_begin);
   THREE.ShaderChunk.defaultnormal_vertex = turned(THREE.ShaderChunk.defaultnormal_vertex);
   watchRings(csm);
@@ -131,6 +145,7 @@ export async function makeMaterials(csm) {
       moves: it does not stand where the last picture had it, so it cannot look itself up there. */
   function lit(name, material, patch, { relief, moves } = {}) {
     csm.setupMaterial(material);
+    delete material.defines.PHYSICAL; // paint that throws back more or less than glass does, or in a colour: nobody out here has any (ior, specularIntensity and specularColor stay as they are), and asking cost each dot of a car 120 trips to memory on a small card
     const base = material.onBeforeCompile;
     material.onBeforeCompile = (shader, renderer) => {
       base(shader, renderer);
@@ -150,10 +165,11 @@ export async function makeMaterials(csm) {
       shader.uniforms.uLampFar = lamplight.far;
       shader.uniforms.uLampEye = lamplight.eye;
       shader.uniforms.uLampOn = U.night;
+      if (SMALL) shader.vertexShader = PER_DOT.vertex(shader.vertexShader);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + (NEW ? '#define PHOTO\n' : '') + LAMP_GLSL + (NEW ? AMBIENT_GLSL : '') + LAST + SANE + (contact && !moves ? CONTACT_GLSL : '') + (round ? ROUND_GLSL : ''))
+        .replace('#include <common>', '#include <common>\n' + (NEW ? '#define PHOTO\n' : '') + (BRIEF ? '#define BRIEF\n' : '') + LAMP_GLSL + (NEW ? AMBIENT_GLSL : '') + LAST + SANE + (contact && !moves ? CONTACT_GLSL : '') + (round ? ROUND_GLSL : ''))
         // the grain in soft shadows changes from picture to picture, and is gone once they are put together
-        .replace('#include <shadowmap_pars_fragment>', THREE.ShaderChunk.shadowmap_pars_fragment.replaceAll('interleavedGradientNoise( gl_FragCoord.xy )', 'interleavedGradientNoise( gl_FragCoord.xy + uTurn )') + RINGS)
+        .replace('#include <shadowmap_pars_fragment>', (SMALL ? PER_DOT.pars : String)(THREE.ShaderChunk.shadowmap_pars_fragment).replaceAll('interleavedGradientNoise( gl_FragCoord.xy )', 'interleavedGradientNoise( gl_FragCoord.xy + uTurn )') + RINGS)
         .replace('#include <opaque_fragment>', `
           if (uLampOn > .01) outgoingLight += diffuseColor.rgb * fLampK${NEW ? ' * (1. - aBore)' : ''} * lampLight(cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz, normalize((vec4(normal, 0.) * viewMatrix).xyz));
           #include <opaque_fragment>`)
@@ -168,6 +184,11 @@ export async function makeMaterials(csm) {
               #endif
           #endif
           gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(1e3));`);
+      // the shadow before all else, or for what has holes, once it is known that there is something: see FIRST
+      if (SMALL) {
+        const holes = material.alphaTest > 0;
+        shader.fragmentShader = shader.fragmentShader.replace(...(holes ? ['#include <alphahash_fragment>', FIRST + '\n#include <alphahash_fragment>'] : ['vec4 diffuseColor = vec4( diffuse, opacity );', FIRST + '\nvec4 diffuseColor = vec4( diffuse, opacity );']));
+      }
       if (round) Object.assign(shader.uniforms, roundU);
       if (contact && !moves) {
         shader.uniforms.uReach = U.reach;
@@ -210,7 +231,7 @@ export async function makeMaterials(csm) {
           }
           #endif`);
       }
-      if (LEVELS[LEVEL].fine && NEW) finer(shader);
+      if (MANY) finer(shader);
     };
     material.customProgramCacheKey = () => name;
     material.userData.moves = !!moves;
@@ -229,6 +250,7 @@ export async function makeMaterials(csm) {
   // ------------------------------------------------------------ building facades and roofs
   const building = lit('building', new THREE.MeshStandardMaterial({ envMapIntensity: 1, shadowSide: NEW ? THREE.DoubleSide : null, defines: NEW ? { STANDARD: '', AMBIENT_READ: '' } : { STANDARD: '' } }), (s) => {
     s.uniforms.uAwake = U.awake;
+    s.uniforms.uRich = U.rich;
     s.uniforms.tFacade = { value: facade.map };
     s.uniforms.tFacadeMat = { value: facade.mat };
     if (photo) Object.assign(s.uniforms, wallUniforms, { tSheet: { value: sheet } });
@@ -252,7 +274,7 @@ export async function makeMaterials(csm) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         precision highp sampler2DArray;
-        uniform sampler2DArray tFacade, tFacadeMat; uniform sampler2D tNoise; uniform float uNight, uWet, uDay, uAwake; uniform vec3 uSun;
+        uniform sampler2DArray tFacade, tFacadeMat; uniform sampler2D tNoise; uniform float uNight, uWet, uDay, uAwake, uRich; uniform vec3 uSun;
         varying vec2 vB; varying vec3 vWP; varying vec3 vWN;
         flat varying vec4 vInfo; flat varying vec4 vBal, vTint, vWare;
         ${GLSL_HASH}
@@ -272,9 +294,26 @@ export async function makeMaterials(csm) {
             vec2 k = box.zw / size / 8.; u.y = 1. - u.y;
             return textureGrad(tSheet, (box.xy + u * box.zw) / 8., gx * k, gy * k);
           }
+          /** How much of it there is in a part of town, thickest round Exarchia. */
+          float sprayed(int part) {
+            return part == 1 ? 2.3 : part == 2 ? .04 : part == 3 ? .16 : part == 4 ? .62 : part == 9 ? .05 : part == 10 ? .34 : part > 4 ? .15 : mix(.28, 1., smoothstep(1300., 350., length(vWP.xz - vec2(250., -950.))));
+          }
+          /** One of the five things a bay of wall may carry, if it does: a piece, two tags, two posters. at: metres from the middle of the bay, h: its own number. */
+          vec4 spray(int i, vec2 at, float wide, float hood, float h, bool narrow, vec2 gx, vec2 gy) {
+            if (h > hood * (i == 0 ? .34 : i == 1 ? .74 : i == 2 ? .6 : i == 3 ? .5 : .42) || narrow && i > 2) return vec4(0.);
+            float a = fract(h * 317.), b = fract(h * 1713.), c = fract(h * 5531.), e = fract(h * 9173.), col4 = floor(a * 3.999), w; vec4 box; vec2 o;
+            if (i == 0) { box = vec4(col4 * 2., 2., 2., 1.); w = min(wide * .92, 2.9); o = vec2((b - .5) * .3, 1.2); }
+            else if (i < 3) { box = vec4(col4 * 2., c < .4 ? 0. : c < .75 ? 1. : 3., 2., 1.); w = i == 1 ? 1. + .9 * b : .5 + .5 * b; o = vec2((e - .5) * max(wide - w, 0.), i == 1 ? .8 + .9 * fract(e * 7.) : .6 + 1.5 * fract(e * 7.)); }
+            else { box = vec4(floor(a * 7.999), c < .5 ? 4. : 5., 1., 1.); w = 1. + .15 * b; o = vec2((e - .5) * max(wide - .8, 0.), 1.45 + .3 * b); }
+            vec4 k = stuck(at - o, i < 3 ? vec2(w, w * .5) : vec2(w), box, gx, gy);
+            k.a *= i < 3 ? .74 + .22 * b : .97;
+            return k;
+          }
         #endif
+        ${SEEN_GLSL}
         ${LOOK.folk ? 'int wareAt(float x);\n        ' : ''}int pickLayer(vec2 c, float seed, int style, int flag, float levels, int part) {
           if (flag == 0 || c.y < 0. || c.y >= levels) return 0;
+          if (vBal.w > 199.5) return int(vBal.w + .5) - 200; // a front from a photograph: forced in portrait.js
           float col = h21(vec2(c.x * 1.37 + seed, seed * .73 + 3.));
           float cell = h21(c * 1.31 + seed * 1.7);
           float bld = h21(vec2(seed * 1.91, 7.));
@@ -388,12 +427,12 @@ export async function makeMaterials(csm) {
           }
           return vec4(c, p.z);
         }`)
-      .replace('#include <map_fragment>', `
+      .replace('#include <map_fragment>', BRIEF ? wall(SHOP, LOOK.folk?.colour(FOLK)) : `
         fGlow = vec3(0.);
         #ifdef PHOTO
           ambientAt(vWP, vWN);
         #endif
-        int style = int(vInfo.y + .5), flag = int(vInfo.z + .5);
+        int style = styleOf(vInfo), flag = flagOf(vInfo); ivec4 known = seenOf(vInfo);
         float seed = vInfo.x;
         vec4 big = texture2D(tNoise, vec2(vWP.x + vWP.z, vWP.y * .6) * .031 + seed * .17);
         #ifdef PHOTO
@@ -427,11 +466,11 @@ export async function makeMaterials(csm) {
           fNormal = vWN;
         } else {
           vec2 cell = floor(vB), f = fract(vB);
-          int part = int(vTint.w * .25), layer = pickLayer(cell, seed, style, flag, vInfo.w, part);
+          int part = int(vTint.w * .25), layer = fitting(pickLayer(cell, seed, style, flag, vInfo.w, part), known);
           vec2 gx = dFdx(vB), gy = dFdy(vB);
           vec3 T = vec3(vWN.z, 0., -vWN.x), toP = vWP - cameraPosition, Vw = normalize(toP);
           vec3 v = vec3(dot(Vw, T), Vw.y, max(-dot(Vw, vWN), .02)); // z points into the wall
-          float near = layer == 0 ? 0. : 1. - smoothstep(48., 72., length(toP)), hgt = .6;
+          float inside = layer == 0 ? 0. : 1. - smoothstep(48., 72., length(toP)), near = inside * uRich, hgt = .6; // inside: there are rooms behind the panes
           fId = h21(cell * 1.7 + seed); vec2 flat0 = f;
           if (near > 0.) {
             // walk the view ray down into the relief, so frames and glass really sit back in the wall
@@ -489,7 +528,9 @@ export async function makeMaterials(csm) {
           // most walls are only a little dirty; what is left to rot is mostly found where nobody has the money
           float age = layer == 23 ? 1. : clamp(pow(h21(vec2(seed, 31.)), 4.2 - 2.3 * rough) * mix(.66, 1.18, rough), 0., 1.);
           if (style == 1 && vBal.w > .5 && vBal.w < 1.5) age = 1.;
-          if (style == 4) age *= .3; // the parish sees to it
+          if (style == 4 || vBal.w > 199.5) age *= .3; // the parish sees to it
+          float worn = vWare.w > vWare.x && (flag == 0 || vB.y > 1.001) ? vWare.w / 255. : 0.; // as the photographs show it: portrait.js
+          age = max(age, worn);
           #ifdef PHOTO
             // the wall itself: photographed render, concrete or stone, in the building's own colour
             vec4 wm = vec4(0., 0., .8, .5); float own = 0.;
@@ -499,11 +540,12 @@ export async function makeMaterials(csm) {
               if (plaster > .02) {
                 int face = style == 1 || style == 4 ? (pick < .6 ? 3 : 2) : style == 3 || style == 5 ? 6 : pick < .44 ? 0 : pick < .66 ? 1 : pick < .86 ? 2 : 3;
                 if (flag == 0 && style != 1 && style != 4 && h21(vec2(seed, 23.)) < .45) face = 6;
+                if (vBal.w > 199.5) face = 0; // photographed walls are rendered, and cleaner than chance would have them
                 bool clad = style == 7 || vB.y < 1. && flag == 1 && style != 1 && style != 4 && vInfo.w > 1. && h21(vec2(seed, 22.)) < (part == 2 || part == 9 ? .95 : .42);
                 ${FACED ? `
                 // faced from the street up: offices in stone, blocks of the seventies in brick or mosaic, ministries in bare concrete. The numbers go on from WALL in photo.js
                 float z = h21(vec2(seed, 25.)); int faced = -1;
-                if (flag == 1) {
+                if (flag == 1 && vBal.w < 199.5) { // of a photographed wall one knows what it is of
                   if (style == 2) faced = z < .26 ? 7 : z < .36 ? 17 : z < .44 ? 15 : z < .54 ? 18 : -1;
                   else if (style == 5) faced = z < .35 ? 18 : z < .45 ? 16 : -1;
                   else if (style == 3) faced = z < .2 ? 16 : z < .35 ? 17 : -1;
@@ -535,7 +577,7 @@ export async function makeMaterials(csm) {
                     col = mix(col, w2, bad * .85); wm = mix(wm, m2, bad);
                   }
                   // side walls that were never rendered, because the house next door was going to hide them: hollow bricks in a frame of concrete
-                  if (flag == 0 && (style == 0 || style == 2) && vB.y > 0. && h21(vec2(seed, 29.)) < .44 * pow(clamp(rough, 0., 1.), 2.)) {
+                  if (flag == 0 && (style == 0 || style == 2) && vBal.w < 199.5 && vB.y > 0. && h21(vec2(seed, 29.)) < .44 * pow(clamp(rough, 0., 1.), 2.)) {
                     float w = max(length(qx), length(qy)), frame = max(step(abs(mod(vB.x * 3.1 + .16, 4.6) - .16), .17), step(.86, f.y));
                     vec2 br = q / vec2(.21, .115); br.x += .5 * mod(floor(br.y), 2.);
                     vec2 id = floor(br), e = (.5 - abs(fract(br) - .5)) * vec2(.21, .115);
@@ -548,7 +590,7 @@ export async function makeMaterials(csm) {
                 // roller shutters and timber keep their paint, with the photograph's dents, rust and grain
                 if (layer == 14 || layer == 8) {
                   vec3 ph = shot(11, q, qx, qy, wm) * 2.; float tone = h21(vec2(seed, 33.));
-                  col = layer == 14 ? ph * mix(vec3(.36, .37, .37), tone < .5 ? vec3(.50, .49, .45) : tone < .75 ? vec3(.30, .34, .30) : vec3(.44, .36, .27), .7) : t.rgb * mix(vec3(1.), ph, .85);
+                  col = layer == 14 ? ph * (known.x > 0 ? slats(known.x) : mix(vec3(.36, .37, .37), tone < .5 ? vec3(.50, .49, .45) : tone < .75 ? vec3(.30, .34, .30) : vec3(.44, .36, .27), .7)) : t.rgb * mix(vec3(1.), ph, .85);
                   own = layer == 14 ? 1. : .5;
                 } else if (layer == 9 || layer == 11 || layer == 15 || layer == 20 || layer == 10 || layer == 19${LOOK.folk ? ` || layer >= ${FOLK}` : ''}) {
                   vec3 ph = shot(12, q, qx, qy, wm); col *= mix(1., dot(ph, vec3(.35, .5, .15)) / .13, .45); wm.xy *= .5;
@@ -558,20 +600,13 @@ export async function makeMaterials(csm) {
           #endif
           #ifdef PHOTO
             // tags, pieces and posters, thickest round Exarchia
-            float hood = part == 1 ? 2.3 : part == 2 ? .04 : part == 3 ? .16 : part == 4 ? .62 : part == 9 ? .05 : part == 10 ? .34 : part > 4 ? .15 : mix(.28, 1., smoothstep(1300., 350., length(vWP.xz - vec2(250., -950.)))), inky = 0.;
-            if (vB.y > 0. && vB.y < 1. && vInfo.w > 1. && style != 7 && style != 3 && style != 4 && fPane < .5 && (layer == 14 || layer == 8 || layer == 0 || flag == 0 || part == 1)) {
+            float hood = sprayed(part), inky = 0.;
+            if (vB.y > 0. && vB.y < 1. && vInfo.w > 1. && style != 7 && style != 3 && style != 4 && fPane < .5 && (layer == 14 || layer == 8 || layer == 0 || flag == 0 || part == 1 || known.z > 3)) {
               vec2 wx = vec2(dot(dpx, T), dpx.y), wy = vec2(dot(dpy, T), dpy.y);
               float wide = clamp((length(vec2(wx.x, wy.x)) + 1e-6) / (length(vec2(dbx.x, dby.x)) + 1e-6), 1.5, 6.);
               vec2 at = vec2((flat0.x - .5) * wide, vB.y * 4.1);
               for (int i = 0; i < 5; i++) {
-                float h = h21(vec2(cell.x * 3.1 + float(i) * 17.3, seed + float(i) * 5.7)), p = hood * (i == 0 ? .34 : i == 1 ? .74 : i == 2 ? .6 : i == 3 ? .5 : .42);
-                if (h > p) continue;
-                float a = fract(h * 317.), b = fract(h * 1713.), c = fract(h * 5531.), e = fract(h * 9173.), col4 = floor(a * 3.999), w; vec4 box; vec2 o;
-                if (i == 0) { box = vec4(col4 * 2., 2., 2., 1.); w = min(wide * .92, 2.9); o = vec2((b - .5) * .3, 1.2); }
-                else if (i < 3) { box = vec4(col4 * 2., c < .4 ? 0. : c < .75 ? 1. : 3., 2., 1.); w = i == 1 ? 1. + .9 * b : .5 + .5 * b; o = vec2((e - .5) * max(wide - w, 0.), i == 1 ? .8 + .9 * fract(e * 7.) : .6 + 1.5 * fract(e * 7.)); }
-                else { if (layer == 8) continue; box = vec4(floor(a * 7.999), c < .5 ? 4. : 5., 1., 1.); w = 1. + .15 * b; o = vec2((e - .5) * max(wide - .8, 0.), 1.45 + .3 * b); }
-                vec4 k = stuck(at - o, i < 3 ? vec2(w, w * .5) : vec2(w), box, wx, wy);
-                k.a *= i < 3 ? .74 + .22 * b : .97;
+                vec4 k = spray(i, at, wide, known.z > 0 ? sprayed(known, i) : hood, h21(vec2(cell.x * 3.1 + float(i) * 17.3, seed + float(i) * 5.7)), layer == 8, wx, wy);
                 col = mix(col, k.rgb * .92, k.a); inky = max(inky, k.a * (i < 3 ? .5 : 1.));
               }
             }
@@ -584,6 +619,7 @@ export async function makeMaterials(csm) {
           float scab = smoothstep(.60, .64, texture2D(tNoise, vec2(vWP.x + vWP.z, vWP.y) * .043 + seed * .37).g) * step(.62, old) * plaster;
           grime *= 1. - .2 * scab;
           if (flag == 0) grime *= .94 + .1 * big.g;
+          grime *= 1. - .5 * worn * plaster * smoothstep(.36, .62, big.r * .6 + streak * .4); // soot
           grime *= mix(.72, 1., smoothstep(-.02, .35, vB.y));
           #ifdef PHOTO
             {
@@ -622,7 +658,7 @@ export async function makeMaterials(csm) {
           if (!shop && !office && !hall) lamp = kind < .2 ? vec3(.92, 1., .94) : kind > .93 ? vec3(.36, .52, 1.) * .8 : lamp;
           lamp *= hall ? .7 : mix(shop ? .5 : office ? .18 : .4, 1., pow(h21(whose * 1.7 + 21.), 1.5));
           if (fPane > .01) {
-            vec4 in3 = near > 0. ? shop ? shopRoom(f, v, cell.x, ware, max(-dot(toP, vWN), .4) / 3.1, gx, gy) : room(f, normalize(v), fId * 97., office, lobby) : vec4(.42, .36, .29, .7);
+            vec4 in3 = inside > 0. ? shop ? shopRoom(f, v, cell.x, ware, max(-dot(toP, vWN), .4) / 3.1, gx, gy) : room(f, normalize(v), fId * 97., office, lobby) : vec4(.42, .36, .29, .7);
             #ifdef PHOTO
               // rooms are lit by what comes in at the window; shops keep their lamps on all day
               vec3 dayIn = ambK > .5 ? ambientE(vWN) * .3183 * (shop ? .5 : .6) : vec3((shop ? .15 : .26) * uDay);
@@ -644,8 +680,9 @@ export async function makeMaterials(csm) {
           fLampK = fCave;
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fRough;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(fNormal, 0.)).xyz);')
-      .replace('#include <aomap_fragment>', `
+      .replace('#include <aomap_fragment>', BRIEF ? PANES : `
         reflectedLight.directDiffuse *= mix(1., fLit, uDay);
         reflectedLight.directSpecular *= mix(1., fLit, uDay);
         reflectedLight.indirectDiffuse *= fCave;
@@ -674,6 +711,7 @@ export async function makeMaterials(csm) {
   const ground = lit('ground', new THREE.MeshStandardMaterial(), (s) => {
     s.uniforms.tSurf = { value: surface.map };
     s.uniforms.tSurfMat = { value: surface.mat };
+    s.uniforms.uRich = U.rich;
     s.uniforms.uScale = { value: (photo ? GROUND_SIZE : SURF_SCALE).map((v) => 1 / v) };
     s.uniforms.prevColor = U.prevColor;
     if (photo) Object.assign(s.uniforms, roads.uniforms);
@@ -682,13 +720,13 @@ export async function makeMaterials(csm) {
         attribute float layer; flat varying int vLayer; varying vec3 vWP; varying vec3 vWN;
         ${photo ? 'attribute float turn; flat varying float vTurn;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vLayer = int(layer + .5); vWP = (modelMatrix * vec4(position, 1.)).xyz; vWN = normal; ${photo ? 'vTurn = turn * 1.5708; if (vLayer == 12) { vLayer = 9; vTurn = 10. + turn * 3.14159; } // the strip for the blind: see paving.js\n        if (vLayer == 13) { vLayer = 9; vTurn -= 12.56637; } // a painted kerb: see kerbs.js' : ''}
+        vLayer = int(layer + .5); vWP = (modelMatrix * vec4(position, 1.)).xyz; vWN = normal; ${photo ? 'vTurn = turn * 1.5708; if (vLayer == 12) { vLayer = 9; vTurn = 10. + turn * 3.14159; } // the strip for the blind: see paving.js\n        if (vLayer == 13) { vLayer = 9; vTurn -= 12.56637; } // a painted kerb: see kerbs.js\n        if (vLayer > 20) { vTurn += float(vLayer - 20) * 12.56637; vLayer = 1; } // slabs of another colour: see streets.js' : ''}
       `);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         precision highp sampler2DArray;
         uniform sampler2DArray tSurf, tSurfMat; uniform sampler2D tNoise; uniform float uScale[${photo ? 12 : 10}]; uniform float uNight; uniform float uTime; uniform float uDay;
-        uniform float uWet, uRain; uniform sampler2D prevColor;
+        uniform float uWet, uRain, uRich; uniform sampler2D prevColor;
         flat varying int vLayer; varying vec3 vWP; varying vec3 vWN; vec3 fNormal; float fRough; vec3 fGlow; float fWater;
         ${GLSL_HASH}
         #ifdef PHOTO
@@ -697,7 +735,9 @@ export async function makeMaterials(csm) {
           vec4 loose(int l, vec2 p, vec2 gx, vec2 gy, out vec4 mm) {
             float k = uScale[l], n = texture2D(tNoise, p * .061).b;
             vec3 a = vec3(p * k, float(l)), b = vec3(vec2(p.y, -p.x) * k * .91 + .37, float(l));
-            vec4 ma = textureGrad(tSurfMat, a, gx * k, gy * k), mb = textureGrad(tSurfMat, b, vec2(gx.y, -gx.x) * k, vec2(gy.y, -gy.x) * k);
+            vec4 ma = textureGrad(tSurfMat, a, gx * k, gy * k);
+            if (uRich < .5) { ma.xy = ma.xy * 2. - 1.; mm = ma; return textureGrad(tSurf, a, gx * k, gy * k); }
+            vec4 mb = textureGrad(tSurfMat, b, vec2(gx.y, -gx.x) * k, vec2(gy.y, -gy.x) * k);
             float f = smoothstep(.44, .56, n + (mb.a - ma.a) * .12);
             ma.xy = ma.xy * 2. - 1.; mb.xy = mb.xy * 2. - 1.; mb.xy = vec2(mb.y, -mb.x);
             mm = mix(ma, mb, f);
@@ -719,7 +759,9 @@ export async function makeMaterials(csm) {
             #ifndef LITE
               if (worn > .01) { vec4 c2 = loose(11, p, gx, gy, m2); c = mix(c, c2.rgb, worn); mm = mix(mm, m2, worn); }
             #endif
-            if (split > .01) { vec4 c2 = loose(10, p, gx, gy, m2); c = mix(c, c2.rgb, split); mm = mix(mm, m2, split); }
+            #ifndef BRIEF
+              if (split > .01) { vec4 c2 = loose(10, p, gx, gy, m2); c = mix(c, c2.rgb, split); mm = mix(mm, m2, split); }
+            #endif
             float age = h21(vec2(rId, 7.)), rough = mix(.74, .95, mm.z);
             c = mix(vec3(dot(c, vec3(.3, .6, .1))), c, .45) * vec3(1.01, 1., .985) * mix(.95, mix(.70, 1.04, age), rOn) * (.56 + .2 * a.r + .18 * b.g);
             #ifndef LITE
@@ -750,15 +792,18 @@ export async function makeMaterials(csm) {
             c *= 1. + rOn * .10 * (1. - track - drip);
             c *= 1. - track * (.17 + .16 * b.r) * (1. - .5 * fresh); rough -= track * (.10 + .20 * stone);
             c *= 1. - drip * (.12 + (.16 + .34 * rStop) * blot) * vec3(.94, 1., 1.06); rough -= drip * blot * (.08 + .2 * rStop);
+            #ifndef BRIEF // drops of oil
             if (px < .05) {
               vec2 g = floor(p / .31), q = (fract(p / .31) - .3 - .4 * vec2(h21(g + 3.), h21(g + 4.))) * .31; float r = .012 + .05 * h21(g + 6.) * h21(g + 7.);
               c *= 1. - .6 * step(h21(g + 5.), drip * (.10 + .55 * rStop)) * smoothstep(r + px, r - px * .5, length(q));
             }
+            #endif
             float stain = smoothstep(.62, .8, b.r); c *= 1. - .16 * stain; rough -= .08 * stain;
             c = mix(c, vec3(.017, .016, .015), tar * .9); rough = mix(rough, .6, tar); mm.xy *= 1. - .7 * tar;
             // dust and grit wash up against the kerb
             float dust = rOn * smoothstep(1.15, .05, rK + (n.r - .5) * .9 + (n.b - .5) * .5) * (.35 + .5 * b.g);
             c = mix(c, vec3(.205, .182, .148) * (.7 + .6 * mm.a), dust * .75); rough = mix(rough, .97, dust);
+            #ifndef BRIEF
             // covers and drains
             i = vec2(floor(rS / 32.), rId + 40.); h = h21(i + 1.); float half_ = rK + abs(rD);
             if (rOn > .5 && px < .2) {
@@ -776,12 +821,13 @@ export async function makeMaterials(csm) {
                 c = mix(c, vec3(.062, .056, .05) * (.7 + .6 * n.g), iron); c *= 1. - iron * .93 * slot; rough = mix(rough, mix(.55, 1., slot), iron); mm.xy *= 1. - iron; aIron = max(aIron, iron);
               }
             }
+            #endif
             mm.z = clamp(rough, .3, 1.); mm.xy *= 1. - .35 * track;
             return c;
           }${LOOK.setts ? LOOK.setts.GLSL : ''}
         #endif
-        /** Noise without clumps, which the eye takes for a soft blur. */
-        float even(float k) { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + k + fract(uTime) * 59., vec2(.06711056, .00583715)))); }
+        /** Noise without clumps, which the eye takes for a soft blur once the picture is put together from many. Where it is not, half of all: the same dots would stand on the lens while the street goes by. */
+        float even(float k) { return ${MANY ? 'fract(52.9829189 * fract(dot(gl_FragCoord.xy + k + uTurn, vec2(.06711056, .00583715))))' : '.5'}; }
         vec2 ripple(vec2 p, float t) {
           vec2 g = floor(p), f = fract(p) - .5;
           float h = h21(g), ph = fract(t + h);
@@ -791,31 +837,36 @@ export async function makeMaterials(csm) {
         }
         // Reflection of last frame's image, marched through its depth buffer.
         vec4 streetMirror(vec3 p, vec3 r, float rough) {
-          float t = .35, dt = .35;
-          float jit = even(5.);
-          t += dt * jit;
+          float t = .35, dt = .35, last = 0., over = 0.; vec2 uv; bool hit = false;
+          t += dt * even(5.);
           for (int i = 0; i < ${SMALL ? 15 : 26}; i++) { // phones take fewer and longer steps: lamps and cars have streaks of their own (gleam.js)
             vec4 c = prevVP * vec4(p + r * t, 1.);
             if (c.w <= 0.) break;
-            vec2 uv = c.xy / c.w * .5 + .5;
+            uv = c.xy / c.w * .5 + .5;
             if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) break;
             float d = texture2D(prevDepth, uv).r;
-            float z = clip.x * clip.y / (clip.y - d * (clip.y - clip.x));
-            float over = c.w - z;
-            if (over > 0. && over < dt * 2.4 + .4 && d < .99999) {
-              vec2 e = smoothstep(vec2(0.), vec2(.12), uv) * smoothstep(vec2(0.), vec2(.12, .34), 1. - uv);
-              return vec4(min(sane(textureLod(prevColor, uv, rough * 6.).rgb), vec3(14.)), e.x * e.y);
-            }
+            over = c.w - clip.x * clip.y / (clip.y - d * (clip.y - clip.x));
+            hit = over > 0. && over < dt * 2.4 + .4 && d < .99999;
+            if (hit) break; // the rest comes after the loop: a compiler may write out every round of it, and older iPhones lose the picture over long shaders
+            last = over;
             t += dt;
             dt *= ${SMALL ? '1.34' : '1.17'};
           }
-          return vec4(0.);
+          if (!hit) return vec4(0.);${MANY ? '' : `
+          // between this step and the one before, or the steps are seen as stripes
+          vec4 b = prevVP * vec4(p + r * (t - dt / ${SMALL ? '1.34' : '1.17'} * clamp(over / max(over - last, 1e-3), 0., 1.)), 1.); if (last < 0. && b.w > 0.) uv = b.xy / b.w * .5 + .5;`}
+          vec2 e = smoothstep(vec2(0.), vec2(.12), uv) * smoothstep(vec2(0.), vec2(.12, .34), 1. - uv);
+          return vec4(min(sane(textureLod(prevColor, uv, rough * 6.).rgb), vec3(14.)), e.x * e.y);
         }`.replace('#ifdef PHOTO', '#ifdef PHOTO' + (SMALL ? '\n#define LITE' : '')))
       .replace('#include <map_fragment>', `
         vec2 st = (vLayer == 9 ? vec2(vWP.x + vWP.z, vWP.y) : vWP.xz) * uScale[vLayer];
         if (vLayer == 6) st += vec2(uTime * .01, uTime * .006);
-        vec4 t = texture(tSurf, vec3(st, float(vLayer)));
-        vec4 m = texture(tSurfMat, vec3(st, float(vLayer)));
+#ifdef PHOTO
+          vec4 t = vec4(0.), m = t; vec2 sx = dFdx(st), sy = dFdy(st);
+          if (vLayer == 5 || vLayer == 6) t = textureGrad(tSurf, vec3(st, float(vLayer)), sx, sy), m = textureGrad(tSurfMat, vec3(st, float(vLayer)), sx, sy); // all others find their own below
+        #else
+          vec4 t = texture(tSurf, vec3(st, float(vLayer))), m = texture(tSurfMat, vec3(st, float(vLayer)));
+        #endif
         vec3 a = texture2D(tNoise, vWP.xz * .0113).rgb, b = texture2D(tNoise, vWP.xz * .047 + .3).rgb;
         #ifdef PHOTO
           {
@@ -832,6 +883,12 @@ export async function makeMaterials(csm) {
               vec3 uvw = vec3(q * k + (vLayer == 1 ? o : vec2(0.)), float(vLayer)); gx = M * gx * k; gy = M * gy * k;
               t = textureGrad(tSurf, uvw, gx, gy); m = textureGrad(tSurfMat, uvw, gx, gy);
               vec2 id = floor(q * k * tile + .001); float h = h21(id), sunk = step(.93, h21(id + 31.));
+              int laid = vLayer == 1 ? int(vTurn / 12.56637 + .01) : 0; // PAVINGS in streets.js
+              if (laid > 0) {
+                float grain = mix(1., dot(t.rgb, vec3(.34)) / .3, .55); vec3 red = mix(vec3(.300, .160, .125), vec3(.265, .150, .125), step(.7, h21(id + 23.))), pale = vec3(.410, .390, .350);
+                bool strip = laid == 2 || laid == 3 && mod(id.x, 6.) < 1.;
+                t.rgb = grain * (strip ? pale : step(.975, h21(id + 41.)) > 0. ? vec3(.27, .265, .25) : red); // whoever mends them takes what there is
+              }
               t.rgb *= .86 + .26 * h; t.rgb *= 1. - .3 * sunk; // the odd replaced or sunken slab
               vec2 nl = m.xy * 2. - 1.; nl.y = -nl.y; nl = nl * M; nl.y = -nl.y; // back to the compass
               nl += (vec2(h21(id + 2.), h21(id + 6.)) - .5) * .05;
@@ -939,8 +996,10 @@ export async function makeMaterials(csm) {
         }
         if (vLayer == 1 || vLayer == 2 || vLayer == 8) {
           // chewing gum, drips and dust
+          #ifndef BRIEF
           vec2 gg = floor(vWP.xz * 2.3); vec2 gq = fract(vWP.xz * 2.3) - .2 - .6 * vec2(h21(gg), h21(gg + 4.));
           diffuseColor.rgb *= 1. - .45 * step(h21(gg + 8.), .22) * smoothstep(.055, .035, length(gq));
+          #endif
           diffuseColor.rgb *= 1. - .3 * smoothstep(.58, .78, b.g) - .12 * smoothstep(.5, .3, a.g);
         }
         #ifdef PHOTO
@@ -968,13 +1027,18 @@ export async function makeMaterials(csm) {
           fRough = mix(fRough, vLayer == 0 ? .42 : .46, wet * (hard ? 1. : .4));
           fRough = mix(fRough, .035, pud);
           nn *= 1. - .92 * pud;
+          #ifndef BRIEF
           if (uRain > .01) {
             float close = smoothstep(26., 4., length(vWP - cameraPosition));
             if (close > 0.) nn += (ripple(vWP.xz * 3.1, uTime * 1.5) + ripple(vWP.zx * 4.3 + 7., uTime * 1.9)) * uRain * close * (.12 + .5 * pud);
           }
+          #endif
         }
         fNormal = vLayer == 9 ? vWN : normalize(vWN + vec3(nn.x, 0., -nn.y));
-        fGlow = diffuseColor.rgb * vec3(1., .64, .33) * uNight * .012;`.replace('DIP', photo ? '+ .035 * track + .10 * rOn * smoothstep(1.3, .1, rK) - .05 * rOn * smoothstep(2., 5., rK)' : '')) // water stands in the ruts and runs to the kerb
+        fGlow = diffuseColor.rgb * vec3(1., .64, .33) * uNight * .012;
+        #ifdef PHOTO
+          if (vLayer == 0 && vTurn > .7 && vTurn < 1.5) fGlow = diffuseColor.rgb * (vTurn > 1.2 ? vec3(1., .7, .42) * .14 : vec3(1., .95, .82) * .2); // the lamps of a tunnel: LIGHTS in spans.js
+        #endif`.replace('DIP', photo ? '+ .035 * track + .10 * rOn * smoothstep(1.3, .1, rK) - .05 * rOn * smoothstep(2., 5., rK)' : '')) // water stands in the ruts and runs to the kerb
       .replace('#include <aomap_fragment>', `
         if (fWater > .02) {
           vec3 V = normalize(vWP - cameraPosition);
@@ -997,6 +1061,7 @@ export async function makeMaterials(csm) {
           reflectedLight.directSpecular *= dull; reflectedLight.indirectSpecular *= dull;
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fRough;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(fNormal, 0.)).xyz);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += fGlow;');
   });
@@ -1014,13 +1079,16 @@ export async function makeMaterials(csm) {
         // worn off the stones first, most of all where the wheels cross it; what is left goes grey
         vec2 p = vWP.xz; road(p); vec3 w1 = texture2D(tNoise, p * .33).rgb, w2 = texture2D(tNoise, p * .021).rgb;
         float x = (rL - .78) / .30, track = rOn * exp(-x * x), stone = texture(tSurfMat, vec3(p / ${GROUND_SIZE[0].toFixed(1)}, 0.), -.5).a;
-        float wear = .20 + .34 * w2.r + .34 * track + .5 * (w1.b * .5 + w1.g * .5 - .3) + .6 * (stone - .5);
+        int k = int(vK + .5), old = k >> 2 & 3; bool arrow = (k & 64) > 0; // streets.js; 64 is ARROW in avenues.js, thicker paint: the point of one lies where the wheels run, and without it nobody knows which way it shows
+        float wear = .20 + (arrow ? .22 : .34) * w2.r + (arrow ? .08 : .34) * track + .5 * (w1.b * .5 + w1.g * .5 - .3) + .6 * (stone - .5);
+        wear += old == 1 ? -.09 : old == 2 && !arrow ? .13 : 0.;
         diffuseColor.a = smoothstep(.62, .44, wear) * .94 * opacity;
-        diffuseColor.rgb = (vK > .5 ? vec3(.70, .44, .05) : vec3(.60, .60, .58)) * (.80 + .28 * w1.g) * (1. - .22 * track) * (1. - .16 * smoothstep(.5, .75, w2.g)) * (1. - .4 * uWet);
+        diffuseColor.rgb = ((k & 1) > 0 ? vec3(.70, .44, .05) : (k & 16) > 0 ? vec3(.055, .20, .10) : (k & 32) > 0 ? vec3(.05, .20, .50) : vec3(.60, .60, .58)) * (.80 + .28 * w1.g) * (1. - .22 * track) * (1. - .16 * smoothstep(.5, .75, w2.g)) * (1. - .4 * uWet);
         pRough = .62 + .2 * stone;` : `
         vec3 w1 = texture2D(tNoise, vWP.xz * .33).rgb, w2 = texture2D(tNoise, vWP.xz * .021).rgb;
-        if (w1.b * .55 + w1.g * .6 < .36 + .22 * w2.r) discard;
-        diffuseColor.rgb = (vK > .5 ? vec3(.72, .47, .06) : vec3(.62, .62, .6)) * (.7 + .4 * w1.g) * (1. - .4 * uWet);`)
+        int k = int(vK + .5), old = k >> 2 & 3;
+        if (w1.b * .55 + w1.g * .6 < .36 + .22 * w2.r + (old == 1 || (k & 64) > 0 ? -.05 : old == 2 ? .08 : 0.)) discard;
+        diffuseColor.rgb = ((k & 1) > 0 ? vec3(.72, .47, .06) : (k & 16) > 0 ? vec3(.06, .21, .11) : (k & 32) > 0 ? vec3(.05, .21, .51) : vec3(.62, .62, .6)) * (.7 + .4 * w1.g) * (1. - .4 * uWet);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(pRough, .25, uWet);');
   });
 
@@ -1092,7 +1160,7 @@ export async function makeMaterials(csm) {
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform float uNight; varying vec2 vGlow;')
         .replace('#include <alphatest_fragment>', DOTS('vGlow.y'))
-        .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * uNight * (.16 + max(vGlow.x, 0.) * 1.25);
+        .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * uNight * ((abs(vGlow.x - ${UNLIT.toFixed(2)}) < .005 ? 0. : .16) + max(vGlow.x, 0.) * 1.25);
           #if NUM_SPOT_LIGHTS > 0
             fThrown = 1. + max(-vGlow.x, 0.); // the sheet of a traffic sign throws the headlights back
           #endif`);

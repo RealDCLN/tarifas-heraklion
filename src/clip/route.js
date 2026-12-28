@@ -6,7 +6,8 @@ import { around, metres } from './plan.js';
 const LARGE = 2.6, W = 1080 / LARGE, H = 1920 / LARGE; // so much larger than on the game's own map is everything: nobody can take this one nearer
 const EDGES = [146, 76, 225, 58], MOST = 0.6; // free of the way: top, right, bottom and left (see paint.js), and how many pixels a metre gets at most
 const LATE = 0.3, EARLY = 0.5; // seconds that the map lies there before the pen begins, and after it is done
-const PEN = '#c8261b', MARK = '#1d3fae', INK = '#16150f', PAPER = '#f7f1e1';
+const PEN = '#c8261b', MARK = '#1d3fae', INK = '#16150f';
+export const PAPER = '#f7f1e1';
 
 export class Route {
   /** clip: { way, mark: where they wanted to go, paper }. */

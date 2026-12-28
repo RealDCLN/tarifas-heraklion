@@ -61,17 +61,21 @@ test('no, nothing and driving off cost nothing, and each has its own word', () =
   left.go(16), left.go(2, 6), assert.equal(left.notes.at(-1)[1].left, true);
   left.go(60, 6), assert.deepEqual([left.him.who, left.g.people.actors, left.put.size], [[], [], 0]);
 });
-test('at a red light he comes once in twenty minutes, if there is time, and not to a passenger', () => {
+test('at a red light he comes once in twenty minutes, if there is time, also with a passenger', () => {
   const s = street({ red: 60 });
   s.go(16), assert.equal(s.him.step, 'ask');
   s.f.answers.give(1, 'key'), s.go(10), s.go(60, 6), s.go(60, -6), s.go(5 * 60), assert.equal(s.notes.length, 1);
   s.go(60, 6), s.go(60, -6), s.g.clock.now += 20 * 60e3, s.go(16), assert.equal(s.him.step, 'ask');
   const RIDE = { t: 60, p: { voice: 'chrysa' }, dest: { x: 900, z: 50, px: 900, pz: 50 } };
-  for (const [more, why] of [[{ red: 5 }, 'green'], [{ red: 60, state: 'ride', ride: RIDE }, 'a passenger'], [{ money: 7 }, 'no money'], [{ u: 18 }, 'too far'], [{ wall: 2 }, 'no room']]) {
+  for (const [more, why] of [[{ red: 5 }, 'green'], [{ red: 60, state: 'ride', ride: { ...RIDE, t: 3 } }, 'who has just got in'], [{ red: 60, state: 'ride', ride: { ...RIDE, repair: 'brakes' } }, 'on the way to the mechanic'], [{ red: 60, state: 'ride', ride: { ...RIDE, quits: {} } }, 'who wants to get out'], [{ stuck: () => true, state: 'ride', ride: RIDE }, 'behind others, and there is no light'], [{ money: 7 }, 'no money'], [{ u: 18 }, 'too far'], [{ wall: 2 }, 'no room']]) {
     const q = street(more);
     q.go(25), assert.equal(q.him.who.length + q.notes.length, 0, why);
   }
+  const light = street({ red: 60, state: 'ride', ride: RIDE });
+  light.go(18), assert.equal(light.him.step, 'ask', 'with a passenger');
+  const talks = street({ red: 60, state: 'ride', ride: RIDE, hush: 14 });
+  talks.go(13), assert.deepEqual([talks.him.step, talks.heard], ['come', []], 'he waits at the window until they are silent'), talks.go(4), assert.equal(talks.him.step, 'ask');
   const on = street({ state: 'ride', ride: RIDE });
-  on.go(18), assert.equal(on.him.step, 'ask', 'but where the driver has stopped for it');
+  on.go(18), assert.equal(on.him.step, 'ask', 'and where the driver has stopped for it');
 });
 test('the box costs little to draw', () => assert.ok(cigarbox().index.count / 3 < 700, `${cigarbox().index.count / 3}`));

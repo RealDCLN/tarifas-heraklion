@@ -68,7 +68,7 @@ test('whoever cannot speak reads why', async () => {
 test('a page that is loaded anew goes on listening, if the one before did and a moment ago', () => {
   const kept = {};
   globalThis.sessionStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => void (kept[k] = String(v)) };
-  const next = () => { const { d } = desk(); let on = false; d.turn = (to) => (on = to), d.back(); return on; };
+  const next = () => { const { d } = desk({ up: false }); d.on = false, (d.turn = (to) => (d.on = to)), d.back(); return d.on; };
   const { d } = desk();
   assert.equal(next(), false); // the first of all
   d.leave();
@@ -121,4 +121,24 @@ test('it says so while the microphone opens, and switched off meanwhile it stays
   d.drop(), (d.mic.node = null);
   void d.press(), (d.on = false), open(), await soon();
   assert.equal(d.asking, false);
+});
+test('a channel is chosen by its number, also while the wireless is off, and a closed one says so', () => {
+  const said = [], { d } = desk(), SHUT = 'Το 2 είναι κλειστό τώρα. Ακούτε το 1', now = () => [d.channel, d.line.n, d.note];
+  Object.assign(d, { on: false, up: false, channel: 0, turn: (on) => (d.on = on) }), Object.assign(d.line, { n: 1, say: (m) => said.push(m) });
+  d.to(2), assert.deepEqual([d.on, said, d.line.n], [true, [], 2], 'it is what the line asks for when it is through');
+  d.hear({ t: 'set', radio: 1, channel: 2 }), (d.up = true), assert.deepEqual(now(), [2, 2, '']);
+  d.to(2), assert.deepEqual(said, [], 'it is there already');
+  d.to(1), assert.deepEqual(said.splice(0), [{ t: 'channel', n: 1 }]);
+  d.hear({ t: 'set', radio: 1, channel: 1 }), d.to(2), d.hear({ t: 'set', radio: 1, channel: 2 }), assert.deepEqual(now(), [2, 2, '']);
+  d.hear({ t: 'set', radio: 1 }), assert.deepEqual(now(), [0, 1, SHUT], 'it has closed while we were on it');
+  d.say(''), said.splice(0), d.to(1), assert.deepEqual([...now(), said], [0, 1, '', []]);
+  d.to(2), assert.deepEqual([...now(), said], [0, 1, SHUT, []]);
+});
+test('the page that comes next goes on with the same channel', () => {
+  const kept = {}, { d } = desk(), next = desk().d;
+  globalThis.sessionStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => void (kept[k] = String(v)) };
+  Object.assign(next, { on: false, up: false, turn: (on) => (next.on = on) });
+  d.line.n = 2, d.leave(), next.back(), assert.deepEqual([next.on, next.line.n], [true, 2]);
+  for (const k in kept) kept[k] = kept[k].split(' ')[0]; // as a page from before there were two has left it
+  Object.assign(next, { on: false }), next.back(), assert.deepEqual([next.on, next.line.n], [true, 1]);
 });

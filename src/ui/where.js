@@ -16,10 +16,13 @@ export const SYSTEM = system(ua, navigator.brave);
 export const DEAF = /; wv\)/.test(ua);
 /** The code in the link of the letter that whoever has paid gets (lib/mail.ts). It waits for a hand: see there. */
 export const posted = () => new URLSearchParams(location.hash.slice(1)).get('code')?.slice(0, 20) || '';
+/** The code in the picture that another device shows (move.js). It stands behind the #, which no browser sends to anybody, or where along() has put it. */
+export const handed = () => (new URLSearchParams(location.hash.slice(1)).get('move') || new URLSearchParams(location.search).get('move'))?.slice(0, 20) || '';
 /** This address for another browser, with the code that is in it by now. The one from a letter as well: there it is taken at once, because a hand has just pressed something to get there. */
 function along() {
-  const u = new URL(location), code = posted();
+  const u = new URL(location), code = posted(), move = handed();
   if (code) u.searchParams.set('code', code);
+  if (move) u.searchParams.set('move', move);
   u.hash = '';
   return u;
 }

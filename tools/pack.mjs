@@ -14,7 +14,7 @@ async function pack(from, to, folder, quality) {
   const files = readdirSync(new URL(folder, from), { withFileTypes: true }).filter((f) => f.isFile()).values();
   const hand = async () => {
     for (const { name } of files) {
-      const all = readFileSync(new URL(folder + name, from)), text = name.endsWith('.json');
+      const all = readFileSync(new URL(folder + name, from)), text = /\.js(on)?$/.test(name);
       const small = await squeeze(all, { params: { [constants.BROTLI_PARAM_MODE]: text ? constants.BROTLI_MODE_TEXT : constants.BROTLI_MODE_GENERIC, [constants.BROTLI_PARAM_QUALITY]: quality, [constants.BROTLI_PARAM_LGWIN]: 24, [constants.BROTLI_PARAM_SIZE_HINT]: all.length } });
       writeFileSync(new URL(`${folder + name}.br`, to), small);
       (before += all.length), (after += small.length);

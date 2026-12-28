@@ -84,7 +84,8 @@ export class Hash {
         else {
           let n = a.length;
           if (this.order) for (const o = this.order(v); n && this.order(a[n - 1]) > o; ) n--;
-          a.splice(n, 0, v);
+          if (n === a.length) a.push(v);
+          else a.splice(n, 0, v);
         }
       }
   }

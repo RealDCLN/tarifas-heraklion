@@ -6,6 +6,8 @@ import { X0, Z0, CHUNK } from '../../tools/geo.mjs';
 import { FOLDERS, inPublic, lit, sheet, whole } from '../../tools/whole.mjs';
 import { Flow } from './flow.js';
 import { Nav, lightState } from './nav.js';
+import { lightKey } from './turns.js';
+import { GROUND } from '#ground';
 
 /** Streets from a few lines: nodes [x, z, group of lights], edges [from, to, class, one-way, half width], swap: see nav.js. */
 const town = (nodes, edges, swap) => new Nav().read({
@@ -81,17 +83,17 @@ test('a light stands on the pavement, and the first in the line can see one', ()
   assert.ok(mine.some((p) => inSight(p.x + 10.4 + 2.54, p.z - 2 + 0.37, 2.3)), 'in sight');
 });
 
-/** What the posts of the city show: group of lights * 4 + which green -> where they stand and where they look. */
+/** What the posts of the city show: group of lights and which green, as lightKey() -> where they stand and where they look. */
 const shown = (files) => {
-  const lights = new Map();
+  const lights = new Map(), add = (cl, ph, l) => { const key = lightKey(cl, ph); (lights.get(key) ?? lights.set(key, []).get(key)).push(l); };
+  for (const [x, z, a, cl, ph, , , , more] of GROUND.posts || []) for (const l of more ? [ph, more] : [ph]) add(cl, l, { x: x / 50, z: z / 50, a: a / 1000 });
+  const own = new Set(GROUND.posts?.map((p) => p[3])); // as in src/world/chunk.worker.js
   for (const [f, path] of files) {
     const b = readFileSync(path), n = b.readUInt32LE(0), h = JSON.parse(b.subarray(4, 4 + n)), [i, j] = f.split(/[_.]/).map(Number);
     if (!h.s.signals) continue;
     const at = b.byteOffset + 4 + n + h.s.signals[1], S = new Int16Array(b.buffer.slice(at, at + h.s.signals[2] * 2));
     for (let k = 0; k < S.length; k += 5) {
-      const key = S[k + 3] * 4 + (S[k + 4] & 3);
-      if (!lights.has(key)) lights.set(key, []);
-      lights.get(key).push({ x: X0 + i * CHUNK + S[k] / 50, z: Z0 + j * CHUNK + S[k + 1] / 50, a: S[k + 2] / 1000 });
+      if (!own.has(S[k + 3])) add(S[k + 3], S[k + 4] & 3, { x: X0 + i * CHUNK + S[k] / 50, z: Z0 + j * CHUNK + S[k + 1] / 50, a: S[k + 2] / 1000 });
     }
   }
   return lights;
@@ -99,7 +101,7 @@ const shown = (files) => {
 /** The places where somebody waits for a light that nobody has put up. */
 const without = (nav, stops, lights) => stops.filter((s) => {
   const [x, z, dx, dz] = nav.at(s.e, s.s, s.dir);
-  return !lights.get(s.cl * 4 + s.ph)?.some((l) => Math.hypot(l.x - x, l.z - z) < 50 && turned(l.a, Math.atan2(-dz, -dx)) < 0.8);
+  return (s.lights || [s.ph]).some((ph) => !lights.get(lightKey(s.cl, ph))?.some((l) => Math.hypot(l.x - x, l.z - z) < 50 && turned(l.a, Math.atan2(-dz, -dx)) < 0.8));
 }).map((s) => [nav.nodes[s.node].x, nav.nodes[s.node].z]);
 const pieces = (folder) => readdirSync(inPublic(`${folder}/c`)).map((f) => [f, inPublic(`${folder}/c/${f}`)]);
 

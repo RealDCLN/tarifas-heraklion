@@ -330,6 +330,55 @@
       "when": 1798316973758,
       "tag": "0046_tapes",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798326492471,
+      "tag": "0047_strikes_back",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798340757008,
+      "tag": "0048_saves",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798356633265,
+      "tag": "0049_adverts_city",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798358060045,
+      "tag": "0050_moves",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798362924949,
+      "tag": "0051_takes",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798387730815,
+      "tag": "0052_two_channels",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798462872860,
+      "tag": "0053_trials",
+      "breakpoints": true
     }
   ]
 }

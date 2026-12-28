@@ -1,18 +1,20 @@
 import type { Metadata } from 'next';
 import { requireReader } from '@/lib/admin';
 import { built } from '@/lib/city';
-import { CUTS, KEEP, SPAN, wireless } from '@/lib/moderate';
-import { PACK, WITHIN } from '@/lib/shield';
+import { CUTS, KEEP, SPAN, TWICE, wireless } from '@/lib/moderate';
+import { CHILD, type Guard, PACK, WITHIN } from '@/lib/shield';
 import { taped } from '@/lib/tapes';
 import { APART, DAILY, ENOUGH, thanked } from '@/lib/thanks';
-import { guard, moderate, record, thank, wireless as turn } from '../../../actions';
+import { courting, guard, moderate, record, thank, wireless as turn } from '../../../actions';
 import { Head } from '../../head';
 import { Only } from '../../only';
 import { CLOCK, at, dayName, long, n1 } from '../../say';
 
 export const metadata: Metadata = { title: 'Ρυθμίσεις του ασυρμάτου' };
+const SAYS: Record<Guard, string> = { on: 'ενεργό', watch: 'δοκιμή', off: 'ανενεργό' };
+const Choose = ({ now }: { now: Guard }) => <div className="row">{([['on', 'Ενεργοποίηση'], ['watch', 'Μόνο δοκιμή'], ['off', 'Απενεργοποίηση']] as const).filter(([to]) => to !== now).map(([to, is]) => <button key={to} name="to" value={to} className={to === 'on' ? 'go' : 'plain'}>{is}</button>)}</div>;
 
-/** The switches of the wireless: whether there is one at all, whether AI checks what is said on it, whether its sound is kept, whether it looks after children and after one whom several go for, and whether those who talk like cabbies are thanked. */
+/** The switches of the wireless: whether there is one at all, whether AI checks what is said on it, whether its sound is kept, whether it looks after children and after one whom several go for, whether it stops who goes on courting somebody, and whether those who talk like cabbies are thanked. */
 export default async function Page() {
   await requireReader();
   const [w, days, sound] = await Promise.all([wireless(), thanked(), taped()]), many = built().length > 1;
@@ -22,7 +24,7 @@ export default async function Page() {
       <div className="forms">
         <form className="form" action={turn}>
           <h2>Ασύρματος <span className="soft">{w.radio ? 'ανοιχτός' : 'κλειστός'}{many && ' σε όλες τις πόλεις'}</span></h2>
-          <p className="soft">{w.radio ? 'Οι οδηγοί μιλούν μεταξύ τους με τη φωνή τους, ένας κάθε φορά. Τους ακούν και όσοι περιμένουν στην ουρά ή τον ανοίξουν από την αρχική σελίδα, κι εσείς με τη μπάρα κάτω δεξιά. Όποιον βάλουν δέκα σε σίγαση, δεν μιλάει για 10 λεπτά. Αν τον κλείσετε, εξαφανίζεται αμέσως από το παιχνίδι, σε όλες τις πόλεις. Για να τον ακούν χωρίς να μιλούν, ή για μία πόλη μόνο, υπάρχει το «Ποιος μιλάει» στην Κοινότητα.' : 'Οι οδηγοί θα μπορούν να μιλούν μεταξύ τους με τη φωνή τους, και θα τους ακούν και όσοι περιμένουν στην ουρά ή τον ανοίξουν από την αρχική σελίδα. Όσο είναι κλειστός δεν αναφέρεται πουθενά στο παιχνίδι.'}</p>
+          <p className="soft">{w.radio ? 'Οι οδηγοί μιλούν μεταξύ τους με τη φωνή τους, ένας κάθε φορά. Τους ακούν και όσοι περιμένουν στην ουρά ή τον ανοίξουν από την αρχική σελίδα, κι εσείς με τη μπάρα κάτω δεξιά. Όποιον βάλουν δέκα σε σίγαση, δεν μιλάει για 10 λεπτά. Αν τον κλείσετε, εξαφανίζεται αμέσως από το παιχνίδι, σε όλες τις πόλεις. Στην Κοινότητα διαλέγετε ποιος μιλάει σε κάθε πόλη, και πότε ανοίγει δεύτερο κανάλι.' : 'Οι οδηγοί θα μπορούν να μιλούν μεταξύ τους με τη φωνή τους, και θα τους ακούν και όσοι περιμένουν στην ουρά ή τον ανοίξουν από την αρχική σελίδα. Όσο είναι κλειστός δεν αναφέρεται πουθενά στο παιχνίδι.'}</p>
           <input type="hidden" name="to" value={w.radio ? 'off' : 'on'} />
           <Only><button className={w.radio ? 'plain' : 'go'}>{w.radio ? 'Κλείστε τον' : 'Ανοίξτε τον'}</button></Only>
         </form>
@@ -33,9 +35,14 @@ export default async function Page() {
           <Only><button className={w.moderate ? 'plain' : 'go'}>{w.moderate ? 'Απενεργοποίηση ελέγχου' : 'Ενεργοποίηση ελέγχου'}</button></Only>
         </form>
         <form className="form" action={guard}>
-          <h2>Παιδιά, και πολλοί εναντίον ενός <span className="soft">{{ on: 'ενεργό', watch: 'δοκιμή', off: 'ανενεργό' }[w.guard]}</span></h2>
-          <p className="soft">Όποιος πει ότι είναι κάτω από 18 δεν μιλάει στον ασύρματο για μία εβδομάδα και συνεχίζει να παίζει. Δεν είναι προειδοποίηση, και το διαβάζει με καλό τρόπο. Όταν τουλάχιστον {PACK} οδηγοί τα βάλουν με έναν μέσα σε {WITHIN / 60e3} λεπτά, παίρνουν όλοι προειδοποίηση, ακόμα και για λόγια που ένα ένα περνάνε. Όποιον κυνηγάνε, δεν κόβεται επειδή απαντάει. Σας έρχεται και ένα σύντομο email με σύνδεσμο. Στη δοκιμή δεν κόβεται κανείς και δεν φεύγει email: γράφεται μόνο δίπλα στη γραμμή ποιος θα κοβόταν.{!w.moderate && ' Δουλεύει μόνο όσο ο έλεγχος είναι ενεργός.'}</p>
-          <Only><div className="row">{([['on', 'Ενεργοποίηση'], ['watch', 'Μόνο δοκιμή'], ['off', 'Απενεργοποίηση']] as const).filter(([to]) => to !== w.guard).map(([to, is]) => <button key={to} name="to" value={to} className={to === 'on' ? 'go' : 'plain'}>{is}</button>)}</div></Only>
+          <h2>Παιδιά, εξτρεμισμός, και πολλοί εναντίον ενός <span className="soft">{SAYS[w.guard]}</span></h2>
+          <p className="soft">Όποιος πει ότι είναι ως {CHILD} χρονών δεν μιλάει ξανά στον ασύρματο και συνεχίζει να παίζει. Δεν είναι προειδοποίηση, και το διαβάζει με καλό τρόπο. Αν έγινε λάθος, μας γράφει με έναν κωδικό, και του τον ανοίγετε από την κάρτα του. Όποιος υποστηρίξει τους ναζί, τη Χρυσή Αυγή ή τον Κασιδιάρη δεν μιλάει ξανά, από την πρώτη φορά. Διαβάζει ότι είναι για εξτρεμισμό, και οι άλλοι στο κανάλι ότι κόπηκε ένας οδηγός γι’ αυτό, χωρίς όνομα. Όταν τουλάχιστον {PACK} οδηγοί τα βάλουν με έναν μέσα σε {WITHIN / 60e3} λεπτά, παίρνουν όλοι προειδοποίηση, ακόμα και για λόγια που ένα ένα περνάνε. Όποιον κυνηγάνε, δεν κόβεται επειδή απαντάει. Για τα παιδιά και για όσους τα βάζουν με έναν σας έρχεται ένα σύντομο email με σύνδεσμο. Ένα σεξουαλικό σχόλιο σε κάποιον που ίσως είναι κάτω από 18 φτάνει για προειδοποίηση, και ως αστείο. Στη δοκιμή δεν κόβεται κανείς και δεν φεύγει email: γράφεται μόνο δίπλα στη γραμμή ποιος θα κοβόταν.{!w.moderate && ' Δουλεύει μόνο όσο ο έλεγχος είναι ενεργός.'}</p>
+          <Only><Choose now={w.guard} /></Only>
+        </form>
+        <form className="form" action={courting}>
+          <h2>Επίμονο φλερτ <span className="soft">{SAYS[w.courting]}</span></h2>
+          <p className="soft">Προειδοποίηση παίρνει όποιος συνεχίζει να φλερτάρει έναν οδηγό που δεν το θέλει: αφού του πει να τον αφήσει, ή στην τρίτη φορά μέσα σε {TWICE / 60e3} λεπτά αν ο άλλος δεν ανταποκρίνεται. Ένα κομπλιμέντο και το φλερτ που αρέσει και στους δύο περνάνε. Στη δοκιμή γράφεται μόνο δίπλα στη γραμμή ποιος θα κοβόταν.{w.guard !== 'on' && ' Δεν κάνει ποτέ περισσότερα από όσα η ακριβώς προηγούμενη επιλογή, που τώρα δεν είναι ενεργή.'}</p>
+          <Only><Choose now={w.courting} /></Only>
         </form>
         <form className="form" action={record}>
           <h2>Ηχογράφηση <span className="soft">{w.tape ? 'ενεργή' : 'ανενεργή'}</span></h2>

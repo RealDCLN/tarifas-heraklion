@@ -6,15 +6,15 @@ import { test } from 'node:test';
 globalThis.location = new URL('http://localhost/?q=light');
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { kept: {}, getItem(k) { return this.kept[k] ?? null; }, setItem(k, v) { this.kept[k] = String(v); }, removeItem(k) { delete this.kept[k]; } };
-const { Fares } = await import('./fares.js'), { Talk } = await import('./talk.js'), { Tape } = await import('./tape.js'), { Answers } = await import('./answers.js'), { Refusal } = await import('./refuse.js'), { Rare } = await import('./rare.js');
+const { Fares } = await import('./fares.js'), { Talk } = await import('./talk.js'), { Tape } = await import('./tape.js'), { Answers } = await import('./answers.js'), { Refusal } = await import('./refuse.js'), { OFTEN, Rare } = await import('./rare.js');
 const { AWAY, GUESTS, NAMES, lines, opening, where } = await import('./guests.js'), { words } = await import('./remarks.js'), { CITIES } = await import('../cities/all.js'), { Last, revive } = await import('./last.js');
 
 /** A cab in Athens with so many rides behind it. All that stands in the way of a ride is left out. */
 function cab({ done = 5, met = [], plain = true } = {}) {
-  localStorage.kept = { 'tarifas-guests': JSON.stringify(met) };
+  localStorage.kept = { 'tarifas-guests': JSON.stringify(met), 'tarifas-gift': '9e15' }; // the pass of the one who leaves one is theirs already
   const said = [], notes = [], ends = [], seen = [], signs = [], none = () => {}, f = Object.create(Fares.prototype), car = { x: 0, z: 0, h: 0, v: 0, travel: 0, hits: [], lateral: 0 };
-  const row = (to, x, z) => [to, to, x * 10, z * 10, 0, x * 10, z * 10], famous = [row('στη Βουλή', 1500, 0), row('στο Θησείο', 1500, 300), row('στην Πλάκα', 1500, -300), row('στο Νιάρχος', 9000, 0)];
-  const nav = { places: { famous }, edges: [{ i: 0, len: 100, a: 0, b: 0 }], shut: { off: () => false }, nearest: (x, z) => ({ e: nav.edges[0], s: 50, x, z, d: 0 }), at: () => [0, 0, 1, 0] };
+  const row = (to, x, z) => [to, to, x * 10, z * 10, 0, x * 10, z * 10], famous = [row('στη Βουλή', 1500, 0), row('στο Θησείο', 1500, 300), row('στην Πλάκα', 1500, -300), row('στο Νιάρχος', 9000, 0), row('στο Καλλιμάρμαρο', 1500, 600), row('στην Ομόνοια', 1500, -600), row('στο Μικρολίμανο', 1500, 900)];
+  const nav = { places: { famous }, edges: [{ i: 0, len: 100, a: 0, b: 0 }], shut: { off: () => false }, nearest: (x, z) => ({ e: nav.edges[0], s: 50, x, z, d: 0 }), under: () => null, offRoad: () => false, at: () => [0, 0, 1, 0] };
   Object.assign(f, {
     t: 100, state: 'free', stopFor: 0, freeAt: 90, hush: 0, queue: [], heard: [], stars: [], money: 10, done, good: 0, shift: 1, empty: 0, signFor: 0, outside: 0, lately: [], asking: null, hail: [], known: [['στο Σύνταγμα', 'Syntagma', 0, 0]], stuck: () => false,
     ways: { plan: () => null }, detour: { update: none }, tape: new Tape(), save: none, guide: none, startTalk: () => said.push('small talk'),
@@ -22,11 +22,11 @@ function cab({ done = 5, met = [], plain = true } = {}) {
       car, nav, people: { setRider: none, send: none, enter: none, path: () => null, walkers: [], actors: [] }, touch: false, first: {}, map: { ride: none }, clock: { hour: 12, now: 0 }, weather: { rain: 0 }, cabin: { drawMeter: none },
       sound: { cash: () => said.push('cash'), meter: none, door: none, hushNow: none, preload: none, left: 0, recorded: () => true, say(text) { said.push(text); return 2; } },
       hud: { prompt: (s) => s && signs.push(s), toast: none, receipt: (r) => r && (f.paper = r), job: none, stats: none, choices: (says) => says && seen.push(says), runs: none, subtitle: none, promise: none, thirst: none },
-      record: { note: (n, m) => notes.push([n, m]), board: none, end: (R, how, paid) => ends.push([how, paid]) },
+      record: { note: (n, m) => notes.push([n, m]), board: none, end: (R, how, paid, last, then) => ends.push([how, paid, then]) },
     },
   });
   f.talk = Object.assign(Object.create(Talk.prototype), { f, g: f.g, can: { plain }, tales: [], state: 'idle', mic: { open: none }, leave: none, stop: none, update: none, weigh: () => null, streets: async () => {}, tells: none });
-  f.answers = new Answers(f), f.refusal = new Refusal(f), f.rare = new Rare(f);
+  f.answers = new Answers(f), f.refusal = new Refusal(f), f.rare = new Rare(f), f.host = { board() {}, greets: () => false };
   f.workshop = { board: () => said.push('workshop'), update() {}, waits() {}, arrive() {}, end() {} }, f.smell = { board() {}, update() {} }, f.treat = f.admire = { update() {} };
   const go = (secs, v = 8) => { for (let i = 0; i < secs * 10 && f.ride; i++) (car.v = v), (car.x += v / 10), (car.travel += v / 10), (f.t += 0.1), (f.stopFor = v < 0.6 ? f.stopFor + 0.1 : 0), f.converse(0.1), f.state === 'paying' ? f.paying(0.1, v) : f.riding(0.1, v), (car.hits = []); };
   /** This one is in the back, and says where to. */
@@ -35,20 +35,20 @@ function cab({ done = 5, met = [], plain = true } = {}) {
   return r;
 }
 
-test('one in five who wait is one of them, but never on the first ride, and each once to a player', () => {
-  const { f } = cab(), count = (n = 4000) => { const c = {}; for (let i = 0; i < n; i++) { const g = f.rare.next({ x: 0, z: 0 })?.guest ?? 'none'; c[g] = (c[g] || 0) + 1; } return c; }, c = count();
-  assert.ok(Math.abs(c.none / 4000 - 0.8) < 0.04, JSON.stringify(c));
-  for (const id of NAMES) assert.ok(Math.abs(c[id] / 4000 - 0.2 / 3) < 0.025, JSON.stringify(c));
+test('one in ten who wait is one of them, but never on the first ride, and each once to a player', () => {
+  const { f } = cab(), count = (n = 6000) => { const c = {}; for (let i = 0; i < n; i++) { const g = f.rare.next({ x: 0, z: 0 })?.guest ?? 'none'; c[g] = (c[g] || 0) + 1; } return c; }, c = count();
+  assert.ok(Math.abs(c.none / 6000 - 0.9) < 0.03, JSON.stringify(c));
+  for (const id of NAMES) assert.ok(Math.abs(c[id] / 6000 - 0.1 / NAMES.length) < 0.009, JSON.stringify(c));
   f.hail = [{ guest: 'frapes' }];
   assert.equal(count().frapes, undefined, 'he stands there already');
-  f.hail = [], (f.rare.met = ['frapes', 'airbnb']);
+  f.hail = [], (f.rare.met = NAMES.filter((id) => id !== 'influencer'));
   assert.deepEqual(Object.keys(count()).sort(), ['influencer', 'none']);
   f.rare.met = [...NAMES];
   assert.deepEqual(Object.keys(count(200)), ['none']);
   assert.deepEqual(Object.keys((() => { const { f } = cab({ done: 0 }), c = {}; for (let i = 0; i < 200; i++) c[f.rare.next({ x: 0, z: 0 })?.guest ?? 'none'] = 1; return c; })()), ['none']);
 });
 test('each of them can be told to stay away, and the others come all the same', () => {
-  const { f } = cab(), come = () => [...new Set(Array.from({ length: 400 }, () => f.rare.next({ x: 0, z: 0 }, Math.random() / 5)?.guest))].sort();
+  const { f } = cab(), come = () => [...new Set(Array.from({ length: 400 }, () => f.rare.next({ x: 0, z: 0 }, Math.random() * OFTEN)?.guest))].sort();
   for (const id of NAMES) {
     AWAY.push(id);
     assert.deepEqual(come(), NAMES.filter((n) => n !== id).sort());
@@ -72,7 +72,7 @@ test('whoever has met one meets nobody of that name again, also on another day, 
   assert.deepEqual(new Rare(r.f).met, []);
 });
 test('each goes to a place of their own, and says it their way. Asked again, only where to', () => {
-  for (const [id, to] of [['frapes', 'στη Βουλή'], ['influencer', 'στο Θησείο'], ['airbnb', 'στην Πλάκα']]) {
+  for (const [id, to] of [['frapes', 'στη Βουλή'], ['airbnb', 'στην Πλάκα'], ['pateras', 'στη Βουλή'], ['astrologos', 'στο Θησείο'], ['marathonios', 'στο Καλλιμάρμαρο'], ['reporter', 'στην Ομόνοια']]) {
     const r = cab().with(id), { dest, person } = r.f.ride;
     r.go(1);
     assert.deepEqual([dest.el, r.said, person.name], [to, [opening(id, to)], GUESTS[id].person.name]);
@@ -97,6 +97,9 @@ test('the question has two answers, on the keys and in words, and each has its o
   assert.equal(ask('frapes', (r) => r.f.answers.give(1, 'key')), no);
   for (const [id, text, reply] of [['frapes', 'Ναι, στην Κρήτη.', yes], ['frapes', 'Όχι, δεν έχω δει.', no], ['airbnb', 'Κανέναν, βρε παιδί μου.', none], ['airbnb', 'Κανένα.', none], ['airbnb', 'Τέσσερις άνετα.', four], ['airbnb', '4', four], ['airbnb', 'Πέντε, αν στριμωχτούν.', four]])
     assert.equal(ask(id, (r) => assert.ok(r.f.answers.hears(text), text)), reply, text);
+  for (const [id, ...said] of [['pateras', 'Έδωσα εξετάσεις για το δίπλωμα.', 'Από έναν θείο μου.'], ['pateras', 'Δεν ήξερα κανέναν.', 'Είχα μέσον.'], ['astrologos', 'Ταύρος είναι.', 'Λέω τοξότης.'], ['astrologos', 'Λέων!', 'Ζυγός.'],
+    ['marathonios', 'Λίγο.', 'Όχι, καθόλου.'], ['reporter', 'Μια χαρά.', 'Όχι και τόσο καλά.'], ['reporter', 'Πολύ καλά, ευχαριστώ.', 'Κουρασμένος.'], ['proedros', 'Δύο εκατομμύρια.', 'Δεν θέλω τίποτα.'], ['proedros', 'Πολλά λεφτά.', 'Δωρεάν.']])
+    said.forEach((text, i) => assert.equal(ask(id, (r) => assert.ok(r.f.answers.hears(text), text)), GUESTS[id].road.find((l) => l.ask).answers[i][1], text));
   assert.equal(ask('airbnb', (r) => assert.ok(!r.f.answers.hears('Χθες είδα έναν ελέφαντα στην Πατησίων.'))) === none, false);
 });
 test('nobody of them gets out for a crash, and each has one thing to say to it', () => {
@@ -108,9 +111,9 @@ test('nobody of them gets out for a crash, and each has one thing to say to it',
     assert.equal(r.said.filter((l) => l === GUESTS[id].crash).length, 2, 'in a minute, and not nine times');
   }
 });
-const near = (r) => ((r.car.x = r.f.ride.dest.x - 60), (r.car.z = r.f.ride.dest.z), r.go(3)), arrive = (r) => (near(r), r.go(30, 0), r);
+const near = (r) => ((r.car.x = r.f.ride.dest.x - Math.min(60, r.f.ride.dest.radius * 0.7)), (r.car.z = r.f.ride.dest.z), r.go(3)), arrive = (r) => (near(r), r.go(30, 0), r);
 test('they say where to stop, pay, and leave their own word on the receipt', () => {
-  for (const id of ['frapes', 'airbnb']) {
+  for (const id of NAMES.filter((n) => !GUESTS[n].pays)) {
     const r = arrive(cab().with(id)), G = GUESTS[id], [[how, paid]] = r.ends;
     assert.ok(r.said.includes(G.here) && r.said.includes(G.bye) && r.signs.some((s) => /σας$/.test(s)), r.said.join(' | '));
     assert.deepEqual([how, r.f.ride, r.f.paper.remark, r.f.paper.swap], ['paid', null, words(`${id}0`), undefined]);
@@ -127,7 +130,7 @@ test('she asks how to pay: in money, or with a story, and then there is none', (
   for (const how of [(r) => r.f.answers.give(1, 'button'), (r) => r.f.answers.hears('Βάλτε με σε ένα στόρι.')]) {
     const r = pay(how), [[, paid]] = r.ends, { paper: p } = r.f;
     assert.ok(r.said.includes(story) && !r.said.includes(cash) && !r.said.includes('cash'));
-    assert.deepEqual([r.f.money, p.swap, p.tip, p.remark, p.stars, r.f.stars], [10, p.fare, 0, words('influencer1'), 5, [5]]);
+    assert.deepEqual([r.f.money, p.swap, p.tip + p.proper, p.remark, p.stars, r.f.stars], [10, p.fare, 0, words('influencer1'), 5, [5]]);
     assert.ok(Math.abs(paid.fare + paid.tip + paid.story - paid.cut) < 0.01, 'nor on the server');
   }
 });
@@ -162,15 +165,70 @@ test('a page that was closed in the middle goes on with the same one, and with w
   assert.deepEqual([next.f.ride.p.look.guest, next.f.ride.person.name, next.note('guest')], ['airbnb', GUESTS.airbnb.person.name, []]);
 });
 
-test('every place that they go to is on the map of that city, and each of them has some in both', () => {
+test('every place that they go to is on the map of that city, and in each city there are at least three of them', () => {
   for (const [city, { files, south, roads, talk }] of Object.entries(CITIES)) {
     if (talk?.draft) continue; // a draft city has no recorded voice pack yet, so no rare passengers there
     const of = ['map', ...(south ? ['south'] : [])].map((m) => `public/${files}${m}/places.json`).filter(existsSync);
     const known = new Set([...of.flatMap((f) => JSON.parse(readFileSync(f, 'utf8')).famous || []), ...roads.doors, ...roads.places, ...roads.southern].filter((p) => !roads.sights.includes(p[1])).map((p) => p[0]));
-    for (const id of NAMES) assert.ok(GUESTS[id].goes[city]?.length > 2 && GUESTS[id].goes[city].every((to) => known.has(to)), `${city}, ${id}: ${GUESTS[id].goes[city]?.filter((to) => !known.has(to))}`);
+    for (const id of NAMES) assert.deepEqual((GUESTS[id].goes[city] ?? []).filter((to) => !known.has(to) && !GUESTS[id].doors?.[city]?.some((d) => d[0] === to)), [], `${city}, ${id}`);
+    assert.ok(NAMES.filter((id) => GUESTS[id].goes[city]?.length).length >= 3, city);
   }
+});
+test('a door that only one of them asks for is in the street that it says, and nobody else knows of it', async () => {
+  const { Nav } = await import('./nav.js'), read = (k) => JSON.parse(readFileSync(`public/map/${k}.json`, 'utf8')), nav = new Nav().read(read('graph'), read('places')), rare = new Rare({ g: { nav }, rank: 1, least: 900 });
+  for (const id of NAMES) for (const [to, , street] of GUESTS[id].doors?.athens ?? []) {
+    const [f] = rare.places(id, { x: 100, z: 900 }), e = nav.edges[rare.street(id, f)];
+    assert.deepEqual([f[0], nav.names[e.name][0], e.main], [to, street, 1]);
+    assert.ok(!nav.places.famous.some((p) => p[0] === to));
+    assert.deepEqual(rare.places(id, { x: f[2] / 10 + 500, z: f[3] / 10 }), [], 'too close by');
+  }
+});
+test('of the lines that hint at something one is said in a ride, never two', () => {
+  const seen = new Set();
+  for (let i = 0; i < 30; i++) {
+    const r = cab({ plain: true }).with('dimotis'), hints = GUESTS.dimotis.road.filter((l) => l.hint).map((l) => l.says);
+    r.f.ride.dest.x = r.f.ride.dest.px = 1e5, (r.f.ride.left = 3000);
+    r.go(30), (r.car.h = 1.6), r.go(260);
+    const on = r.said.filter((l) => hints.includes(l));
+    assert.equal(on.length, 1, r.said.join(' | ')), seen.add(on[0]);
+  }
+  assert.equal(seen.size, 2);
+});
+test('what is asked for about the town hall is understood', () => {
+  const ask = (text) => { const r = cab().with('dimotis'); r.f.ride.dest.x = r.f.ride.dest.px = 1e5, (r.f.ride.left = 3000); for (let i = 0; i < 300 && !r.f.asking; i++) r.go(1); assert.ok(r.f.answers.hears(text), text); r.go(4); return r.said.at(-1); }, [reads, not] = GUESTS.dimotis.road[0].answers.map((a) => a[1]);
+  for (const [text, reply] of [['Από το ίντερνετ.', reads], ['Διαβάζω εφημερίδες.', reads], ['Δεν ενημερώνομαι.', not], ['Από πουθενά.', not], ['Δεν διαβάζω νέα.', not]]) assert.equal(ask(text), reply, text);
 });
 test('what stands on a button fits on it, and what they say is short enough for a cab', () => {
   for (const id of NAMES) for (const l of lines(id)) assert.ok(l.length < 100, l);
   for (const { road, pays } of Object.values(GUESTS)) for (const l of [...road, pays].filter((q) => q?.ask)) assert.ok(l.answers.length === 2 && l.answers.every(([mine]) => mine.length < 26));
+});
+test('one of them leaves a pass for two hours: only who gets it hears of it, and whoever got none may meet him again', async () => {
+  const id = NAMES.find((n) => GUESTS[n].gift), { gift } = GUESTS[id], comes = (r) => r.f.rare.next({ x: 0, z: 0 }, 0.01)?.guest === id;
+  /** He has paid, and the server says that. */
+  const told = async (is) => {
+    const r = arrive(cab({ met: NAMES.filter((n) => n !== id) }).with(id));
+    r.f.g.hud.onPaid = async () => ((r.paid = true), { paid: { until: Date.now() + 2 * 3600e3 } });
+    r.f.g.hud.toast = (text) => (r.toast = text);
+    assert.ok(!comes(r), 'not on the same day, whatever the server says');
+    r.f.hush = 0;
+    await r.ends[0][2](is && { gift: is });
+    return r;
+  };
+  const made = await told('made');
+  assert.match(made.toast, /πάσο ως .+ στ(η|ις) \d+:\d\d\./, 'and until when');
+  assert.deepEqual([made.said.at(-1), made.paid, made.note('gift'), comes(made)], [gift, true, [{ is: 'made' }], false]);
+  for (const is of ['had', 'off', 'late', 'no', undefined]) {
+    const r = await told(is);
+    assert.deepEqual([r.said.includes(gift), r.paid, comes(r)], [false, undefined, false], is);
+  }
+  const has = await told('has');
+  assert.ok(!has.said.includes(gift) && comes(has));
+  has.f.talk.can = { paid: true };
+  assert.ok(!comes(has), 'while theirs lasts');
+  const late = await told('late'), { now } = Date;
+  Date.now = () => now() + 25 * 3600e3;
+  assert.ok(comes(late), 'on the next day');
+  Date.now = now;
+  const other = arrive(cab().with('pateras'));
+  assert.ok(!other.ends[0][2], 'the others leave nothing');
 });

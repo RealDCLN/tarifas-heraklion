@@ -15,8 +15,8 @@ const STILL = 0.5, OFF = 2.5, MOVED = 14; // metres a second of a cab that stand
 const S = 1000;
 export const T = {
   walk: 14 * S, // whoever comes is seen for this long before they are there
-  next: [10 * S, 40 * S], // until the next one sets out, as long as a cab waits for them
-  quiet: [180 * S, 420 * S], // and while none does
+  next: [18 * S, 55 * S], // until the next one sets out, as long as a cab waits for them
+  quiet: [500 * S, 1000 * S], // and while none does
   stay: [60 * S, 120 * S], // whoever finds no cab there gives up after this long, once nobody sees them go (26 Dec 2026: before, somebody stood at nearly every rank in the centre, as there is always a driver in the neighbourhood, and hardly anybody ever had to wait)
   settle: 1.2 * S, // a cab has to stand for this long before anybody walks over to it
   board: 20 * S, // and they have to be in it after this long, or it is the next one's turn
@@ -24,9 +24,9 @@ export const T = {
   after: 60 * S, // a rank with nobody near it is forgotten after this long
 };
 const HASTE = [1.25, 1, 0.75]; // times as long, by how busy it is
-const CROWD = 0.3; // how much sooner the next one comes for each cab more that waits
-export const MANY = [0.06, 3, 4]; // now and then so many turn up together where no cab waits, and not one: how often, and from how many to how many. That is what drivers tell each other of
-export const THERE = [0.15, 0.2, 0.3]; // how often somebody waits there already when a cab comes near, by how busy it is. Drivers stop where they see somebody: with twice as many, 24 of 34 who stopped had their passenger at once (26 Dec 2026)
+const CROWD = 0.5; // how much sooner the next one comes for each cab more that waits
+export const MANY = [0.1, 3, 4]; // now and then so many turn up together where no cab waits, and not one: how often, and from how many to how many. That is what drivers tell each other of
+export const THERE = [0.08, 0.1, 0.15]; // how often somebody waits there already when a cab comes near, by how busy it is. Drivers stop three times as often where they see somebody: with 0.15 to 0.3, and `quiet` 3 to 7 minutes, 28 of 57 who stopped had their passenger at once (26 Dec 2026). The owner: a wait of 4 seconds is «way too low»; half a minute or a little more is meant for whoever is in the middle
 
 /** Does a cab stand at this rank? anyhow: whichever way it looks. */
 export function within({ places }, { x, z, h }, anyhow) {

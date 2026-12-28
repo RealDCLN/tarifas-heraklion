@@ -25,6 +25,9 @@ after(() => (server.closeAllConnections(), server.close()));
 test('a connection that goes silent counts as broken', async () => {
   await assert.rejects(whole(at('silent'), {}, 150), /silent for 0.15 s/);
 });
+test('a file beside the code can be asked for by its URL', async () => {
+  assert.equal(await (await whole(new URL(at('slow')))).text(), 'xxxxxx');
+});
 test('a slow one does not, as long as something comes', async () => {
   assert.equal(await (await whole(at('slow'), {}, 150)).text(), 'xxxxxx');
 });

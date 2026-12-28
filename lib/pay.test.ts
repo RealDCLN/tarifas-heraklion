@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import type Stripe from 'stripe';
+import { fresh } from './fresh';
 
 // a database of its own, in memory, and keys that are none
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40), STRIPE_SECRET_KEY: 'sk_test_none', STRIPE_WEBHOOK_SECRET: 'whsec_none' });
@@ -8,8 +9,7 @@ const { db } = await import('./db'), { checkout, claim, grant, hear, revoke, sal
 const { default: S } = await import('stripe');
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 const A = '00000000-0000-4000-8000-00000000000a', B = '00000000-0000-4000-8000-00000000000b', HOUR = 3600_000;
 const paid = (n: number, who = A, more = {}) => ({ id: `cs_test_somepayment${n}`, payment_status: 'paid', client_reference_id: who, metadata: { what: 'tarifas-24h' }, amount_total: 200, payment_intent: `pi_${n}`, ...more }) as unknown as Stripe.Checkout.Session;

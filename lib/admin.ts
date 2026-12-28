@@ -1,4 +1,4 @@
-// The way into /admin, and who somebody is in there: a signed cookie for two weeks, for a link that came by email (lib/accounts.ts) or for the one password, ADMIN_PASSWORD.
+// The way into /admin, and who somebody is in there: a signed cookie for two weeks, for a link that came by email (lib/accounts.ts). The one password, ADMIN_PASSWORD, lets in only the first who comes: see opens().
 // An admin may do everything. A reader sees the same pages and changes nothing. That is decided here and in lib/mcp.ts, on the server: what the pages leave out for a reader is only so that nobody presses in vain.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -12,7 +12,7 @@ import { key, secret } from './keys';
 
 const NAME = 'tarifas_admin', DAYS = 14, TRIES = 8, QUARTER = 900_000;
 export type Role = 'admin' | 'reader';
-/** Somebody who is in. id: of their account, or null for whoever came with the password, who is an admin. */
+/** Somebody who is in. id: of their account, or null for whoever came with the password while it opened, who is an admin. */
 export type Me = { id: string | null; email: string | null; role: Role };
 const hash = (s: string) => createHash('sha256').update(s).digest();
 /** The cookies are tied to the password: a new one signs everybody out. */
@@ -23,6 +23,8 @@ export const lock = (what: string) => sign(`lock ${what} ${purpose()}`);
 
 /** Without a password of a decent length nobody gets in at all. */
 export const closed = () => key('ADMIN_PASSWORD').length < 10 || !secret();
+/** Whether the password still lets anybody in: until an admin has come with a link, which shows that letters arrive. From then on it only signs, and whoever is in with it is out. */
+export const opens = async () => !closed() && !(await rows(sql`select from accounts where role = 'admin' and seen_at is not null limit 1`)).length;
 
 /** What the cookie of somebody who is in says. id: of their account, or none for the password. what: which cookie it is. */
 export const pass = (id?: string | null, { days = DAYS, what = purpose() } = {}) => seal(`${Date.now() + days * 86400e3}${id ? `-${id}` : ''}`, what);
@@ -33,7 +35,7 @@ export async function bearer(cookie: string | undefined, what: string): Promise<
   if (closed()) return null;
   const [until, id] = signed(cookie, what)?.split('-') || [];
   if (!until || !(+until > Date.now())) return null;
-  if (id === undefined) return { id: null, email: null, role: 'admin' };
+  if (id === undefined) return (await opens()) ? { id: null, email: null, role: 'admin' } : null;
   return (await rows<Me>(sql`select id, email, role from accounts where id = ${id}`))[0] || null;
 }
 /** Who asks. For one request it is found out once. */
@@ -76,6 +78,7 @@ export async function headed() {
 }
 export async function signIn(password: string): Promise<string | null> {
   if (closed()) return 'Λείπει ο κωδικός ADMIN_PASSWORD.';
+  if (!(await opens())) return 'Με κωδικό δεν μπαίνει πια κανείς. Ζητήστε σύνδεσμο με το email σας.';
   if (await eager(await headers())) return SLOWLY;
   if (!timingSafeEqual(hash(password), hash(key('ADMIN_PASSWORD')))) return 'Λάθος κωδικός.';
   await welcome();

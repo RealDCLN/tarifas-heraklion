@@ -1,6 +1,7 @@
 // A second city next to the first, in one database: what each writes down stays its own, and players, passes and who is kept out are the same for both.
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', CITY_ID: 'thessaloniki' }); // as its city server is started
 const { FIRST } = await import('../src/cities/signs.js');
@@ -9,11 +10,10 @@ const { live } = await import('./live'), { minute, shifts } = await import('../s
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, THERE = 'thessaloniki';
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 
-test('free licences are for each city, and everything else for all of them', async () => {
+test('licences are for each city, and everything else for all of them', async () => {
   await settle({ licences: 50, radio: 7 }), await settle({ licences: 30 }, THERE);
   assert.deepEqual([(await settled()).licences, (await settled(THERE)).licences], [50, 30]);
   await settle({ radio: 9, banned: { [id(1)]: 5 } }, THERE);

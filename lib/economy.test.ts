@@ -7,14 +7,16 @@ import { before, test } from 'node:test';
 import { eq } from 'drizzle-orm';
 import type { Note } from '../db/schema';
 import { NAMES, PRICES } from '../src/game/bought.js';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'geheim'.repeat(8) });
 const { db, rows } = await import('./db'), { events, logs, players, rides, sessions } = await import('../db/schema'), { found, met } = await import('./events'), { EDGES, RANKS, SHELVES, economy } = await import('./economy'), { sql } = await import('drizzle-orm');
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, FIRST = '0045_euros', HOUR = 3600e3, ago = (hours: number) => new Date(Date.now() - hours * HOUR);
+const ELSEWHERE = ['brakes', 'tyres', 'gps', 'coffee', 'bougatsa', 'atlas']; // not from the seller at one price, or not sold yet when the notes of before were read once more
 const NOTES: Note[] = [
   [10, 'kalanta', { yes: true, coin: 1 }], [11, 'kalanta', { yes: true, coin: 0 }], [12, 'kalanta', { yes: false }], [20, 'washer', { yes: true }], [21, 'washer', { yes: true, left: true }],
-  ...Object.keys(PRICES).filter((w) => !['brakes', 'tyres', 'gps', 'coffee'].includes(w)).map((ware, i): Note => [30.1 + i, 'seller', { ware, yes: true }]), [50, 'seller', { ware: 'dog', yes: false }],
+  ...Object.keys(PRICES).filter((w) => !ELSEWHERE.includes(w)).map((ware, i): Note => [30.1 + i, 'seller', { ware, yes: true }]), [50, 'seller', { ware: 'dog', yes: false }],
   [51.3, 'seller', { ware: 'coffee', yes: true, euros: 7 }], [52, 'seller', { ware: 'coffee', yes: true }], [53, 'seller', { ware: 'constructor', yes: true }],
   [60, 'mechanic', { part: 'brakes', yes: true }], [61, 'repaired', { part: 'brakes' }], [62, 'repaired', { part: 'tyres' }], [63, 'dealer', { yes: true }], [64, 'dealer', { soon: true }],
   [70.2, 'paid', { fare: 8, tip: 2, story: 4, cut: 0.6, bumps: 1.5, half: 4 }], [71, 'paid', { fare: 6, tip: 0, story: 0, cut: 0, half: 0, swap: 6 }],
@@ -23,7 +25,7 @@ const NOTES: Note[] = [
 const told = async (visit: string) => (await (await db()).select().from(events).where(eq(events.visit, visit)).orderBy(events.t, events.what, events.how)).map(({ t, what, how, euros }) => ({ t, what, how, euros }));
 
 before(async () => {
-  const d = await db(), { migrate } = await import('drizzle-orm/pglite/migrator'), old = join(mkdtempSync(join(tmpdir(), 'tarifas-')), 'migrations');
+  const d = await fresh({ migrated: false }), { migrate } = await import('drizzle-orm/pglite/migrator'), old = join(mkdtempSync(join(tmpdir(), 'tarifas-')), 'migrations');
   cpSync('db/migrations', old, { recursive: true });
   const book = join(old, 'meta/_journal.json'), all = JSON.parse(readFileSync(book, 'utf8'));
   writeFileSync(book, JSON.stringify({ ...all, entries: all.entries.slice(0, all.entries.findIndex((e: { tag: string }) => e.tag === FIRST)) }));
@@ -39,14 +41,17 @@ test('what something cost is the same out of the notes of before and out of thos
   assert.deepEqual(was, await told(id(2)));
   assert.deepEqual(was.filter((e) => e.what === 'cut').map((e) => [e.how, Math.round(e.euros! * 10) / 10]), [['arrow', 4], ['asked', 0.6], ['crash', 1.5], ['swap', 6], ['crash', 100]]);
   assert.deepEqual([of('kalanta'), of('washer'), of('gps'), of('repair')], [[['coin', 1]], [['paid', 1]], [['yes', 90]], [['brakes', 40], ['tyres', 60]]]);
-  assert.deepEqual(Object.fromEntries(of('seller').slice(0, -2)), Object.fromEntries(Object.entries(PRICES).filter(([w]) => !['brakes', 'tyres', 'gps', 'coffee'].includes(w))));
+  assert.deepEqual(Object.fromEntries(of('seller').slice(0, -2)), Object.fromEntries(Object.entries(PRICES).filter(([w]) => !ELSEWHERE.includes(w))));
   assert.deepEqual(of('seller').slice(-2), [['coffee', 7], ['coffee', 5]]);
   assert.equal((await rows<{ at: Date }>(sql`select at from events where visit = ${id(1)} and what = 'cut' order by at limit 1`)).length, 1);
   assert.ok(!(await met(7)).some((m) => (m.what as string) === 'cut')); // nobody meets it on the road
   await (await db()).delete(events);
 });
+test('the map with every shop is bought on the map, by nobody else', () => {
+  assert.deepEqual(found([[5, 'atlas', { yes: true }]]).map(({ t, what, how, euros }) => [t, what, how, euros]), [[5, 'atlas', 'yes', PRICES.atlas]]);
+});
 test('everything there is to buy lies on a shelf, and the ranks are those of the game', () => {
-  assert.deepEqual(Object.values(SHELVES).flat().filter((w) => w !== 'kalanta' && w !== 'washer').sort(), Object.keys(PRICES).sort());
+  assert.deepEqual(Object.values(SHELVES).flat().filter((w) => !['kalanta', 'washer', 'check', 'petrol', 'premium', 'can'].includes(w)).sort(), Object.keys(PRICES).sort());
   assert.deepEqual(Object.keys(NAMES).sort(), Object.keys(PRICES).sort());
   assert.deepEqual([...readFileSync('src/game/fares.js', 'utf8').matchAll(/^ {2}\{ from: (\d+), el: '([^']+)'/gm)].map(([, from, el]) => [+from, el]), RANKS);
   assert.deepEqual(EDGES, [...EDGES].sort((a, b) => a - b));

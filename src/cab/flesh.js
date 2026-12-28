@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { early, load, sure } from '../files.js';
 import { SMALL } from '../level.js';
+import { shadeFirst } from '../world/sun.js';
 import { spent } from '../world/photo.js';
 
 export const SHAPE = new URL('./hand/shape.bin', import.meta.url); // the cab is not built without it: it has to come before the cars and the photos, 20 MB on a computer
@@ -113,9 +114,12 @@ export class Skin {
   material() {
     const m = new THREE.MeshPhysicalMaterial({ map: this.map, normalMap: this.relief, sheen: 0.35, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.75, 0.25, 0.16) });
     // the third colour of the relief says how rough it is: nails shine
-    m.onBeforeCompile = (s) => (s.fragmentShader = s.fragmentShader
-      .replace('#include <roughnessmap_fragment>', 'vec3 hR = texture2D(normalMap, vNormalMapUv).xyz; float roughnessFactor = roughness * hR.z;')
-      .replace('#include <normal_fragment_maps>', 'hR.xy = (hR.xy * 2. - 1.) * normalScale; normal = normalize(tbn * vec3(hR.xy, sqrt(max(0., 1. - dot(hR.xy, hR.xy)))));'));
+    m.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <roughnessmap_fragment>', 'vec3 hR = texture2D(normalMap, vNormalMapUv).xyz; float roughnessFactor = roughness * hR.z;')
+        .replace('#include <normal_fragment_maps>', 'hR.xy = (hR.xy * 2. - 1.) * normalScale; normal = normalize(tbn * vec3(hR.xy, sqrt(max(0., 1. - dot(hR.xy, hR.xy)))));');
+      if (SMALL) s.fragmentShader = shadeFirst(s.fragmentShader, THREE.ShaderChunk.lights_fragment_begin);
+    };
     this.all.push(m);
     return m;
   }

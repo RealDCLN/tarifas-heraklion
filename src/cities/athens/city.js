@@ -10,7 +10,7 @@ export default {
   /** The corner from which squares of 250 m are counted, in metres. Then the sheets of the map: [first square in x, in z, how many in x, in z], and how the houses far away are counted: from x, from z, steps to the metre. */
   x0: -4500, z0: -6750,
   centre: { sheet: [0, 0, 39, 40], far: [0, 0, 5] },
-  south: { sheet: [-25, 30, 64, 54], far: [-2750, 7500, 4] },
+  south: { sheet: [-28, 30, 67, 54], far: [-3125, 7500, 3.9] },
   /** Where land with nothing on it is a yard and not a square: west of the Kifisos, but not in Piraeus itself, where people stroll. On the edges of pieces. */
   yard: (x, z) => x < -4750 && (z < 2750 || x < -9000),
   /** Is the sea on the first sheet, with boats on it (map/boats.json)? Off Athens it is on the second. */

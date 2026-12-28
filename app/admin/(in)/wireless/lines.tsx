@@ -12,12 +12,11 @@ import { Acts, Who } from '../player';
 import { CLOCK, at } from '../say';
 import { KIND } from '../words';
 import { Play } from './play';
-import { to } from './to';
+import { around } from './to';
+import { Way } from './way';
 
 const CAME: Record<Outcome, string> = { sent: 'Πήρε ευχαριστώ', soon: 'Σαν ταρίφας, αλλά είχε πάρει ευχαριστώ πριν από λίγο', most: `Σαν ταρίφας, αλλά είχε πάρει ήδη ${DAILY} σήμερα`, told: 'Είπε πρώτος τι γίνεται στον δρόμο, και πήρε ένα αστέρι' };
 export const when = (t: number) => at(t, { day: 'numeric', month: 'short', ...CLOCK });
-/** What everybody said before and after it, in its city: each has a channel of its own. */
-const around = (t: Talk) => to({ at: t.at, on: t.id, city: t.city });
 
 /** What Jev made of a line, and a button for when it was wrong. all: these are the lines to go through, so the button is there without a mouse on it. */
 function Role({ t, all }: { t: Talk; all?: boolean }) {
@@ -35,6 +34,7 @@ export function Line({ t, q = '', here, apart, all, brief, town, children }: { t
     <li id={here ? 'here' : undefined} className={['line', t.strike && t.counts && 'struck', here && 'here', apart && 'apart'].filter(Boolean).join(' ')} data-city={t.city}>
       <Link className="time" href={around(t)} title="Τι ειπώθηκε πριν και μετά">{children ? when(t.at) : <>{at(t.at, CLOCK)}<span>{at(t.at, { second: 'numeric' }).padStart(3, ':0')}</span></>}</Link>
       {town && <span className="sign">{town}</span>}
+      <Way n={t.channel} />
       {t.player ? <Who id={t.player} licence={t.licence!} /> : <span className="plate base">{BASE}</span>}
       <div className="words">
         {t.text ? <span className="text">{found(t.text, q).map((s, i) => (i % 2 ? <mark key={i}>{s}</mark> : s))}</span> : <span className="soft">{t.trouble ? `Δεν γράφτηκε: ${t.trouble}` : t.taped ? 'Χωρίς λόγια, μόνο ήχος.' : `Το κείμενο και η κουβέντα έχουν σβηστεί, κρατιούνται ${KEEP} ώρες.`}</span>}
@@ -63,10 +63,10 @@ export const Strikes = ({ list, town }: { list: (Talk & { nth: number; off: stri
 );
 
 /** Who may not speak on the wireless now, until when and why, each with the button that lets them speak again. */
-export const Quiet = ({ off }: { off: { player: string; licence: number | null; until: number; ai: boolean; young: boolean; strikes: number }[] }) => (
+export const Quiet = ({ off }: { off: { player: string; licence: number | null; until: number; ai: boolean; young: boolean; extreme: boolean; strikes: number }[] }) => (
   <ul className="list">{off.map((o) => (
     <li key={o.player} className="item">
-      <p>{o.licence ? <Who id={o.player} licence={o.licence} look="" /> : <Who id={o.player}>Παίκτης {o.player.slice(0, 8)}</Who>} {o.until >= EVER ? 'Για πάντα' : `Ως ${when(o.until)}`}<span className="soft small"> {o.young ? 'είπε ότι είναι κάτω από 18' : o.ai ? `για την ${o.strikes}η προειδοποίηση` : 'από διαχειριστή'}</span></p>
+      <p>{o.licence ? <Who id={o.player} licence={o.licence} look="" /> : <Who id={o.player}>Παίκτης {o.player.slice(0, 8)}</Who>} {o.until >= EVER ? 'Για πάντα' : `Ως ${when(o.until)}`}<span className="soft small"> {o.young ? 'είπε ότι είναι παιδί' : o.extreme ? 'για εξτρεμισμό' : o.ai ? `για την ${o.strikes}η προειδοποίηση` : 'από διαχειριστή'}</span></p>
       <Acts id={o.player} quiet={o.until} only="quiet" />
     </li>
   ))}</ul>

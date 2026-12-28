@@ -3,7 +3,7 @@ import { GOING, goOn } from './going.js';
 import { TOUCH } from './ui/touch.js';
 
 export const LEVELS = {
-  // pixels: a small window is drawn finer than pixelRatio, up to this many. traffic: cars in the menu, where they are our own, and cars: how many are drawn at once, of those that can be seen. tile: photographed surfaces, and sheet: any other picture, in pixels across
+  // pixels: a small window is drawn finer than pixelRatio, up to this many. traffic: cars in the menu, where they are our own, and cars: how many are drawn at once, of those that can be seen. tile: photographed surfaces, and sheet: any other picture, in pixels across. signs: how high the picture with all the signs of a piece of the city may be, or else twice as high as it is wide
   // fine: the street is drawn at this share of the picture's width and put together from many pictures (picture/rebuild.js). blur: of movement
   // squares: a block's awnings, bins and shop windows are drawn in so many by so many parts. More of them: less is drawn for nothing, but more has to be said
   // mirror: size of the picture in the one inside
@@ -19,7 +19,7 @@ export const LEVELS = {
   high: { squares: 2, sea: 12, walls: 1, fine: 0.8, blur: 1, contact: 8, round: 1, beams: 12, pixelRatio: 1.5, pixels: 3.3e6, sharp: 8.3e6, msaa: 4, shadow: 2048, radius: 900, further: 1300, skyline: 2200, detail: 330, traffic: 90, cars: 170, people: 60 },
   medium: { squares: 3, sea: 10, fine: 0.82, blur: 1, contact: 6, round: 1, beams: 8, pixelRatio: 1.0, sharp: 3.3e6, msaa: 4, shadow: 2048, radius: 700, further: 1000, skyline: 2200, detail: 250, traffic: 70, cars: 130, people: 44 },
   low: { squares: 5, sea: 6, mirror: [512, 155], pixelRatio: 0.8, sharp: 2.1e6, msaa: 2, shadow: 1024, radius: 520, detail: 180, traffic: 46, cars: 84, people: 26, near: 32, close: 46, skyline: 1500, tile: 512 },
-  phone: { squares: 5, sea: 6, mirror: [448, 135], pixelRatio: 1.25, most: 0.95e6, film: 0.74, screen: 2.2e6, msaa: 2, shadow: 1024, radius: 440, detail: 150, traffic: 34, cars: 48, people: 18, near: 24, close: 36, skyline: 900, slow: 34, tile: 512, sheet: 1024 },
+  phone: { squares: 5, sea: 6, mirror: [448, 135], pixelRatio: 1.25, most: 0.95e6, film: 0.74, screen: 2.2e6, msaa: 2, shadow: 1024, radius: 440, detail: 150, traffic: 34, cars: 48, people: 18, near: 24, close: 36, skyline: 900, slow: 34, tile: 512, sheet: 1024, signs: 1024 },
   // for a phone that has already lost the picture once
   light: { squares: 5, mirror: [448, 135], pixelRatio: 1, most: 0.6e6, film: 0.6, screen: 1.4e6, msaa: 0, shadow: 512, radius: 340, detail: 115, traffic: 24, cars: 40, people: 10, near: 20, close: 28, skyline: 700, slow: 34, tile: 256, sheet: 512 },
   // and twice
@@ -27,7 +27,8 @@ export const LEVELS = {
   // And for one that is too slow even so: the same picture with less in it that is far away or small. On 25 Dec 2026 12 of 43 Android phones showed less than 20 pictures a second on average, all of them on the
   // level above with half the pixels, and what they waited for went with the number of triangles.
   // share: of the houses far away, the largest. nearby: metres up to which balconies, awnings and what stands on the pavement are drawn. bits: what lies about. rarely: shadows and the mirror are drawn so many times less often
-  bare: { squares: 5, mirror: [256, 77], pixelRatio: 0.75, most: 0.35e6, screen: 0.7e6, msaa: 0, shadow: 512, radius: 240, detail: 60, traffic: 12, cars: 30, people: 5, near: 12, close: 16, skyline: 400, slow: 40, tile: 256, sheet: 512, share: 0.4, nearby: 80, bits: 0, rarely: 2 },
+  // cars: with 30 somebody close by was left out about once a kilometre in thick traffic, and then stood there all of a sudden. With 34 nobody is
+  bare: { squares: 5, mirror: [256, 77], pixelRatio: 0.75, most: 0.35e6, screen: 0.7e6, msaa: 0, shadow: 512, radius: 240, detail: 60, traffic: 12, cars: 34, people: 5, near: 12, close: 16, skyline: 400, slow: 40, tile: 256, sheet: 512, share: 0.4, nearby: 80, bits: 0, rarely: 2 },
 };
 export const BELOW = { ultra: 'high', high: 'medium', medium: 'low', low: 'light', phone: 'light', light: 'least', least: 'bare' };
 /** And back up, on a trial, see higher(). */
@@ -97,7 +98,11 @@ function first(name) {
 }
 /** What one can choose from here, the best first (ui/graphics.js). The levels below these are for machines that cannot do otherwise. */
 export const CHOICES = HANDHELD ? ['phone', 'light', 'least'] : ['ultra', 'high', 'medium', 'low'];
+/** Whoever takes the last one on a phone wants it to be quicker: that is only the most they get, and from there it finds the best one by itself. */
+const downwards = (level) => HANDHELD && level === CHOICES.at(-1);
 const CHOSEN = 'tarifas-graphics';
+/** Where view.js keeps how finely the street was drawn when it last ran smoothly here. */
+export const SCALE = 'tarifas-scale';
 /** The level that somebody has chosen on this machine, which then stays whatever comes, or null: it is found by itself. */
 export let chosen = (() => {
   try {
@@ -109,7 +114,7 @@ export let chosen = (() => {
 /** For the next time the page opens. False if nothing can be kept here. */
 export function choose(level) {
   try {
-    if (level) localStorage.setItem(CHOSEN, level);
+    if (level) localStorage.setItem(CHOSEN, level), localStorage.removeItem(SCALE); // that was for another level
     else localStorage.removeItem(CHOSEN);
   } catch {
     return false;
@@ -128,7 +133,9 @@ let heavy = (() => {
 })();
 /** They have chosen this level although they have seen that: so it stays. */
 export const meant = () => !!heavy[chosen];
-const usual = LEVELS[asked] ? asked : chosen || known.level || first();
+/** Whether nothing below the level that somebody has chosen is to be tried, unless nobody can drive with it. */
+export const holds = () => !!chosen && !downwards(chosen);
+const usual = LEVELS[asked] ? asked : (downwards(chosen) && above(chosen, known.level) ? known.level : chosen) || known.level || first();
 export const LEVEL = asked ? usual : after(usual, killed);
 /** The phone has just closed the page: this level is not to be left upwards, as it says nothing before it does that again. */
 const closed = HANDHELD && !asked && killed?.ago < 120;
@@ -155,6 +162,7 @@ export function yields(name) {
 }
 /** What to expect of a level on this machine: 2 is far too slow, as we have seen, and 1 most likely too much. now: what is on, name: of the card, short: that it gives up pixels for it. */
 export function strains(level, { now = LEVEL, name, short = false }) {
+  if (downwards(level)) return 0;
   if (Date.now() - heavy[level] < KEEP) return 2;
   const best = chosen ? known.level || (name && first(name)) : now;
   if (!best || !above(level, best)) return FINEST.some((l) => above(level, l) && Date.now() - heavy[l] < KEEP) ? 1 : 0;
@@ -175,7 +183,7 @@ const search = new URLSearchParams(globalThis.location?.search), stored = (key) 
     return null;
   }
 };
-const LOST = 'tarifas-lost', WITHOUT = 'tarifas-without', MONTH = 30 * 86400e3;
+const LOST = 'tarifas-lost', WITHOUT = 'tarifas-without', MONTH = 30 * DAY;
 /** What a machine can go without, the likeliest to blame first. plates: number plates and badges on the cars (actors/plates.js, makes.js). hands: the driver's new ones, in whose place come those of before (cab/clay).
     Every machine begins with all of it, whatever it is called and however old it is. One that loses its graphics just after the start goes without the first of these that it had, for a month, and when that was not
     enough without the next one as well. So whatever is new and heavy on the graphics belongs in here, with something lighter in its place: we do not have the phones to try it on.
@@ -218,23 +226,31 @@ export function earn() {
   return next;
 }
 /** Whether it draws a ride once more in its streets, for the film of it (src/clip). On 25 and 26 Dec 2026 about 50 such films were begun on iPhones, and three of them ended the game: twice the phone closed the page, once the graphics went. Whoever this
-    happens to gets the film with only the map and the receipt from then on, for a month, and keeps the rest of the game as it was. */
+    happens to gets the film with only the map and the receipt from then on, for a month, and keeps the rest of the game as it was.
+    Since the film takes no more memory than the game (26 Dec, 17:54) it was one of about 50. That phone had closed the page two hours before as well, with no film, and one of the first three a quarter of an hour before. Only
+    three of those 50 films were begun on such a phone. So one that has just closed the page, over whatever it was, does not try for a day. */
 if (killed?.film) noFilm();
-export const FILMS = tried === null ? !(Date.now() - gave.film < MONTH) : !tried.split(',').includes('film');
+else if (closed) mark('closed');
+export const FILMS = tried === null ? !(Date.now() - gave.film < MONTH || Date.now() - gave.closed < DAY) : !tried.split(',').includes('film');
 if (!FILMS) without.push('film');
 /** The film was too much. Returns what the machine goes without from the next time on, as shed does. */
 export function noFilm() {
-  gave.film = Date.now();
+  mark('film');
   try {
     localStorage.setItem(LOST, Date.now());
-    localStorage.setItem(WITHOUT, JSON.stringify(gave));
   } catch {}
   return 'film';
+}
+function mark(what) {
+  gave[what] = Date.now();
+  try {
+    localStorage.setItem(WITHOUT, JSON.stringify(gave));
+  } catch {}
 }
 /** The start waits only for the shaders of the first picture, and the rest comes while one drives. All of them take an iPhone half a minute on a first
     visit. Half of the iPhones tried it on 24 Dec 2026: ready after 22 s and not 38, and none lost its graphics. */
 // Macs with Chrome wait for them longest of all computers: 9 s and not 14. Half of those with Windows tried it that night, too, and were ready after 14 s with it and without (21 first visits each).
-// Android phones and Firefox do not say when a shader is ready (KHR_parallel_shader_compile). Half of them try it since 26 Dec 2026 with fewer things left for later, each of them made while the cab stands: `late` in main.js, SLOWLY in warm.js
+// Android phones and Firefox do not say when a shader is ready (KHR_parallel_shader_compile). They start without about ten of them, each made while the cab stands: SLOWLY in warm.js. Half of them tried it on 26 Dec 2026: Androids were ready after 19 s on a first visit and not 25 (52 and 64 of them), and 2 lost their graphics and not 6
 // To have an iPhone make the shaders of the cab while the map is on its way, two at a time, gained nothing either: 18.2 s and not 18.8 (96 and 92 first visits), and three lost their graphics later on, none without
 export const FEW = APPLE || /Mac/.test(globalThis.navigator?.platform);
 /** Which half of a trial somebody is in: the same every time, so that nobody's game is now this way and now the other. Each trial draws for itself, also where the browser keeps nothing. ?name and ?name=0 choose. */
@@ -288,7 +304,7 @@ export function lower(lost = known.lost || closed) {
 /** It has time to spare: one level more from the next time on, to see whether it can. False if that is not to be tried. */
 export function higher() {
   const level = (HANDHELD ? CLIMBS : ABOVE)[from], { lost = closed, waits = 0, at } = known;
-  return !!level && !asked && !chosen && !lost && !(Date.now() - at < waits * DAY) && keep(level, { waits, climbed: true, trial: true });
+  return !!level && !asked && (!chosen || level === chosen) && !lost && !(Date.now() - at < waits * DAY) && keep(level, { waits, climbed: true, trial: true });
 }
 /** And it can. */
 export const settle = () => !asked && keep(LEVEL, { waits: known.waits, climbed: true });

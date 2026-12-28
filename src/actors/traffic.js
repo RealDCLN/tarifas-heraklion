@@ -7,14 +7,13 @@ import { Hazards } from './hazard.js';
 import { POLES, says } from './heavy.js';
 import { pack, SPRUNG, STIFF, sway, wheels } from './sway.js';
 import { delay, easing, heard, settle, turn, where } from './track.js';
-import { CAB, POLICE as FORCED, PRIVATE, mount, plate } from './plates.js';
+import { CAB, FORCE, POLICE as FORCED, PRIVATE, mount, plate } from './plates.js';
 import { paintOf } from './vehicles.js';
 import { PLATES } from '../level.js';
 
 const _m = new THREE.Matrix4(), _t = new THREE.Matrix4(), _s = new THREE.Matrix4(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _r = new THREE.Vector3(), _d = new THREE.Vector3();
 const SALOON = new THREE.Color(0x060607), WHITE = new THREE.Color(0xf0f0ec), PLAIN = [VAN, LORRY, REFUSE]; // those that are white as a rule
 const paint = ({ look, kind }) => (look === BLACK ? SALOON : look === POLICE || (PLAIN.includes(kind) && look % 9) ? WHITE : paintOf(look));
-const FORCE = 127; // what a police car has in place of a licence
 const STYLE = { [TROLLEY]: 1, [COACH]: 2, [LORRY]: 3, [REFUSE]: 4 };
 const HERE = 45; // metres: whoever is as near as that is drawn even behind one's back, for their shadow and for a quick look round
 const CUT = 2.5; // seconds without news, as far as this page has been awake: from then on they drive by themselves
@@ -115,7 +114,7 @@ export class Traffic extends Flow {
     if (this.around(c.x, c.z).some((o) => Math.hypot(o.x - c.x, o.z - c.z) < (o.route[o.i] === L ? (o.len + c.len) / 2 : 2))) return;
     this.plan(c);
     this.add(c);
-    if (blink === BOTH && L.len - c.s > 5) this.halts.push(Object.assign(c, { halt: 2, spot: c.s, berth: c.side, left: 10 + Math.random() * 30 })); // stands at the kerb for a little longer
+    if (blink === BOTH && v < 1 && L.len - c.s > 5) this.halts.push(Object.assign(c, { halt: 2, spot: c.s, berth: c.side, left: 10 + Math.random() * 30 })); // stands at the kerb for a little longer
   }
 
   // ---------------------------------------------------------------- one picture
@@ -197,12 +196,12 @@ export class Traffic extends Flow {
   road(c, x, z) { return this.city.H(x, z) + (this.nav.decks?.at(x, z, c.deck) || 0); }
 
   draw(dt = 0) {
-    const all = (this.lists ??= [...new Set(this.pools.flatMap((p) => (p.list ? [...p.list, ...(p.box || [])] : [])))]);
+    const all = (this.lists ??= [...new Set(this.pools.flatMap((p) => (p.list ? [...p.list, ...(p.box || []), ...(p.crew || [])] : [])))]);
     for (const p of all) p.n = 0;
     let shades = 0;
     const eye = this.playerAt, on = (this.time * 1.5) % 1 < 0.5;
     for (const list of [this.choose(eye), this.others, this.posts]) for (const c of list) {
-      if (c.pool === undefined || c.finer !== c.fine) (c.finer = c.fine), (c.pool = this.vehicles.poolOf(c)), (c.paint = this.vehicles.paintOf(c));
+      if (c.pool === undefined || c.finer !== c.fine) (c.finer = c.fine), (c.pool = this.vehicles.poolOf(c)), (c.paint = this.vehicles.paintOf(c)), (c.tint = undefined);
       const full = this.pools[c.pool], cs = Math.cos(c.h), sn = Math.sin(c.h);
       if (!full) continue;
       this.city.normal(c.x, c.z, _u);
@@ -230,19 +229,25 @@ export class Traffic extends Flow {
       const d = eye ? Math.hypot(c.x - eye.x, c.z - eye.z) : 0, moto = c.kind === MOTO;
       let l = 0;
       while (l < full.to.length && d > full.to[l]) l++;
-      const p = (moto && c.look % 2 ? full.box : full.list)[l], i = p.n;
+      const far = full.far && l === full.list.length ? full.far : null, p = far ? (c.look % 2 ? far.box : far.list)[1] : (full.box && c.look % 2 ? full.box : full.list)[l], i = p.n;
       if (i === p.most) continue;
       p.n++;
-      c.paint.toArray(p.paint.array, i * 3);
+      (far ? (c.tint ??= this.vehicles.tintOf(c)) : c.paint).toArray(p.paint.array, i * 3);
       if (moto) {
         p.mesh.setMatrixAt(i, _m.multiply(_t.makeRotationX(c.roll || 0)));
         p.mesh.before(i, c);
+        if (eye) this.hazards.tail(c, _m, full.model?.lamp, eye, d);
+        if (p.state) {
+          p.state.array.set([c.lights || 0, c.brake ? 1 : 0, wheels(c, dt), on ? (c.blink === BOTH ? 6 : c.blink < 0 ? 2 : c.blink > 0 ? 4 : 0) : 0], i * 4);
+          this.vehicles.ride(c, _m, d);
+        }
         continue;
       }
       if (PLATES) mount(p.paint.array, i * 3, c.plate || 0);
       p.mesh.setMatrixAt(i, _m);
       p.mesh.before(i, c);
       if (on && c.blink === BOTH) this.hazards.add(c, _m);
+      if (eye) this.hazards.tail(c, _m, full.model?.lamp, eye, d);
       if (c.post) this.hazards.flash(_m, this.time);
       this.shade.setMatrixAt(shades++, c.len > 5 ? _t.copy(_m).multiply(_s.makeScale((c.len + 0.5) / 5.1, 1, (c.hw * 2 + 0.7) / 2.5)) : _m);
       // the third: see wheels(). Last number: 1 for a taxi, which is always another player's, plus 2 or 4 while the left or right indicator is lit, or both. For another player: 8 while one can drive through it, 16 while it is taken, and 32 times its licence
@@ -257,10 +262,7 @@ export class Traffic extends Flow {
     for (const p of all) {
       p.mesh.count = p.n;
       p.mesh.visible = p.n > 0;
-      if (!p.n) continue;
-      p.mesh.instanceMatrix.needsUpdate = p.paint.needsUpdate = true;
-      if (p.state) p.state.needsUpdate = true;
-      if (p.more) p.more.needsUpdate = true;
+      p.send(p.n);
     }
     this.hazards.show();
     this.shade.count = shades;

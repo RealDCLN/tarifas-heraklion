@@ -68,7 +68,7 @@ export const yesNo = (to, ask, yes, minds) => Object.assign(ask, { to, hears: (t
 export function deal(repair) {
   const { part, at, yes, soon } = repair || {}; // null once they have only said what the money is for
   if (!at || !PRICES[part]) return '';
-  if (part === 'gps') return yes ? " The driver has just bought the passenger's GPS, and it is on the windscreen." : ` The passenger has offered the driver a GPS for ${PRICES.gps} euros, never for less. ${soon ? 'The driver does not have that much yet, so it is not for sale in this ride.' : 'It stays in its box until the driver says that they take it. Never promise it for later.'}`;
+  if (part === 'gps') return yes ? " The driver has just bought the passenger's GPS, and it is on the windscreen." : ` The passenger has offered the driver a GPS for ${PRICES.gps} euros, never for less. ${soon ? 'The driver does not have that much yet, so it is not for sale in this ride.' : 'It stays in its box until the driver says that they take it. Never promise it for later, and never hand it over or count the money yourself: if the driver seems to want it, ask whether they take it, and nothing else.'}`;
   return ` The passenger has offered to put right the ${part} for ${PRICES[part]} euros, never for less${yes ? ', and does it when they get there: that is agreed' : '. The driver has not said yes'}.`;
 }
 
@@ -113,6 +113,10 @@ export class Workshop {
     f.say(...OFFER[part === 'tyres' && wet ? 'wet' : part]);
     R.ask = yesNo('mechanic', [true, false].map((yes) => [ANSWERS[yes ? 'yes' : 'no'], [REPLY[yes ? 'yes' : 'no']], 0, () => this.agreed(R, yes)]));
     R.openAt = Math.max(R.openAt || 0, R.t + 25); // no other subject right after it
+  }
+  /** Whether a GPS is to be had in this ride, for whoever has the money: then the server listens for a yes in whatever the driver says. The passenger must not play a sale that never happens. */
+  sells(R) {
+    return R.repair?.part === 'gps' && this.f.money >= PRICES.gps && !!this.f.answers.waits('dealer');
   }
   /** The one with the GPS. */
   gps(R) {

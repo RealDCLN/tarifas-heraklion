@@ -45,9 +45,9 @@ export class Kiosk extends Seller {
     super.update(dt, playing);
   }
   may() {
-    const { fares, clock } = this.g;
+    const { fares, clock } = this.g, { ride: R } = fares;
     this.wait = 0.4; // that is soon enough
-    if (this.served || !this.meant) return false;
+    if (this.served || R?.repair || R?.quits || !(this.meant || fares.red())) return false; // with a passenger hardly anybody stops at a kiosk, but they do wait at a light beside one
     this.stalls = this.doors('kiosks', NEAR);
     return !!this.stalls.length && !may({ ...this.here, money: fares.money, red: fares.red(), long: fares.red(LONG), met: bought.since('kiosk', clock.now), since: bought.since('kiosked', clock.now) });
   }
@@ -77,7 +77,7 @@ export class Kiosk extends Seller {
     const ok = (p) => !this.under(...p) && nav.offRoad(...p) && this.free(...p), ways = [];
     for (const side of [1, -1]) for (let a = 0; a < 3; a++) {
       const out = at(a * side), over = ok(out) && this.across({ x: out[0], z: out[1] });
-      if (!over || !this.along(out, over[0])) continue;
+      if (!over) continue;
       const arc = [out];
       for (let b = a + 1, p; b <= 4 && ok((p = at(b * side))) && this.along(arc[0], p); b++) arc.unshift(p);
       ways.push([at((a + arc.length - 1) * side, 0.5), ...arc, ...over]);

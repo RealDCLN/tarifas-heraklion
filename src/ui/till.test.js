@@ -10,6 +10,8 @@ Object.assign(globalThis, {
   document: { createElement: part, body: { classList: { add() {} } }, head: { append: (e) => head(e), appendChild: (e) => e } }, matchMedia: () => ({ matches: false }), addEventListener() {},
   location: Object.assign(new URL('http://localhost/?q=phone'), { assign: (to) => gone.push(to) }), ResizeObserver: class { constructor(f) { tall = f; } observe() {} disconnect() {} }, window: { Stripe: (key) => form(key) },
 });
+const wait = globalThis.setTimeout;
+globalThis.setTimeout = (f, ms, ...more) => { const t = wait(f, ms, ...more); return ms > 5000 ? t.unref() : t; }; // some pages here are left open, and nobody has to wait until they find that the form is slow
 const { till } = await import('./till.js'), { buy } = await import('./pay.js');
 
 /** One visit to the till. start: what the server says to the first question, back: and what it says of the payment. broken: Stripe has no form for us. */

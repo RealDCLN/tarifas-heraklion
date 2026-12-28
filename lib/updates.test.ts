@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
+import { before, test } from 'node:test';
 import { eq } from 'drizzle-orm';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
 const { db } = await import('./db'), { dropUpdate, drove, everyUpdate, html, isFor, latest, like, liked, out, pinUpdate, recent, saveUpdate, shown, told, when } = await import('./updates'), { players, sessions } = await import('../db/schema');
-before(async () => (await import('drizzle-orm/pglite/migrator')).migrate((await db()) as never, { migrationsFolder: 'db/migrations' }));
-after(async () => (await db() as unknown as { $client: { close(): Promise<void> } }).$client.close()); // it sets its timers by the clock, which the tests move on by days: they would keep this process
+before(() => fresh());
 
 test('only what is out is told, the last one first, and after a week it is no longer new', async (t) => {
   const make = async (title: string, more = {}) => { const made = await saveUpdate({ title, ...more }); assert.ok('id' in made, JSON.stringify(made)); return made.id; };

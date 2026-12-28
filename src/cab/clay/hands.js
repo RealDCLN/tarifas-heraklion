@@ -77,7 +77,7 @@ export function tone(x, y, z, fingers = FINGERS) {
   return [0.56 * k * (1 + red * 0.1), 0.315 * k * (1 - red * 0.17), 0.215 * k * (1 - red * 0.17)];
 }
 
-export const flesh = (grainTex, textured) => textured(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.52, sheen: 0.35, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.75, 0.25, 0.16) }), { tex: grainTex, size: 0.016, amount: 0.13, smudge: 0.12 });
+export const flesh = (textured) => textured(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.52, sheen: 0.35, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.75, 0.25, 0.16) }), { size: 0.016, amount: 0.13, smudge: 0.12 });
 const of = (woman, m) => ((m.userData.woman = woman), m);
 export const nails = () => of(false, stuff({ color: 0xb87f68, roughness: 0.3, clearcoat: 0.5 }));
 
@@ -151,9 +151,9 @@ export function dress(group, woman) {
   }
 }
 
-export function* buildHands(grainTex, textured) {
+export function* buildHands(textured) {
   const geo = yield* carve(hand, [-0.03, -0.128, -0.045], [0.08, 0.075, 0.178], SMALL ? 0.0036 : 0.0023, tone); // a third of the triangles on a phone, and a quarter of the time to make them
-  const flip = mirrored(geo), mat = flesh(grainTex, textured), nail = nails(), red = polish(), gold = jewels();
+  const flip = mirrored(geo), mat = flesh(textured), nail = nails(), red = polish(), gold = jewels();
   const long = mergeGeometries([...FINGERS.map((f) => {
     const [c, d] = [V(...f[2]), V(...f[3])], y = d.clone().sub(c).normalize(), out = offRim(c, d), z = out.addScaledVector(y, -out.dot(y)).normalize(), k = f[4] / 0.0101;
     return talon(0.0052 * k, 0.0064 * k).applyMatrix4(new THREE.Matrix4().makeBasis(V().crossVectors(y, z), y, z).setPosition(c.lerp(d, 0.93).addScaledVector(z, f[4] * 0.7 - SLIM / 2)));
@@ -170,7 +170,7 @@ export function* buildHands(grainTex, textured) {
     const ring = rings(s > 0 ? 1 : 0, (i) => { const [a, b] = (FINGERS[i] ?? THUMB.slice(1)).slice(0, 2).map((p) => V(...p)); return { a, b, up: offRim(a, b) }; });
     ring.userData.whole = true;
     g.add(m, n, new THREE.Mesh(s > 0 ? long : mirrored(long), red), new THREE.Mesh(s > 0 ? ring : mirrored(ring), gold));
-    Object.assign(g.userData, { skin: [mat, nail, red, gold], grain: grainTex });
+    Object.assign(g.userData, { skin: [mat, nail, red, gold] });
     return g;
   });
 }

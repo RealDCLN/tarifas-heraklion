@@ -45,7 +45,7 @@ test('a code from a friend can be typed in there, and with a good one the page i
   const done = [], field = { value: 'ABCD-EFGH', select() {} }, form = { addEventListener() {}, querySelector: (s) => (s === 'input' ? field : {}) }, page = { append() {}, focus() {} };
   globalThis.document.createElement = () => ({ querySelector: () => form });
   const hud = { onCode: async (text, renew) => (done.push([text, renew]), text === 'ABCD-EFGH' ? 'Δεν βρέθηκε' : undefined) }, shop = new Shop({ hud, record: { use: (what) => done.push(what) } }, { children: [] });
-  Object.assign(shop, { hears: () => done.push('hears') }), Object.assign(shop.sheets, { show: (kind) => (done.push(kind), { querySelector: () => page }), back: () => done.push('back') });
+  Object.assign(shop, { hears: () => done.push('hears') }), Object.assign(shop.sheets, { show: (kind) => (done.push(kind), (shop.sheets.e = { querySelector: () => page })), back: () => done.push('back') });
   shop.code({});
   const send = async (text) => ((field.value = text), await form.onsubmit({ preventDefault() {} }));
   await send('ABCD-EFGH');

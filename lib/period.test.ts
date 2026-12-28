@@ -2,17 +2,17 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40) });
 const { db, rows } = await import('./db'), { answers, events, passes, players, rides, sessions, usage } = await import('../db/schema'), { byCity, stats } = await import('./stats'), { came, reach } = await import('./back'), { count, sweep } = await import('./guard'), { TODAY } = await import('./period');
-const { machine, money, total, voiced } = await import('./money'), { bought, buyers } = await import('./sold'), { met, talk } = await import('./events'), { given } = await import('./strikes'), { numbers } = await import('./friends'), { counts } = await import('./log');
+const { machine, money, total, voiced } = await import('./money'), { bought, buyers } = await import('./sold'), { met, talk } = await import('./events'), { given } = await import('./strikes'), { numbers } = await import('./friends'), { counts } = await import('./log'), { economy } = await import('./economy');
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, [A, B, C] = [1, 2, 3].map(id), HOUR = 3600e3, now = Date.now(), ago = (hours: number) => new Date(now - hours * HOUR);
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.005, `${a} is not ${b}`), sum = <T,>(list: T[], of: (d: T) => number) => list.reduce((n, d) => n + of(d), 0);
 const hour = (t: Date) => t.toLocaleString('sv', { timeZone: 'Europe/Athens' }).slice(0, 13); // 2026-12-26 19
 
 before(async () => {
-  const d = await db(), { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate(d as never, { migrationsFolder: 'db/migrations' });
+  const d = await fresh();
   // A has played for days, B came five hours ago and again two hours ago, C was here just before the 24 hours began
   await d.insert(players).values(([[A, 100], [B, 5], [C, 24.2]] as const).map(([p, h]) => ({ id: p, createdAt: ago(h) })));
   const shifts = [[10, A, 100], [11, A, 30], [12, A, 23.8], [13, B, 5], [14, B, 2], [15, C, 24.2]] as const;
@@ -73,4 +73,14 @@ test('what is only counted is counted by the hour too, for two days, and is not 
   await d.insert(usage).values({ day: at(96).day, key: 'hour:12:open', n: 1 });
   await sweep();
   assert.equal((await rows(sql`select 1 from usage where key like 'hour:%'`)).length, 4); // of now two, and those of 10 and 30 hours ago
+});
+test('the days before these end at this time of day too, and so do the shifts in them', async () => {
+  const d = await db(), day = (secs: number) => sql`((now() at time zone 'Europe/Athens')::date - 7 + ${secs}::int * interval '1 second') at time zone 'Europe/Athens'` as never, [D, E] = [4, 5].map(id);
+  // a week ago D began at midnight and drove for longer than a day, and E in the last second of that day
+  await d.insert(players).values([[D, 0], [E, 86399]].map(([p, s]) => ({ id: p as string, createdAt: day(s as number) })));
+  await d.insert(sessions).values([[20, D, 0], [21, E, 86399]].map(([n, p, s]) => ({ id: id(n as number), playerId: p as string, visit: id(500 + (n as number)), seconds: 100_000, startedAt: day(s as number) })));
+  await d.insert(rides).values([[20, D, 0], [21, E, 86399]].map(([n, p, s]) => ({ id: id(100 + (n as number)), sessionId: id(n as number), playerId: p as string, outcome: 'paid' as const, fare: 5, tip: 0, story: 0, startedAt: day(s as number) })));
+  const [{ h }] = await rows<{ h: number }>(sql`select (extract(epoch from now() at time zone 'Europe/Athens') % 86400)::float8 / 3600 as h`), { before } = await stats(7), was = (await came(7)).before, purse = (await economy(7)).before;
+  assert.deepEqual([before.players, before.fresh, before.shifts, before.paid, was.players, was.fresh, purse.rides], [1, 1, 1, 1, 1, 1, 1]);
+  for (const hours of [before.hours, was.hours]) assert.ok(Math.abs(hours - h) < 0.02, `${hours} is not ${h}`);
 });

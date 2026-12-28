@@ -87,6 +87,8 @@ export const AWAY = ['people', 'evzone', 'pigeon'];
 /** The same where the browser does not say when a shader is ready (Android, Firefox): the picture stops for each one that is made later, so it is made while the cab stands, and that can take a minute.
     Until then only what these name is missing, and nobody drives into any of it: cars and people are there from the start, in sight or not. */
 export const SLOWLY = Object.assign([...BEHIND, 'evzone', 'pigeon'], { strict: true });
+/** One of these lists for a city from whose start some of it is in sight all the same: that comes back first of all, while the loading picture is still fading away. */
+export const sooner = (list, seen = []) => Object.assign([...list].sort((a, b) => seen.includes(b) - seen.includes(a)), list.strict && { strict: true });
 /** The materials that the first picture can do without: they stand behind something, move about or are not in sight. In that order, because the first are missed most once the cab drives off. */
 export function spare(worlds, behind = []) {
   const named = (m) => rank(m, behind) < 0;
@@ -193,17 +195,19 @@ async function softly(m, steps = 12) {
 }
 const says = (renderer) => renderer.extensions.has('KHR_parallel_shader_compile');
 /** Has the card make the shaders of some things, and comes back when they are there. A browser that cannot say so has its card make one after the other and take nothing else meanwhile:
-    if it takes something again, it is through. Then the name of what was new. */
+    if it takes something again, it is through. Then the name of what was new.
+    One that is used before it is ready holds up the page. With iOS 16 some take over twenty seconds, and those that were used after twenty were refused (27 Dec 2026). */
 export async function make(renderer, target, list, camera, scene) {
   const was = renderer.getRenderTarget(), { programs } = renderer.info, before = programs.length, tells = says(renderer);
   renderer.setRenderTarget(target);
   const made = tells ? renderer.compileAsync(list, camera, scene) : renderer.compile(list, camera, scene);
   renderer.setRenderTarget(was);
   const more = !tells && programs.length > before;
-  await Promise.race([more ? taken(renderer.getContext()) : tells && made, breath(LONG / 3)]);
+  await Promise.race([more ? taken(renderer.getContext()) : tells && made, breath(tells ? LONG : LONG / 3)]);
   return more ? called(programs.at(-1)) : undefined;
 }
 
+let alone = false; // whether the card makes one shader at a time from now on
 /** What was hidden comes into the picture, three at a time, each as soon as its shaders are made and its pictures are there. worlds(): as they are now, because the size of the picture
     changes meanwhile, and a target that has been let go of would come back for good. free(again): when there is room for the next one. again: it needs no shader that has not been there.
     A browser that does not say when a shader is ready makes one after the other, and shows no picture meanwhile. Says how long the longest took there. */
@@ -215,7 +219,7 @@ export async function bring(renderer, worlds, hidden, free) {
     if (!worn.has(m)) worn.set(m, { n, scene, camera, kinds: new Map() });
     worn.get(m).kinds.set([o.type, !!o.isInstancedMesh, !!o.instanceColor, ...Object.keys(o.geometry.attributes)].join(), o);
   }));
-  await Promise.all((says(renderer) ? [1, 2, 3] : [1]).map(async () => {
+  await Promise.all((says(renderer) && !alone ? [1, 2, 3] : [1]).map(async (lane) => {
     for (const m of queue) {
       const { n, scene, camera, kinds } = worn.get(m) || {}, some = [...(kinds?.values() || [])], own = [...(kinds?.keys() || [])].map((k) => [n, m.type, m.customProgramCacheKey(), m.side, k].join());
       await free?.(own.every((k) => had.has(k)));
@@ -228,9 +232,30 @@ export async function bring(renderer, worlds, hidden, free) {
       if (m.transparent) void softly(m); // paint and leaves on the road, and glass
       m.visible = true;
       await breath(100); // its first picture takes the card a moment
+      if (alone && lane > 1) break;
     }
   }));
   return took.length ? { made: { n: took.length, long: longest(took) } } : {};
+}
+
+const PAUSE = 3000; // ms
+/** The card has refused a shader. An iPhone also does that for no fault of the shader, to all that it is at, without a word: when it has too much to do, as it seems, or the page has been out of sight
+    (27 Dec 2026, iOS 16.7: no cars, with the shader that it had taken three minutes before). three.js never asks for one again, and what wears it would be missing for good.
+    So all of that lets go of it, and once `rest` is over it is made anew. From now on one at a time. Says whether the card has taken it. */
+export async function mend(renderer, worlds, program, free, rest) {
+  alone = true;
+  await rest;
+  const all = new Set(), look = (m) => m && [...(renderer.properties.get(m).programs?.values() ?? [])].includes(program) && all.add(m);
+  for (const [, scene] of worlds()) scene.traverse((o) => DRAWN(o) && [...wears(o), o.customDepthMaterial].forEach(look));
+  for (const q of quads) look(q.material);
+  const shown = new Set([...all].filter((m) => m.visible));
+  for (const m of all) m.dispose();
+  for (const m of shown) m.visible = false;
+  await breath(PAUSE);
+  await bring(renderer, worlds, shown, free);
+  const now = [...all].map((m) => renderer.properties.get(m).currentProgram).filter(Boolean);
+  for (const p of now) p.getUniforms(); // only when it is used does it turn out
+  return now.length > 0 && now.every((p) => p.diagnostics?.runnable !== false);
 }
 
 const sent = new WeakSet();

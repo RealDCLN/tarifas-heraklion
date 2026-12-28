@@ -36,9 +36,9 @@ export class Others {
     };
   }
   /** Our driver does not want to hear them any more, nor to see what they think of others. */
-  mute(licence) {
+  mute(licence, on = true) {
     const c = this.all.get(licence);
-    if (c) c.muted = true;
+    if (c) c.muted = on;
   }
   /** What the city has just said about everybody, or only about those nearby: then whoever is not in it may just be far away. */
   hear({ now, cabs, near }) {

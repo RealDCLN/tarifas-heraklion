@@ -397,8 +397,8 @@ function leoforos(S) {
     for (let k = 0; k < 6; k++) S.prism([...mid(k / 6), ...mid((k + 1) / 6).reverse()], 0, top - k * 1.8, k ? 0xc9c4b7 : wall, { roof: k % 2 ? 0xe8e6df : 0x2f8a55, pat: k ? undefined : [SLABS, 4.7, 3.6] });
     S.prism([...out.map((p, i) => [p[0] - (inn[i][0] - p[0]) * 0.03, p[1] - (inn[i][1] - p[1]) * 0.03]), ...mid(0.02).reverse()], top - 1.6, top + 0.5, G1, { flood: 0.6 });
   }
-  // the four light masts
-  for (const [x, z] of [[1640, -1366], [1790, -1340], [1762, -1228], [1612, -1262]]) {
+  // the four light masts, at the corners of the stands: none of them in a street (camber.test.js)
+  for (const [x, z] of [[1640, -1366], [1777, -1330.5], [1762, -1228], [1621, -1269]]) {
     S.prism(circle(x, z, 0.75, 8), 0, 20, 0xc4c6c4);
     S.prism(circle(x, z, 0.5, 8), 20, 38, 0xc4c6c4);
     const T = S.face([x - 3, z], [x + 3, z], [x, z + (z < -1300 ? -1 : 1)]);

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
 const { db } = await import('./db'), { crowd } = await import('../db/schema'), { history, most, stretch } = await import('./crowd');
-before(async () => (await import('drizzle-orm/pglite/migrator')).migrate((await db()) as never, { migrationsFolder: 'db/migrations' }));
+before(() => fresh());
 
 test('the most at any one moment, not all who passed by', () => {
   // two after each other are never two at a time; the third is there with the second

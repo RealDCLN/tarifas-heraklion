@@ -303,7 +303,6 @@ export function signalGeometry(bent = false) {
     for (let i = 0; i < inner.attributes.normal.array.length; i++) inner.attributes.normal.array[i] *= -1;
     return [coloured(g.translate(X + 0.2, y, 0), GREEN), coloured(inner.translate(X + 0.2, y, 0), BLACK)];
   };
-  const lens = (y) => new THREE.CircleGeometry(0.125, 16).rotateY(Math.PI / 2).translate(X + 0.108, y, 0);
   return {
     post: plain(mergeGeometries([new THREE.CylinderGeometry(0.052, 0.06, 3.48, 8).translate(0, 1.74, 0), new THREE.CylinderGeometry(0.085, 0.1, 0.3, 8).translate(0, 0.15, 0)])),
     mast: plain(mergeGeometries([bent ? new THREE.CylinderGeometry(0.075, 0.1, 4.75, 8).translate(0, 2.375, 0) : new THREE.CylinderGeometry(0.075, 0.105, 5.9, 8).translate(0, 2.95, 0), new THREE.CylinderGeometry(0.13, 0.15, 0.35, 8).translate(0, 0.17, 0)])),
@@ -314,7 +313,8 @@ export function signalGeometry(bent = false) {
       coloured(box(0.18, 0.94, 0.33, X, 2.95, 0), GREEN), coloured(box(0.01, 0.9, 0.29, X + 0.093, 2.95, 0), BLACK),
       ...[2.52, 3.38].map((y) => coloured(box(X, 0.05, 0.06, X / 2, y, 0), 0x5f6568)), ...Y.flatMap(hood),
     ]),
-    lens: Y.map(lens),
+    lens: new THREE.CircleGeometry(0.125, 16).rotateY(Math.PI / 2).translate(X + 0.108, 0, 0), lensAt: Y,
+    arrow: new THREE.ShapeGeometry(new THREE.Shape([[-0.028, -0.115], [0.028, -0.115], [0.028, 0.01], [0.098, 0.01], [0, 0.12], [-0.098, 0.01], [-0.028, 0.01]].map(([x, y]) => new THREE.Vector2(x, y)))).rotateY(Math.PI / 2).translate(X + 0.108, 0, 0), // straight on
     lift: 5.72 - 3.38,
   };
 }

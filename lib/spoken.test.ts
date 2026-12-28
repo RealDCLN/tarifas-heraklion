@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { ABROAD, ASK, OPENERS, OPENERS_EN, REACT } from '../src/game/tales.js';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', ELEVENLABS_API_KEY: '' });
 const { db, rows } = await import('./db'), { LATER, aloud, own, playing, voiced } = await import('./prompts'), { heard, sound, trouble } = await import('./spoken'), { prompts } = await import('../db/schema'), { eq, sql } = await import('drizzle-orm');
@@ -15,8 +16,7 @@ const paid = async (now = start) => (await voiced({ by, now }, []), asked.splice
 const [first, second] = OPENERS as { id: string; el: string; en: string }[], [abroad] = OPENERS_EN as { id: string; el: string; en: string }[];
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
   const row = (p: { id: string; el: string; en: string }, tourist = false) => ({ id: p.id, el: p.el, en: p.en, tourist, source: 'game' as const, status: 'on' as const });
   await (await db()).insert(prompts).values([row(first), row(second), row(abroad, true)]);
 });
@@ -148,7 +148,11 @@ test('the streets of the southern suburbs came with the game, in every voice', a
   }
 });
 test('where passengers want to go is recorded: every landmark in two voices, and enough addresses in each', async () => {
-  const { asked: list } = await import('../tools/asked'), { ways } = await import('./spoken'), { statSync } = await import('node:fs'), wanted = (await list()).flatMap(ways), folder = new URL('../public/spoken/', import.meta.url);
+  const { asked: list } = await import('../tools/asked'), { ways } = await import('./spoken'), { statSync } = await import('node:fs'), all = (await list()).flatMap(ways), folder = new URL('../public/spoken/', import.meta.url);
+  const { errands } = await import('../tools/errands.mjs'), { Nav } = await import('../src/game/nav.js'), { whole } = await import('../tools/whole.mjs'), { graph, places } = whole(), corners = new Set(errands(new Nav().read(graph, places)).map((e) => `${e.row[7]}: ${e.text}`));
+  // a shop at a corner may wait for its recording: until then nobody asks for it (src/game/errands.test.js)
+  const wanted = all.filter((w) => PLACES[w.who]?.[w.text] || !corners.has(`${w.who}: ${w.text}`));
+  assert.ok(corners.size > 80 && [...corners].every((c) => all.some((w) => `${w.who}: ${w.text}` === c)));
   // whoever changes the map or the words brings its recordings along (tools/street-voices.ts): a place without one is not asked for any more
   assert.deepEqual(wanted.filter((w) => PLACES[w.who]?.[w.text]?.[0] !== w.id).map((w) => `${w.who}: ${w.text}`), []);
   const far = wanted.filter((w) => { const secs = PLACES[w.who][w.text][1]; return !(secs > 0.7 && secs < 1.6 + w.text.length * 0.09 && Math.abs(statSync(new URL(w.id + '.mp3', folder)).size / 5000 - secs) < 0.3); });
@@ -182,10 +186,10 @@ test('what the rare passengers say came with the game, and the server records no
   assert.deepEqual(lines.filter((w) => !w.file || !secs(w.id)).map((w) => `${w.who}: ${w.text}`), []);
   assert.deepEqual(lines.filter((w) => !(secs(w.id) > 0.4 && secs(w.id) < 2 + w.text.length * 0.1 && Math.abs(statSync(new URL(w.id + '.mp3', folder)).size / 5000 - secs(w.id)) < 0.3)).map((w) => `${w.who}: ${w.text} ${secs(w.id)}`), []);
   assert.ok(![...LATER, ...own('athens'), ...own('thessaloniki')].flatMap(ways).some((w) => NAMES.includes(w.who)));
-  for (const [city, here, there] of [['athens', 'Στη Βουλή, παρακαλώ.', 'Στη ΔΕΘ, παρακαλώ.'], ['thessaloniki', 'Στη ΔΕΘ, παρακαλώ.', 'Στη Βουλή, παρακαλώ.']] as const) {
-    const got = new Map((await playing(city)).said.map((l) => [l.text, l.say]));
-    assert.deepEqual(Object.keys(got.get(here)!), ['frapes']);
-    assert.ok(!got.has(there));
+  for (const [city, here, there, who] of [['athens', 'Στη Βουλή, παρακαλώ.', 'Στη ΔΕΘ, παρακαλώ.', ['frapes', 'pateras']], ['thessaloniki', 'Στη ΔΕΘ, παρακαλώ.', 'Στη Βουλή, παρακαλώ.', ['frapes']]] as const) {
+    const { said } = await playing(city);
+    assert.deepEqual(said.filter((l) => l.text === here).flatMap((l) => Object.keys(l.say)).sort(), who);
+    assert.ok(!said.some((l) => l.text === there));
   }
 });
 test('a recording that goes on long after the words is not kept', async () => {

@@ -17,7 +17,7 @@ const people = (n: number) => (n === 1 ? '1 πελάτης' : `${n1(n)} πελά
 type Say<T> = (d: RankDay, from: string | null) => T;
 const FIGURES: [name: string, is: Say<string>, high: Say<number>, more: Say<string>, share?: boolean][] = [
   ['Πελάτες από πιάτσα', (d, from) => (from ? n1(d.got) : part(d.got, all(d))), (d, from) => (from ? 0 : d.got / (all(d) || 1)), (d, from) => (from ? `από τις ${from}` : `${n1(d.got)} στους ${n1(all(d))}`), true],
-  ['Μεσαία αναμονή', (d) => secs(d.wait), (d) => d.wait || 0, (d) => `σε ${n1(d.got)} ${d.got === 1 ? 'κούρσα' : 'κούρσες'}`],
+  ['Μεσαία αναμονή', (d) => secs(d.wait), (d) => d.wait || 0, (d) => (d.bare === null ? `σε ${n1(d.got)} ${d.got === 1 ? 'κούρσα' : 'κούρσες'}` : `${secs(d.bare)} σε άδεια πιάτσα`)],
   ['Περίμενε ήδη πελάτης', (d) => part(d.found, d.came), (d) => d.found / (d.came || 1), (d) => `${n1(d.found)} στις ${n1(d.came)} φορές`, true],
   ['Έφυγαν χωρίς πελάτη', (d) => part(d.left, d.came), (d) => d.left / (d.came || 1), (d) => `${n1(d.left)} στις ${n1(d.came)} φορές`, true],
 ];

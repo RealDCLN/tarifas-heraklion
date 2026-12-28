@@ -15,11 +15,11 @@ const on = (day, hour, n = nav) => (n.shut.set(momentOf(day, hour)), n.shut);
 /** Every street that ever closes, on the first day that it does. */
 const all = [...new Map(DAYS.flatMap((day) => { on(day, 12); return nav.shut.today.map((o) => [o.kind + o.n, o]); })).values()].sort((a, b) => (a.kind + a.n < b.kind + b.n ? -1 : 1));
 
-test('every day a market, always in another street than the day before, and two marches on most days but not on all', () => {
+test('every day a market, always in another street than the day before, and three marches on most days but not on all', () => {
   const days = DAYS.map((d) => plan(d).map(([kind, n, cause]) => ({ kind, n, cause }))), of = (kind) => days.map((l) => l.filter((o) => o.kind === kind)), markets = of('market').flat(), marches = of('march').flat();
   assert.equal(markets.length, days.length);
   const many = of('march').map((l) => l.length), without = many.filter((n) => !n).length;
-  if (MARCHES.length) assert.ok(without > 10 && without < 30 && many.every((n) => !n || n === 2), `${without} days of 60 without`);
+  if (MARCHES.length) assert.ok(without > 10 && without < 30 && many.every((n) => !n || n === 3), `${without} days of 60 without`);
   else assert.equal(without, days.length, 'no march is planned when the city has none');
   for (let k = 1; k < markets.length; k++) assert.notEqual(markets[k].n, markets[k - 1].n);
   for (let k = 1; k < marches.length; k++) assert.ok(marches[k].n !== marches[k - 1].n && marches[k].cause !== marches[k - 1].cause);
@@ -35,7 +35,7 @@ test('all of it while the sun is up', () => {
   for (const o of all.filter((o) => o.kind === 'market')) assert.ok(hourAt(o.pack) > 14 && hourAt(o.open) < 15.5 && on(o.day, 11).on.includes(nav.shut.today[0]));
 });
 test('a march is no longer because the day is, and the next one begins when it is over', () => {
-  for (const [ms, many] of [[Date.UTC(2026, 11, 20), 1], [Date.UTC(2027, 0, 1, 23, 40), 2]]) for (let day = dayAt(ms); day < dayAt(ms) + 6; day++) {
+  for (const [ms, many] of [[Date.UTC(2026, 11, 20), 1], [Date.UTC(2027, 0, 1, 23, 40), 3]]) for (let day = dayAt(ms); day < dayAt(ms) + 6; day++) {
     const l = on(day, 3).today.filter((o) => o.kind === 'march');
     assert.ok(!l.length || l.length === many, `${l.length} on a day`);
     for (const [k, o] of l.entries()) assert.ok(Math.abs(o.open - o.shut - 335_000) < 1 && Math.abs(o.done - o.go - 150_000) < 1 && (!k || o.shut > l[k - 1].open - 1), `${o.where}: ${(o.open - o.shut) / 1000} s`);
@@ -69,10 +69,12 @@ test('a march stays between the two ends, and walks no faster than people do', (
   }
 });
 test('it does not matter when somebody has come: everybody has the same streets closed', () => {
+  // a new one looks for the streets of its day among all there are, 37 000 times here: it gets those with the right names
+  const names = new Set([...MARKETS, ...MARCHES].map(([name]) => name)), few = Object.create(nav, { edges: { value: nav.edges.filter((e) => names.has(nav.names[e.name]?.[0])) } });
   const a = new Shut(nav), at = (s) => [...s.edges].map((e) => e.i).join();
   let turns = 0;
   for (let t = momentOf(TODAY, 0); t < momentOf(TODAY + 3, 0); t += 7000) {
-    const was = at(a), { turn } = a, b = new Shut(nav);
+    const was = at(a), { turn } = a, b = new Shut(few);
     a.set(t), b.set(t);
     assert.equal(at(a), at(b));
     assert.equal(a.turn > turn, at(a) !== was);
@@ -89,11 +91,11 @@ test('the way of a ride goes round a closed street, whoever is in one gets out, 
   for (const o of all) {
     // from before the one end to behind the other, along it as long as it is open
     const [a, b] = [[o.first, o.way[0].e], [o.last, o.way.at(-1).e]].map(([n, e]) => nav.nodes[n].all.filter((q) => q !== e && q.main && q.cls < 5 && q.len > 8 && (!q.one || (n === o.first ? q.b : q.a) === n)).sort((p, q) => p.cls - q.cls)[0]);
-    on(o.day, 12);
+    nav.shut.set(o.set);
     if (!a || !b || nav.shut.cut(b, true)) continue; // there is no other way to the bit behind it
     went++;
     const spot = (e) => { const [x, z, dx, dz] = nav.at(e, e.len / 2, 1); return { x, z, h: Math.atan2(dz, dx) }; }, there = { e: b, s: b.len / 2, ...spot(b), px: spot(b).x, pz: spot(b).z, en: '' };
-    on(o.day, 3);
+    nav.shut.set(o.shut - 1); // the market of that day may have closed long before
     const usual = way.plan(spot(a), there), closed = usual.legs.some((l) => o.edges.has(l.e));
     nav.shut.set(o.set);
     const now = way.plan(spot(a), there, usual) ?? assert.fail(`${o.where}: no way`), fresh = way.route(way.here(spot(a)), spot(a).h, there), route = nav.route({ e: a, s: a.len / 2 }, spot(a).h, there);
@@ -116,11 +118,12 @@ test('no shift starts in a closed street, or in one that is about to close', () 
 });
 
 test('a passenger hears of it once: another way, or another place to get off', () => {
+  const usual = nav.shut;
   for (const o of all) {
     const said = [], into = o.at(o.len / 2), far = nav.nearest(into.x + 500, into.z - 700, 300, (e) => e.main && e.name && !o.edges.has(e)), [x, z, dx, dz] = nav.at(far.e, far.s, 1);
     const car = { x, z, h: Math.atan2(dz, dx), v: 0 }, dest = { x: into.x, z: into.z, px: into.x, pz: into.z, e: into.e, s: into.s, radius: 34, en: '' };
     const ways = new Way(nav, [['στο Σύνταγμα', 'Syntagma', 0, 0]]), f = { g: { nav, car, hud: { toast: (t) => said.push(t) }, map: { ride() {} } }, level: { pace: 7 }, hail: [{ x: into.x, z: into.z }, { x, z }], state: 'ride', way: (R) => (R.plan = ways.plan(car, R.dest, R.plan)) }, d = new Detour(f);
-    on(o.day, 3);
+    (nav.shut = Object.assign(new Shut(nav), { day: o.day, today: [o] })).set(o.shut - 1); // whatever else is closed that day would be heard of as well
     const R = (f.ride = { dest, plan: null, dist: 1000, expect: 200 });
     R.left = R.best = f.way(R).dist;
     d.update(1);
@@ -131,6 +134,7 @@ test('a passenger hears of it once: another way, or another place to get off', (
     assert.ok(!nav.shut.has(R.dest.e) && !nav.shut.cut(R.dest.e, true) && Math.hypot(R.dest.x - into.x, R.dest.z - into.z) < o.len + 20, `${o.where}: the new place`);
     assert.ok(R.plan.dest === R.dest && !R.plan.legs.slice(1).some((l) => o.edges.has(l.e)) && R.best === R.plan.dist);
   }
+  nav.shut = usual;
 });
 
 /** The traffic around the middle of a street from a while before it closes. each: after every tick, with all who are in it. */
@@ -150,15 +154,16 @@ test('the cars leave before the people come, nobody goes in, and they do not pil
   assert.ok(cases.length, 'no closure to drive through');
   for (const [k, busy] of cases) {
     const among = [];
-    for (const first of k === 'march0' ? [7, 8, 9] : [7]) among.push(leaves(k, busy, first));
+    for (const day of k === 'march0' ? [0, 1, 2] : [0]) among.push(leaves(k, busy, day));
     // a trolleybus that still stood at its light when the street closed drives out through the first rows, on one day in ten: it was so before, and one day alone says nothing
     assert.ok(among.sort((x, y) => x - y)[among.length >> 1] < 200, `${k}: ${among} among the people`);
   }
   Math.random = chance;
 });
-function leaves(k, busy, first) {
-  seeded(first);
-  const o = all.find((o) => o.kind + o.n === k) ?? all.find((o) => k.startsWith(o.kind)), was = new Set();
+/** day: the first on which that street closes, the second, and so on. */
+function leaves(k, busy, day) {
+  seeded(7);
+  const o = DAYS.flatMap((d) => on(d, 0).today.filter((o) => o.kind + o.n === k))[day] ?? all.find((o) => k.startsWith(o.kind)), was = new Set();
   let most = 0, late = 0, over = 0, waiting = 0, n = 0, among = 0;
   const s = drive(o, o.shut - 40_000, o.set + 60_000, (inside, t, { flow }) => {
     if (t < o.shut) return void ((most = Math.max(most, inside.length)), inside.forEach((c) => was.add(c)));
@@ -180,12 +185,12 @@ test('no car comes into being in a closed street, also not in the strip that is 
   seeded(5);
   let ahead = 0, born = 0;
   const first = new Flow(nav, USUAL), { e } = nav.nearest(0, 0, 200, (e) => e.main && e.cls < 4);
-  first.leads(e, 1), first.reach(e, 1); // where one can drive on for ever, closed streets or not: a matter of the map, and worked out once for all 624 of them
+  first.leads(e, 1), first.reach(e, 1), first.mains(0, 0, 1, 1); // where one can drive on for ever, closed streets or not, and which streets are where: a matter of the map, and worked out once for all 624 of them
   for (const o of all) {
     nav.shut.set((o.set + o.open) / 2);
     for (let k = 0; k < 16; k++) for (const at of [o.len * 0.2, o.len * 0.5, o.len * 0.8]) {
       // from every side towards it, so far away that it lies in that strip
-      const { x, z } = o.at(at), a = (k / 16) * Math.PI * 2, me = { x: x + Math.cos(a) * 335, z: z + Math.sin(a) * 335, h: a + Math.PI, v: 25 }, flow = Object.assign(new Flow(nav, USUAL), { open: first.open, far: first.far });
+      const { x, z } = o.at(at), a = (k / 16) * Math.PI * 2, me = { x: x + Math.cos(a) * 335, z: z + Math.sin(a) * 335, h: a + Math.PI, v: 25 }, flow = Object.assign(new Flow(nav, USUAL), { open: first.open, far: first.far, grid: first.grid });
       flow.time = 1000, flow.rush = 1e9, flow.detour();
       const { list } = flow.rim(me);
       ahead += list.length;

@@ -7,9 +7,10 @@ import { put } from './cabs.js';
 import { codeForm } from './code.js';
 import { lasts } from '../game/lasts.js';
 import { pageOf } from '../game/updates.js';
-import { TICKET, finer } from './finer.js';
+import { TICKET, write } from './finer.js';
 import { euros, till } from './pay.js';
 import { ISSUES_URL } from '../links.js';
+import { Pick } from './pick.js';
 
 const OUT = {
   idle: ['Η άδειά σας πέρασε στον επόμενο.', 'Λείπατε, και περίμενε κόσμος.'],
@@ -38,11 +39,14 @@ export class Door {
     Object.assign(this, { sign: at('.sign'), head: at('h2'), text: at('.says'), ear: at('.ear'), map: at('.athens'), go: at('.go'), now: at('.now'), also: at('.also'), other: at('.also b'), live: at('.also small'), back: at('.back'), towns: at('.town') });
     this.go.onclick = () => (this.chosen || this.onGo)?.(false);
     this.also.onclick = () => (this.chosen || this.onGo)?.(true);
-    at('.fine').onclick = () => this.onBuy?.({ fine: true, cents: this.fine?.cents });
+    this.ticket = at('.fine');
+    this.ticket.onclick = () => this.onBuy?.({ fine: true, cents: this.fine?.cents });
+    this.pick = new Pick((what) => this.onBuy?.(what));
+    this.also.before(this.pick.e);
     this.towns.onclick = () => this.onTown?.();
     this.back.onclick = () => this.onBack?.(this.to);
     this.back.before((this.code = codeForm((text) => this.onCode?.(text))));
-    this.open = false;
+    this.open = this.first = false; // first: the ticket stands over the other prices
   }
   /** look: which of the parts are there. says: a list in it is one with numbers. to: another city, to which the last button leads. */
   show(look, { sign = '', head, says = [], go = '', also = '', back = '', to = '' }) {
@@ -83,18 +87,22 @@ export class Door {
     this.towns.hidden = !to;
     if (this.towns.textContent !== text) this.towns.textContent = text;
   }
-  /** What gets them in at once: a button for each length of the plain pass, of which the longest is the one that we suggest and the others are quiet, and the ticket of the finer one. */
-  buy(sale) {
-    const { passes = [], busy } = sale || {};
+  /** What gets them in at once: a button for each length of the plain pass, of which the longest is the one that we suggest and the others are quiet, and the ticket of the finer one. queue: they stand in it, so that ticket comes first, but not before a price that is only for them. pick: they are in the half that gets all of them as a choice, with one button (pick.js). friends: what stands under it there. */
+  buy(sale, queue, pick, friends) {
+    this.pick.show(pick ? sale : null, friends);
+    if (pick) sale = null;
+    const { passes = [], busy } = sale || {}, first = !!queue && !passes.some((p) => p.was);
     this.now.hidden = !passes.length;
     this.now.innerHTML = passes.map((p, i) => `<button data-hours="${p.hours}"${passes[i + 1] ? ' class="quiet"' : ''}${busy ? ' disabled' : ''}><b>${lasts(p.hours)}</b>${p.was ? `<s>${euros(p.was)}</s>` : ''}<span>${busy?.hours === p.hours ? 'Ανοίγει…' : euros(p.cents)}</span></button>`).join('');
     for (const b of this.now.querySelectorAll('button')) b.onclick = () => this.onBuy?.(passes.find((p) => p.hours === +b.dataset.hours));
-    finer(this.e, (this.fine = sale?.fine), !!busy?.fine);
-    this.e.querySelector('.fine').disabled = !!busy;
+    const { ticket } = this;
+    write(ticket, (this.fine = sale?.fine), !!busy?.fine, first);
+    ticket.disabled = !!busy;
+    if (sale && first !== this.first) this.now[(this.first = first) ? 'before' : 'after'](ticket); // only when it changes, or a press would be lost
   }
   /** Where the page to pay grows out of. The buttons for the plain pass are new ones by then. */
   till(what) {
-    return what.fine ? this.e.querySelector('.fine') : this.now;
+    return !this.pick.e.hidden ? this.pick.pay : what.fine ? this.ticket : this.now;
   }
   close() {
     this.open = false;
@@ -125,11 +133,12 @@ export class Door {
   calling(late) {
     this.show('calling', { head: late ? 'Η πόλη δεν απαντάει.' : 'Μπαίνουμε στην πόλη…', says: [late && 'Ξαναδοκιμάζουμε μόνοι μας, μην κλείσετε τη σελίδα.'], back: late ? 'Αρχική σελίδα' : '' });
   }
-  /** sale: { passes, fine, plain, busy, wrong }, if one can pay to get in at once. passes: the plain one, by how long it lasts. fine: the dearer pass, if it is there. plain: the passengers do not talk to them yet. held: they have a pass already, and all its licences are taken. news: something new in the game that they have not heard of (game/updates.js). to: see town(). brings: three friends would bring them a pass (lib/friends.ts). first: a friend has sent them, so they stand in front of the others. */
+  /** sale: { passes, fine, plain, busy, wrong, pick, apple }, if one can pay to get in at once. passes: the plain one, by how long it lasts. fine: the dearer pass, if it is there. plain: the passengers do not talk to them yet. held: they have a pass already, and all its licences are taken. news: something new in the game that they have not heard of (game/updates.js). to: see town(). brings: three friends would bring them a pass (lib/friends.ts). first: a friend has sent them, so they stand in front of the others. */
   waiting({ place, soon, eta, pass }, extra, sale, held, news, to, brings, first) {
     if (soon) return this.show('calling', { head: 'Η πόλη μόλις ξανάνοιξε.', says: ['Όσοι οδηγούσαν παίρνουν πρώτοι πίσω τα ταξί τους. Μπαίνετε σε λίγα δευτερόλεπτα.'], back: 'Αρχική σελίδα' });
     this.code.hidden = held;
     const friends = brings && !first && '<a href="/filoi" target="_blank">Φέρτε τρεις φίλους</a> και το πάσο είναι δωρεάν για 3 μέρες.';
+    const pick = !!sale?.pick && !pass; // what a pass brings, and the friends, stand with the choice itself then
     const told = first && !pass ? 'Σας έστειλε φίλος, γι’ αυτό μπήκατε μπροστά.' : news && `<b>Νέο:</b> <a href="${pageOf(news)}" target="_blank">${esc(news.title)}</a>`;
     // a new city, in its first hours: the queue does not move, so there is no place in it to speak of
     if (pass) this.show('waiting', {
@@ -140,12 +149,12 @@ export class Door {
     else this.show('waiting', {
       sign: place, head: place === 1 ? `Είστε ${called('ο επόμενος', 'η επόμενη')} στην ουρά.` : `Είστε στη θέση ${place} της ουράς.`,
       says: held ? [told, 'Η πόλη δεν χωράει άλλο ταξί αυτή τη στιγμή. Μπαίνετε μόλις βγει ένα.']
-        : [told, `${eta ? `<b>Μάλλον ${span(eta)}.</b> ` : ''}Όταν έρθει η σειρά σας κορνάρουμε, ακόμη κι αν είστε σε άλλη καρτέλα.`, sale && `<b>Με πάσο μπαίνετε πάντα χωρίς ουρά</b>${sale.plain ? ' και μιλάτε με τους πελάτες' : ''}. <a href="/oroi" target="_blank">Όροι</a>`, friends, sale?.wrong && `<b>${sale.wrong}</b>`],
+        : [told, `${eta ? `<b>Μάλλον ${span(eta)}.</b> ` : ''}Όταν έρθει η σειρά σας κορνάρουμε, ακόμη κι αν είστε σε άλλη καρτέλα.`, ...(pick ? [] : [sale && `<b>Με πάσο μπαίνετε πάντα χωρίς ουρά</b>${sale.plain ? ' και μιλάτε με τους πελάτες' : ''}. <a href="/oroi" target="_blank">Όροι</a>`, friends, sale?.wrong && `<b>${sale.wrong}</b>`])],
       back: 'Βγαίνω από την ουρά',
     });
     this.air(extra);
     this.town(pass ? null : to);
-    this.buy(sale);
+    this.buy(sale, !pass, pick, friends);
   }
   /** The licence, for whoever comes with a pass or out of the queue. until: when their pass ends, and the code of it. plain: they do not talk to the passengers. short: they have read it before. */
   offer(licence, until, code, plain, short) {

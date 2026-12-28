@@ -34,7 +34,7 @@ export class Answers {
    * to: who asks, for the log. says: what stands on the two buttons. secs: how long they wait for it once the driver has heard the question, if not as long as most people do.
    * give(i, by): what becomes of the answer, 0 or 1. by: 'key', 'button', 'voice', or 'silence' if there was none. silent: which of the two that is, null if neither. A line runs along the foot of that one.
    * most: seconds after which it is over, however long the question took to be heard.
-   * hears(text, says): what spoken words are, true for the first and false for the second. Without it they are no answer, and the question is over once the driver talks.
+   * hears(text, says): what spoken words are, true for the first and false for the second, or a number that `give` gets as it is. Without it they are no answer, and the question is over once the driver talks.
    * late: seconds after the end for which that still counts.
    * minds(text): whether these words are a yes to this and to nothing else. They count until the passenger has got out, also after a no.
    * own: the driver has brought it up. There is nothing to hear first, and a no does not interrupt what the passenger is saying.
@@ -87,7 +87,18 @@ export class Answers {
     if (says === undefined && sorry?.minds(text)) (q = sorry), (says = true);
     if (says === undefined) return false;
     if (q !== this.now) (this.gone = null), this.open.push(q);
-    return this.give(says ? 0 : 1, 'voice');
+    return this.give(typeof says === 'number' ? says : says ? 0 : 1, 'voice');
+  }
+  /** What this one has asked, if a yes to it still counts. */
+  waits(to) {
+    return [this.now, this.sorry].find((q) => q?.to === to);
+  }
+  /** The driver has said yes to this one in words that only the server understands (`way` in lib/talk/ask.ts). False if nobody has asked it. */
+  takes(to) {
+    const q = this.waits(to);
+    if (!q) return false;
+    if (q !== this.now) this.open.push(q);
+    return this.give(0, 'voice');
   }
   update(dt) {
     const { now: q, gone, f } = this;

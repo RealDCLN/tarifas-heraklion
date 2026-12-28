@@ -87,6 +87,6 @@ test('where a street leaves the city there is flat ground for it, seen from abov
 
 test('the map ends right behind the last houses of Nikaia, and half a kilometre outside the others', () => {
   const { x0, z0 } = CENTRE;
-  for (const [x, z] of [[0, 0], [-8600, 800], [-8600, SOUTH.z0 - 5], [x0 - 5, 300], [x0 - BRIM + 5, 0], [0, z0 - BRIM + 5], [0, 14300], [-11000, 5000]]) assert.ok(!ended(x, z), `${x}, ${z}`);
-  for (const [x, z] of [[-8600, SOUTH.z0 - 15], [-8780, -364], [x0 - BRIM - 5, 0], [0, z0 - BRIM - 5], [-11400, 5000]]) assert.ok(ended(x, z), `${x}, ${z}`);
+  for (const [x, z] of [[0, 0], [-8600, 800], [-8600, SOUTH.z0 - 5], [x0 - 5, 300], [x0 - BRIM + 5, 0], [0, z0 - BRIM + 5], [0, 14300], [-11900, 5000]]) assert.ok(!ended(x, z), `${x}, ${z}`);
+  for (const [x, z] of [[-8600, SOUTH.z0 - 15], [-8780, -364], [x0 - BRIM - 5, 0], [0, z0 - BRIM - 5], [-12100, 5000]]) assert.ok(ended(x, z), `${x}, ${z}`);
 });

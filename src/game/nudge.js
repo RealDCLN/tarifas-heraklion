@@ -83,9 +83,9 @@ export class Nudge {
     if (now - this.looked > 5 * S) this.trail.length = 0; // the page was asleep
     this.looked = now;
     if (air.theirs || air.mine) this.silent = now;
-    if (!air.marks || air.seat.only) return lit ? this.out() : undefined; // it brings nothing: nobody writes down what is said, or they may only listen
+    if (!air.marks || air.seat.only || air.channel === 2) return lit ? this.out() : undefined; // it brings nothing: nobody writes down what is said, they may only listen, or they are on the second channel, which is for chatter
     this.see(now);
-    if (lit) return air.mine ? this.out(true) : now > lit.until ? (this.keep({ missed: (this.kept.missed || 0) + 1 }), this.out()) : this.known(lit) || !air.on ? this.out() : undefined;
+    if (lit) return air.talks ? this.out(true) : now > lit.until ? (this.keep({ missed: (this.kept.missed || 0) + 1 }), this.out()) : this.known(lit) || !air.on ? this.out() : undefined;
     const { met } = this, left = met && now - met.at;
     if (!met || this.known(met) || (met.what === 'jam' ? left > T.after : left < T.after) || now < this.shut || now - this.silent < T.still || !this.quiet) return;
     const { at = 0, missed = 0 } = this.kept;
@@ -96,6 +96,10 @@ export class Nudge {
     this.g.record.note('nudge', { what: met.what });
     if (this.g.tips) this.g.tips.wait = Math.max(this.g.tips.wait, (T.lit + T.after) / S); // one thing at a time
     air.show();
+  }
+  /** They have only tapped the button, and read by now that one holds it: it stays lit for as long again. */
+  again() {
+    if (this.lit) this.lit.until = this.now() + T.lit;
   }
   /** They take it up, or it is over. */
   out(taken) {

@@ -1,20 +1,24 @@
 // The first page: a poster over the street outside. What stands on it depends on who comes: for the first time, with a shift to go on with, or with a pass.
 import { CITY } from '#here';
-import { FIRST, SIGNS, cameFrom, passed, way } from '../cities/signs.js';
+import { FIRST, SIGNS, cameFrom, onwards, passed, way } from '../cities/signs.js';
 import { REPO_URL, UPSTREAM, UPSTREAM_URL } from '../links.js';
 import { lasts } from '../game/lasts.js';
 import { fell, restarted } from '../level.js';
+import { anew } from './anew.js';
 import { CREST, bare, cap, el, esc, euro, keyList, passName, talkless } from './bits.js';
 import { keyLabel } from './keybinds.js';
 import { put } from './cabs.js';
+import { moving } from '../game/moves.js';
 import { codePage } from './code.js';
+import { gets, gives, why } from './move.js';
 import { news } from './news.js';
 import { buy, early, plainOne, ticket, till } from './pay.js';
 import { Sheets } from './sheet.js';
-import { DEAF, beforehand, chrome, elsewhere, leave, posted, sentWord, stay } from './where.js';
+import { DEAF, beforehand, chrome, elsewhere, handed, leave, posted, sentWord, stay } from './where.js';
 
 /** It drives along the start button while the game loads. When it is there, the sign on its roof lights up. */
 const CAB = '<svg aria-hidden="true" viewBox="0 0 92 36"><rect class="lamp" x="41" width="15" height="6" rx="1.4"/><path fill-rule="evenodd" d="M3 28c-1.6-7 .6-10.5 5.5-11.6L24 13.8C30 8 36 5.5 45 5.5h8c8.5 0 13.5 3 18.5 8.6l12 2.2c4.5 1 6 4 6 8.2 0 1.8-.5 3.5-1.5 3.5H80a9 9 0 0 0-17 0H31a9 9 0 0 0-17 0H3ZM31 14.3h13V9c-6 .2-9.5 1.8-13 5.3Zm17 0h18.5C63 10.6 59 9 53 9h-5v5.3Z"/><circle cx="22.5" cy="29.7" r="6.3"/><circle cx="71.5" cy="29.7" r="6.3"/></svg><small aria-hidden="true"></small>';
+const MOVED = 'Η πρόοδός σας πήγε σε άλλη συσκευή. Εδώ ξεκινάτε από την αρχή.';
 const WORN = 'Τα γραφικά ζορίστηκαν και ξαναφόρτωσαν πιο ελαφριά.';
 const SOLO = process.env.NEXT_PUBLIC_SOLO === '1';
 const NO_TALK = 'Με πάσο του μιλάτε στο μικρόφωνο και σας απαντάει. Ο ασύρματος είναι για τους άλλους ταρίφες, δωρεάν.';
@@ -48,12 +52,13 @@ function wrongKey({ error, why }) {
   return `Το κλειδί ${name} δεν δουλεύει. Δείτε αν το αντιγράψατε ολόκληρο${error === 'eleven' ? ' και αν επιτρέπει Text to Speech και Speech to Text' : ''}.`;
 }
 /** The last shift: what was earned, and where it stopped. */
-function old({ money, stars, rank, spot }) {
+function old({ money, stars, secs, rank, spot }) {
   const mean = stars.length ? stars.reduce((a, b) => a + b, 0) / stars.length : 5, { ride } = spot || {};
   const where = spot?.street ? `${spot.street}.` : '', rider = ride ? ` Μέσα περιμένει ${ride.p.woman ? 'μια πελάτισσα' : 'ένας πελάτης'} για ${bare(ride.dest.el)}.` : '';
+  const goes = anew({ money, stars, secs }, 1 + onwards(CITY.id, document.documentElement.dataset.cities).length);
   return `<div class="old"><p><b>Η βάρδια σας</b><strong>${euro(money)}</strong><span>★ ${mean.toFixed(1).replace('.', ',')}</span><span class="rank">${esc(rank)}</span></p>
     ${where || rider ? `<p>${esc((where + rider).trim())}</p>` : ''}
-    <p class="wipe">Ξεκινάτε από την αρχή. Η παλιά βάρδια σβήνεται μόλις πατήσετε το κουμπί.</p></div>`;
+    ${goes ? `<p class="wipe">${esc(goes)}</p>` : ''}</div>`;
 }
 
 const READ = 1000; // milliseconds in which nobody has read why there is no microphone
@@ -176,6 +181,7 @@ export class Menu {
   ready() {
     this.fit = true;
     for (const e of this.e.querySelectorAll('.via')) e.remove();
+    this.trip = null; // they have arrived: what loads after this, for a new game, is not on the way from another city
     this.label();
     if (!this.sheets.e && document.activeElement === document.body) this.at('.start').focus({ preventScroll: true });
     this.leave();
@@ -210,7 +216,7 @@ export class Menu {
     this.at('[data-page=code]').hidden = !!paid || DEAF || off;
     if (this.sheets.kind === 'how' && this.sheets.e) this.sheets.e.querySelector('li.no-talk').textContent = this.noTalk();
     if (DEAF) this.at('.chrome').href = chrome();
-    if (!this.need.classList.contains('no')) this.need.textContent = [fell && !paid && 'Το κινητό έκλεισε τη σελίδα πριν πληρώσετε. Αν ξαναδοκιμάσετε, ανοίγει κατευθείαν η σελίδα της Stripe.', { card: WORN, late: WORN, map: 'Ο χάρτης ανανεώθηκε.', update: 'Έχετε τη νέα έκδοση.' }[restarted], think && beforehand(!!paid || own)].filter(Boolean).join(' ');
+    if (!this.need.classList.contains('no')) this.need.textContent = [fell && !paid && 'Το κινητό έκλεισε τη σελίδα πριν πληρώσετε. Αν ξαναδοκιμάσετε, ανοίγει κατευθείαν η σελίδα της Stripe.', { card: WORN, late: WORN, map: 'Ο χάρτης ανανεώθηκε.', update: 'Έχετε τη νέα έκδοση.', moved: MOVED, came: 'Ήρθαν όλα εδώ. Συνεχίζετε από εκεί που ήσασταν.' }[restarted], think && beforehand(!!paid || own)].filter(Boolean).join(' ');
     this.label();
     this.letter(paid);
   }
@@ -220,10 +226,20 @@ export class Menu {
   }
   /** Somebody has opened the link in the letter with their code: the page for it, where one press brings the pass here. Not if it is here already. */
   letter(paid) {
-    const code = posted();
-    if (!code || DEAF || this.talkless) return; // there the way to Chrome takes it along, and without talk no code can be used
-    history.replaceState(history.state, '', location.pathname + location.search);
-    if (!this.gone && !this.sheets.e && paid?.code !== code) this.page('code', this.at('.start'), code);
+    const code = posted(), move = handed();
+    if (!(code || move) || DEAF || (!move && this.talkless)) return; // there the way to Chrome takes it along, and without talk no code can be used
+    const u = new URL(location);
+    u.searchParams.delete('move');
+    history.replaceState(history.state, '', u.pathname + u.search);
+    if (this.gone || this.sheets.e) return;
+    if (move) void this.comes(this.at('.start'), move).then((wrong) => wrong && (this.need.textContent = wrong));
+    else if (paid?.code !== code) this.page('code', this.at('.start'), code);
+  }
+  /** What they have on another device is to come here, by its code: the page that asks once more. Or it says why not. */
+  async comes(from, code) {
+    const { hud, sheets } = this, was = sheets.e, is = await hud.moves.see(code);
+    if (is.is === 'ok' && sheets.e === was && !this.gone) hud.onUse?.('move see'), gets(sheets, from, hud.moves, (what) => hud.onUse?.(what), code, is);
+    return why(is);
   }
   /** What they have paid for, or were given: until when, and the code that brings it to another device. */
   pass(paid, think) {
@@ -234,7 +250,7 @@ export class Menu {
     e.classList.toggle('fine', !!name);
     e.innerHTML = `<p><b>${name ? CREST + esc(passName(name)) : think ? 'Παίζετε με κουβέντα' : 'Παίζετε χωρίς ουρά'}</b><span>ως ${till(name ? fine : until)}</span></p>
       ${name && until - fine > 60e3 ? `<p class="then">Μετά συνεχίζετε με το απλό πάσο, ως ${till(until)}.</p>` : ''}
-      ${code ? `<div><span>Κωδικός για άλλη συσκευή</span><strong>${esc(code)}</strong><button>Αντιγραφή</button></div>` : ''}`;
+      ${code ? `<div><span>Πάσο για άλλη συσκευή</span><strong>${esc(code)}</strong><button>Αντιγραφή</button></div>` : ''}`;
     if (name) e.querySelector('b').title = name; // the whole name of the pass on hover; «Excellence» fits where it stands
     const b = e.querySelector('button');
     if (b) b.onclick = async () => {
@@ -274,14 +290,15 @@ export class Menu {
     }
     if (kind === 'options') return this.options(from);
     if (kind === 'news') return void news(this.sheets, from, (ids) => hud.onRead?.(ids));
+    if (kind === 'move') return void gives(this.sheets, from, hud.moves, (what) => hud.onUse?.(what), DEAF ? null : (b) => this.page('code', b));
     if (kind === 'own') return this.own(this.sheets.show('own', from, OWN));
-    const e = codePage(this.sheets, from, async (text) => (await hud.heard, hud.onCode(text)), code);
+    const e = codePage(this.sheets, from, async (text) => (moving(text) ? this.comes(from, text) : (await hud.heard, hud.onCode(text))), code);
     e.querySelector('.page').append(el('p', 'small', 'Οι πελάτες απαντούν και με δικά σας κλειδιά Anthropic και ElevenLabs. <button type="button">Βάλτε τα εδώ</button>'));
     e.querySelector('.small button').onclick = () => this.page('own', from);
   }
   /** What one sets once (options.js). Whoever has keys of their own takes them out here. Without them the way there is on the page for codes. */
   options(from) {
-    const page = this.hud.options.show(this.sheets, from).querySelector('.page'), { gone } = this.sheets;
+    const page = this.hud.options.show(this.sheets, from, null, (b) => this.page('move', b)).querySelector('.page'), { gone } = this.sheets;
     if (this.can?.own) page.append(el('p', 'small', '<button>Τα κλειδιά σας</button>')), (page.lastChild.firstChild.onclick = (e) => this.page('own', e.currentTarget));
     if (this.was) this.sheets.gone = () => (gone(), (this.at('.old .rank').textContent = this.was.rank)); // it has a word for him and one for her
   }

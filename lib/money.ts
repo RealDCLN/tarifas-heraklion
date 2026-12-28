@@ -1,22 +1,19 @@
-// What came in and what it cost, day by day, for /admin. Days are Athens days, amounts are euros. Nothing here is from the books of a bank: it follows from what was sold and used, and from the prices below.
+// What came in and what it cost, day by day, for /admin. Days are Athens days, amounts are euros. Nothing here is from the books of a bank: it follows from what was sold and used, and from the prices below and in lib/talk/prices.ts.
 import { sql } from 'drizzle-orm';
 import { rows } from './db';
 import { today } from './guard';
 import { LAST24, period } from './period';
+import { PRICE } from './talk/prices';
 
-/** Dollars per million tokens. claude is Opus 5.6, sonnet is Sonnet 5.6 (only tried so far), haiku is Haiku 5.5; write and keep are what goes into the cache, for five minutes or for an hour, and read is what comes out of it. */
-const PRICE = {
-  'claude-in': 4, 'claude-write': 5, 'claude-keep': 8, 'claude-read': 0.2, 'claude-out': 20,
-  'sonnet-in': 2, 'sonnet-write': 2.5, 'sonnet-keep': 4, 'sonnet-read': 0.1, 'sonnet-out': 10,
-  'haiku-in': 0.1, 'haiku-write': 0.125, 'haiku-keep': 0.2, 'haiku-read': 0.01, 'haiku-out': 0.5,
-};
 const VOICE = 40; // dollars per million letters, for eleven_v4_turbo
 /** Dollars for an hour of listening: every answer is written down twice, by scribe_v3_live and by scribe_v3, both with words to look out for. How long somebody spoke is only in the notes, so it follows from what they said: 14 letters for a second with the key down, measured on 24 December 2026. */
 const EAR = 0.22 + 0.2 + 2 * 0.05, PACE = 14;
 /** And for an hour of the drivers' wireless, written down once by scribe_v3, also with words to look out for, while it is being checked (lib/moderate.ts). */
 const AIR = 0.2 + 0.05;
-/** Dollars a month for the machine that everything runs on, and for the bucket at DigitalOcean Spaces with the nightly copies of its database (deploy/backup.sh): one price for up to 250 GB. was: before it became the larger one, with 4 processors and 8 GB. */
-export const SERVER = { month: 64, since: '2026-12-26', was: 32 }, COPIES = { month: 5, since: '2026-12-25' };
+/** Dollars a month for the machine that everything runs on, and for the bucket at DigitalOcean Spaces with the nightly copies of its database (deploy/backup.sh): one price for up to 250 GB. The machine was made larger twice, the newest price first: 8 processors and 16 GB, before that 4 and 8. */
+export const SERVER = [{ month: 128, since: '2026-12-27' }, { month: 64, since: '2026-12-26' }, { month: 32, since: '' }], COPIES = { month: 5, since: '2026-12-25' };
+/** And for the plan at Resend, which carries our letters (lib/letters.ts). Until then it was the free one. */
+export const EMAILS = { month: 20, since: '2026-12-28' };
 /** And for the plan at ElevenLabs. Its credits come to about the same as VOICE and EAR, so it is not added to what was used: it is the least that a day costs, because credits that nobody uses are paid for too. */
 export const PLAN = { month: 100, since: '2026-12-25' };
 /** Dollars for one euro. The European Central Bank had 1.0695 on 24 December 2026. */
@@ -48,12 +45,12 @@ export async function answer(): Promise<number | null> {
 
 /** A day's part of what is paid by the month, in euros. */
 const part = (month: number) => (month * 12) / 365 / RATE;
-/** What the machine and the copies cost on a day, in euros. */
-export const machine = (day: string) => part((day >= SERVER.since ? SERVER.month : SERVER.was) + (day >= COPIES.since ? COPIES.month : 0));
+/** What the machine, the copies and the letters cost on a day, in euros. */
+export const machine = (day: string) => part(SERVER.find((s) => day >= s.since)!.month + [COPIES, EMAILS].reduce((sum, { month, since }) => sum + (day >= since ? month : 0), 0));
 /** What ElevenLabs costs on a day, in euros. dollars: what was used. */
 export const voiced = (day: string, dollars: number) => Math.max(dollars / RATE, day >= PLAN.since ? part(PLAN.month) : 0);
 
-/** paid: what players paid, without what went back to them. voice: ElevenLabs, for speaking and for listening, at least the plan's part of the day. server: with the copies. */
+/** paid: what players paid, without what went back to them. voice: ElevenLabs, for speaking and for listening, at least the plan's part of the day. server: with the copies and the letters. */
 export type Day = { day: string; sold: number; paid: number; vat: number; stripe: number; claude: number; voice: number; server: number; profit: number };
 /** The days one by one, or for 1 the last 24 hours by the hour (lib/period.ts). since: the first day of which we know anything. Those before it cost nothing here, but only because nobody has counted. */
 export async function money(days: number): Promise<{ list: Day[]; since: string | null }> {

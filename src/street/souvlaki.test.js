@@ -22,7 +22,7 @@ function street({ u = 1, door, wall = 6, hour = 14, rain = 0, k = 1, room = () =
   const st = {
     t: 1e3, k, g, things: { put: (name, x, y, z, h) => { const t = { name, x, y, z, h, id: put.size }; return put.add(t), t; }, set() {}, drop: (t) => put.delete(t) }, puffs: { add: () => { const p = {}; return smoke.add(p), p; }, drop: (p) => smoke.delete(p) },
     places: { nav: g.nav, clear: room, paved: () => true, y: () => 0, spot() {} }, sounds: { once() {}, keep() {} },
-    folk: { hold: { who: new Set() }, add: (pose, x, y, z, h) => { const m = { x, y, z, h, look: look(), off: false }; return st.men.add(m), m; }, drop: (m) => st.men.delete(m) }, men: new Set(),
+    folk: { hold: { who: new Set() }, add: (pose, x, y, z, h) => { const m = { x, y, z, h, look: look(), away: false }; return st.men.add(m), m; }, drop: (m) => st.men.delete(m) }, men: new Set(),
   };
   st.grills = new Grills(st);
   const him = (st.souvlaki = new Souvlaki(st));
@@ -42,7 +42,7 @@ test('whoever stops beside a grill has its man at the window with a pita, and he
   assert.equal(s.f.answers.give(0, 'key'), true);
   assert.deepEqual([s.f.money, bought.bites, s.toasts, s.notes, s.names().includes('pita')], [16, BITES, ['Σουβλάκι: −4 €'], [['seller', { ware: 'souvlaki', yes: true }]], false]);
   s.go(20);
-  assert.deepEqual([s.him.who, s.him.step, s.g.people.actors, [...s.st.men].filter((m) => m.off), s.heard.at(-1)], [[], null, [], [], `Ψήστης: ${TALK.snack?.say?.souvlaki_sold?.[0] ?? SAY.souvlaki_sold[0]}`]);
+  assert.deepEqual([s.him.who, s.him.step, s.g.people.actors, [...s.st.men].filter((m) => m.away), s.heard.at(-1)], [[], null, [], [], `Ψήστης: ${TALK.snack?.say?.souvlaki_sold?.[0] ?? SAY.souvlaki_sold[0]}`]);
   assert.equal(s.names().filter((n) => n === 'apron').length, s.st.men.size, 'every man has his apron on again');
   s.go(60), assert.equal(s.notes.length, 1, 'there is one in the cab');
   bought.bite(Infinity), s.go(400), assert.equal(s.notes.length, 1, 'nobody asks twice at the same stop');
@@ -73,6 +73,33 @@ test('before a shop without a spit he comes out of the door, at any hour, in the
     assert.deepEqual([s.f.money, bought.bites, s.him.who, s.him.step, s.g.people.actors, s.put.size, s.notes], [16, BITES, [], null, [], 0, [['seller', { ware: 'souvlaki', yes: true, door: true }]]]);
   }
 });
+test('he comes as well when the cab has stopped a few houses further along, and is there before anybody loses patience', () => {
+  for (const more of [{ door: 17 }, { door: 23 }, { door: -20 }, { u: 23 }]) {
+    const s = street(more);
+    let secs = 0;
+    while (s.him.step !== 'ask' && secs < 20) s.go(0.5), (secs += 0.5);
+    assert.ok(secs <= 14, `${JSON.stringify(more)}: ${secs} s`);
+    const [u, v] = s.where(s.him.who[0]);
+    assert.ok(u > 0.5 && u < 3 && v > 1 && v < 2.2, `${u.toFixed(2)} ahead, ${v.toFixed(2)} to the right`);
+    s.f.answers.give(1, 'key'), s.go(4);
+    assert.ok(s.him.who[0].v < 2, 'and he does not run back');
+    s.go(30), assert.deepEqual([s.him.who, s.notes.length], [[], 1], 'nor comes again');
+  }
+});
+test('he finds a way round what stands on the pavement, and comes out where there is no pavement at all', () => {
+  // a tree before the door, next to where he turns: from there he cannot go along the pavement, but straight over he can
+  const tree = street({ door: 14, room: (x, z) => { const [u, v] = tree.where({ x, z }); return Math.hypot(u - 11, v - 5) > 1.2; } });
+  tree.go(16), assert.equal(tree.him.step, 'ask');
+  const narrow = street({ door: 8, wall: 3.5 });
+  narrow.g.nav.offRoad = () => false;
+  narrow.go(14), assert.equal(narrow.him.step, 'ask');
+  narrow.f.answers.give(0, 'key'), narrow.go(20), assert.deepEqual([narrow.f.money, narrow.him.who], [16, []]);
+  const busy = street({ door: 8, wall: 3.5 });
+  busy.g.nav.offRoad = () => false;
+  const [x, z] = [busy.car.x + 20 * Math.cos(0.7) - 2.8 * Math.sin(0.7), busy.car.z + 20 * Math.sin(0.7) + 2.8 * Math.cos(0.7)];
+  busy.g.traffic.cars.push({ x, z, h: 0.7 + Math.PI, v: 8, len: 4.4, hw: 0.9 });
+  busy.go(10), assert.equal(busy.him.who.length, 0, 'not under a car that comes');
+});
 test('when the cab stands right at the glass he hands it out of the window, and never stands in the cab', () => {
   for (const wall of [1.2, 1.4, 1.7]) {
     const s = street({ door: -0.5, wall, room: (x, z) => s.where({ x, z })[1] < wall - 0.3 });
@@ -96,7 +123,7 @@ test('with a passenger he comes as well, once the cab stands there on purpose, a
   s.go(30), assert.equal(s.him.who.length + s.notes.length, 0, 'at a light or in a queue nobody has stopped for him');
 });
 test('he stays at the spit when the cab is too far or has no money', () => {
-  for (const [more, why] of [[{ money: 3 }, 'no money'], [{ u: 18 }, 'too far'], [{ hour: 8 }, 'closed'], [{ rain: 0.9 }, 'rain']]) {
+  for (const [more, why] of [[{ money: 3 }, 'no money'], [{ u: 27 }, 'too far'], [{ hour: 8 }, 'closed'], [{ rain: 0.9 }, 'rain']]) {
     const s = street(more);
     s.go(25), assert.equal(s.him.who.length + s.notes.length, 0, why);
   }

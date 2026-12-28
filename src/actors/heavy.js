@@ -9,7 +9,7 @@ import { spent } from '../world/photo.js';
 import { curve, puff, rbox, skin, sm, soften } from '../cab/kit.js';
 import { AMBER, dress, rail } from './coat.js';
 import { PLATE_GLSL, UNMOUNT, letters } from './plates.js';
-import { TURNS } from './sway.js';
+import { BLURRED, TURNS } from './sway.js';
 import { PLATES } from '../level.js';
 
 // The lowest row of the texts is that of the number plates. A machine that goes without them (level.js) has none, and grey ones
@@ -188,8 +188,8 @@ export function heavyMaterial(mats) {
           // steel wheels: a ring of holes, and the nuts
           float r = length(vHub.xy), a = atan(vHub.y, vHub.x);
           base *= .8 + .4 * dirt;
-          float hole = length(vec2((fract(a / .6283) - .5) * .6283 * r, r - .2));
-          base = mix(base, vec3(.01), fill(hole - .032)); base *= 1. - .6 * ink(r - .115, .004);
+          float hole = length(vec2((fract(a / .6283) - .5) * .6283 * r, r - .2)), fast = ${BLURRED};
+          base = mix(base, vec3(.01), mix(fill(hole - .032), .4 * fill(abs(r - .2) - .032), fast)); base *= 1. - .6 * ink(r - .115, .004);
         }
         if (kind == 10) {
           float coach = step(1.5, style), trolley = step(.5, style) * (1. - coach), city = 1. - coach - trolley;

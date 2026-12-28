@@ -6,7 +6,7 @@ import { load } from '../files.js';
 import { SMALL } from '../level.js';
 import { free } from '../world/free.js';
 import { U } from '../world/materials.js';
-import { LOOKS, cuff, goes, grip, grow, hold, sleeve, tuck } from './guests.js';
+import { LOOKS, cuff, goes, grip, grow, hold, sleeve, sculpt, slimmer, strip, tuck } from './guests.js';
 
 const SKIN = 0, TOP = 1, HAIR = 3, EYE = 4, FRAME = 7, LENS = 8, CUFF = 9; // and 2 trousers, 5 mouth, 6 lashes
 const MOVES = ['blink', 'open', 'smile', 'raise'];
@@ -34,7 +34,7 @@ function dice(look) {
 const STYLES = {
   crop: { top: 0.012, side: 0.006 }, under: { top: 0.0058, side: 0.0045 }, // the last only fills what lies under the locks of guests.js
   buzz: { top: 0.004, side: 0.003 }, parted: { top: 0.026, side: 0.009, part: 0.03 }, back: { top: 0.028, side: 0.012, back: 1 },
-  curls: { top: 0.036, side: 0.02, curl: 1 }, shaggy: { top: 0.026, side: 0.018, fringe: 0.036, wave: 1 },
+  curls: { top: 0.036, side: 0.02, curl: 1 }, mop: { top: 0.017, side: 0.008, curl: 1 }, shaggy: { top: 0.026, side: 0.018, fringe: 0.036, wave: 1 },
   long: { top: 0.017, side: 0.014, part: 0.002, tip: -0.185, wave: 0.7 }, side: { top: 0.02, side: 0.014, part: 0.03, tip: -0.17, wave: 1 }, bangs: { top: 0.018, side: 0.014, fringe: 0.024, tip: -0.175 },
   bob: { top: 0.02, side: 0.017, part: 0.022, tip: -0.095 }, bun: { top: 0.009, side: 0.006, back: 1, bun: 1 }, pixie: { top: 0.024, side: 0.012, fringe: 0.034, wave: 0.6 }, set: { top: 0.036, side: 0.03, curl: 1 },
 };
@@ -103,7 +103,7 @@ const FRAGMENT = `#include <common>
   varying vec4 vPart; varying vec3 vP, vE, vN;
   float slotOf(){ return floor(vPart.x + .01); }`;
 const COLOUR = `
-  float slot = slotOf(), level = fract(vPart.x + .01), shade = clamp(vPart.y, 0., 1.), height = 0., rough = .8, dull = 1.; vec3 col = vec3(.5);
+  float slot = slotOf(), level = fract(vPart.x + .01), shade = clamp(vPart.y, 0., 1.), height = 0., rough = .8, dull = 1., metal = 0.; vec3 col = vec3(.5);
   if (slot < .5) {
     // skin: blood close under it on cheeks, nose and ears, then what grows on it and what the years have drawn
     vec4 m = texture2D(tFace, vPart.zw);
@@ -145,9 +145,13 @@ const COLOUR = `
       height += (vPart.z > 1.5 ? .0016 * sin(vPart.w * 560.) + slow * .006 : uCloth.x < 1.5 && vPart.z < .5 ? .0009 * sin(vPart.w * 900.) : 0.);
       col *= .82 + .18 * shade;
     }
-    col *= (.72 + .5 * weave) * (.82 + .3 * slow);
-    height += weave * .0004;
-    rough = .92;
+    float end = slot < 1.5 && uCloth.w > 1.1 ? uCloth.w - 1. : -1.; // where a short sleeve ends
+    if (vPart.z < end) { col = uSkin * (.92 + .16 * mid) * (.95 + .1 * weave) * (.6 + .4 * smoothstep(end, end - .05, vPart.z)); height = 0.; rough = .5; }
+    else {
+      col *= (.72 + .5 * weave) * (.82 + .3 * slow) * (1. - .3 * step(vPart.z, end + .030) * step(end + .024, vPart.z));
+      height += weave * .0004;
+      rough = .92 - uCloth.z;
+    }
   } else if (slot < 2.5) {
     col = uLegs * (.75 + .5 * texture2D(tNoise, vP.xz * 30.).g);
     height = texture2D(tNoise, vP.xz * 4. + vP.y).r * .008;
@@ -181,14 +185,15 @@ const COLOUR = `
   else {
     // a thing in its own colour, or a single hair of one
     col = vPart.yzw; shade = 1.; rough = max(.04, level);
-    if (slot > 11.5) {
+    if (slot < 11.5) { if (col.r < 0.) { col.r = -col.r; metal = .92; } }
+    else {
       // a lock of hair. y: whose, and how light; z: across it; w: how far along, and which one
       float kind = floor(vPart.y), tone = fract(vPart.y), k = mod(vPart.w, 2.), id = floor(vPart.w * .5), a = vPart.z;
       vec4 h = texture2D(tNoise, vec2(a * (kind < .5 ? .15 : kind < 1.5 ? .34 : .30) + id * .371, k * (kind < .5 ? .10 : .16) + id * .613)), g = texture2D(tNoise, vec2(a * .08 + id * .77, k * .05 + id * .29));
       float s = clamp(.5 + (h.g - .5) * 1.5, 0., 1.);
       if (k > .62 + .55 * s || 1. - abs(a) < (.10 + .55 * k * k) * (1.25 - s) * step(abs(a), 1.01) - .06 || kind > .5 && s < (kind < 1.5 ? .68 : .30) * k) discard;
       if (kind < .5) col = uHair * mix(.30, 2.9, smoothstep(.28, .80, s * .62 + tone * .46));
-      else if (kind < 1.5) col = uTop * (.60 + .5 * s) * (.82 + .22 * tone);
+      else if (kind < 1.5) col = (uCloth.w > .5 ? uScarf : uTop) * (.60 + .5 * s) * (.82 + .22 * tone);
       else {
         vec3 n = normalize(vN);
         float ring = (smoothstep(.36, .0, abs(n.y - .52 + (s - .5) * .5)) + .5 * smoothstep(.3, .0, abs(n.y - .02 + (s - .5) * .5))) * (.3 + 1.2 * s);
@@ -233,7 +238,7 @@ function surface() {
     uEye: { value: new THREE.Vector3(0, 0, 0.031) }, uGaze: { value: new THREE.Vector3(1, 0, 0) }, uSkin: white(), uTop: white(), uLegs: white(), uHair: white(), uIris: white(), uUnder: white(), uScarf: white(), uFrames: white(), uLips: white(),
     uFace: { value: new THREE.Vector4() }, // years, beard, brows, make-up
     uCut: { value: new THREE.Vector4() }, // the neckline: height, where that is measured, how it climbs to the back, how deep a V
-    uCloth: { value: new THREE.Vector4() }, // 0 plain 1 stripes 2 buttons 3 open; folds; thickness; how much skin it leaves
+    uCloth: { value: new THREE.Vector4() }, // 0 plain 1 stripes 2 buttons 3 open; folds; how much it shines; 1 if the fur on it has a colour of its own, more if the sleeves are short: 1 and how far from the wrist they end
     uSeed: { value: 0 }, uArm: { value: new THREE.Vector3() }, uElbow: { value: new THREE.Vector3() }, uRaise: { value: new THREE.Vector3() }, // how the arm that holds something is turned, and about where
     uFoam: { value: 0 }, uShine: { value: new THREE.Vector4() }, // on a moustache; and a light: where, and how bright
   };
@@ -241,7 +246,7 @@ function surface() {
     Object.assign(s.uniforms, m.userData.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', VERTEX).replace('#include <beginnormal_vertex>', MOVED).replace('#include <begin_vertex>', 'vec3 transformed = q;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', FRAGMENT).replace('#include <color_fragment>', COLOUR)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;').replace('#include <normal_fragment_maps>', BUMP).replace('#include <aomap_fragment>', LIGHT);
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal;').replace('#include <normal_fragment_maps>', BUMP).replace('#include <aomap_fragment>', LIGHT);
   };
   return m;
 }
@@ -295,11 +300,16 @@ export function* build(M, who, face) {
     const s = M.shapes[k], w = who.shape[k] * s.unit;
     for (let i = 0; i < s.ids.length; i++) for (let c = 0; c < 3; c++) P[s.ids[i] * 3 + c] += s.d[i * 3 + c] * w;
   }
+  if (who.sculpt) yield* sculpt(P, who.sculpt);
   yield;
   const hands = 1 + Math.max(...M.shapes.woman.ids); // the last points of the body, which keep their shape whoever it is
   const N = new Float32Array(P.length), ix = M.index, F = M.from, of = (slot) => { const T = []; for (let i = 0; i < ix.length; i += 3) if (M.slot[ix[i]] === slot) T.push([F[ix[i]], F[ix[i + 1]], F[ix[i + 2]]]); return T; };
-  const isLeft = (f) => f >= hands && M.at[f * 3 + 2] < 0, arm = who.holds && grip(who, P, hands, isLeft), tris = arm && of(TOP), left = arm && sleeve(P, tris, -1); // one of the rare guests: src/cab/guests.js
+  const isLeft = (f) => f >= hands && M.at[f * 3 + 2] < 0, arm = who.holds && grip(who, P, hands, isLeft), guest = arm || who.wears, tris = guest && of(TOP), left = arm ? sleeve(P, tris, -1) : new Map(); // one of the rare guests: src/cab/guests.js
   if (arm) tuck(P, left, arm);
+  const bare = who.short && [-1, 1].map((side) => sleeve(P, tris, side));
+  if (bare) bare.forEach((all, i) => strip(P, all, i * 2 - 1));
+  if (who.slim) bare?.forEach((all) => slimmer(P, all, who.arms));
+  if (who.slim) for (let i = 0; i < count; i++) P[i * 3 + 2] *= lerp(1, who.slim, sm(-0.13, -0.20, P[i * 3 + 1])); // narrower shoulders, and all below them
   for (let i = 0; i < ix.length; i += 3) {
     const a = F[ix[i]] * 3, b = F[ix[i + 1]] * 3, c = F[ix[i + 2]] * 3;
     const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
@@ -314,9 +324,9 @@ export function* build(M, who, face) {
     for (let k = 0; k < 3; k++) for (let x = 0; x < 3; x++) (p[x] += (P[ids[o + k] * 3 + x] * at[o + k]) / sum), (n[x] += N[ids[o + k] * 3 + x] * at[o + k]);
     return { p, n: unit(n) };
   }));
-  const cloth = { tee: 0.003, jumper: 0.006, shirt: 0.004, vest: 0.006, jacket: 0.009, coat: 0.013, hood: 0.010 }[who.wear], out = new Pile();
+  const cloth = who.thick ?? { tee: 0.003, jumper: 0.006, shirt: 0.004, vest: 0.006, jacket: 0.009, coat: 0.013, hood: 0.010 }[who.wear], out = new Pile(), [low, mid, climbs] = cutOf(who), fit = (x, y) => lerp(0.3, 1, sm(0.01, -0.07, y - low - (mid - x) * climbs)); // a thick coat is not as thick at the neck
   for (let i = 0; i < F.length; i++) {
-    const f = F[i], s = M.slot[i], k = s === TOP ? cloth : s === 2 ? 0.006 : 0;
+    const f = F[i], s = M.slot[i], k = s === TOP ? (who.thick ? lerp(0.004, cloth, sm(0.03, 0.20, left.get(f) ?? 1)) * fit(P[f * 3], P[f * 3 + 1]) : cloth) : s === 2 ? 0.006 : 0;
     out.p.push(P[f * 3] + N[f * 3] * k, P[f * 3 + 1] + N[f * 3 + 1] * k, P[f * 3 + 2] + N[f * 3 + 2] * k);
     out.n.push(N[f * 3], N[f * 3 + 1], N[f * 3 + 2]);
     out.part.push(f < hands ? s : 0.5, M.ao[i] / 255, M.spot[i * 2] / 65535, M.spot[i * 2 + 1] / 65535);
@@ -325,25 +335,28 @@ export function* build(M, who, face) {
   for (const i of ix) out.idx.push(i);
   yield;
   const skull = net(M.skull, M.skullAt, M.skullGrid), collar = net(M.collar, M.collarAt, M.collarGrid);
-  if (arm) {
+  if (guest) {
     const r = dice({ size: who.seed / 100 }), right = who.wear === 'vest' && sleeve(P, tris, 1), front = [...new Set(of(SKIN).flat())].filter((i) => i < hands && P[i * 3] > -0.03 && P[i * 3 + 1] > -0.13);
     for (let i = 0; i < F.length; i++) {
       const f = F[i];
-      if (M.slot[i] === TOP) (out.lift[i] = goes(left.get(f))), right && (out.part[i * 4 + 2] = Math.min(1, (left.get(f) ?? right.get(f) ?? 1) / 0.6));
-      else if (M.slot[i] === SKIN && f >= hands) isLeft(f) ? (out.lift[i] = 1) : (out.p[i * 3 + 1] += who.hand ?? 0.012);
+      if (bare && M.slot[i] === TOP) out.part[i * 4 + 2] = Math.min(1, (bare[0].get(f) ?? bare[1].get(f) ?? 1) / 0.6);
+      if (arm && M.slot[i] === TOP) (out.lift[i] = goes(left.get(f))), right && (out.part[i * 4 + 2] = Math.min(1, (left.get(f) ?? right.get(f) ?? 1) / 0.6));
+      else if (arm && M.slot[i] === SKIN && f >= hands) isLeft(f) ? (out.lift[i] = 1) : (out.p[i * 3 + 1] += who.hand ?? 0.012);
     }
-    const palm = F.findIndex((f) => isLeft(f));
-    cuff(out, who, arm, [M.spot[palm * 2] / 65535, M.spot[palm * 2 + 1] / 65535]);
-    hold(out, who, arm, r);
-    yield;
+    if (arm) {
+      const palm = F.findIndex((f) => isLeft(f));
+      cuff(out, who, arm, [M.spot[palm * 2] / 65535, M.spot[palm * 2 + 1] / 65535]);
+      hold(out, who, arm, r);
+      yield;
+    }
     const [y0, x0, climb] = cutOf(who), above = ([x, y]) => y - y0 - (x0 - x) * climb;
-    yield* grow(out, who, { P, N, front, cloth: tris, thick: cloth, left, r, skull, collar, above, arm, edge: (p) => p.y - hairline(who, (Math.atan2(Math.abs(p.z), p.x + 0.082) * 180) / Math.PI), open: (p) => above(p) > -0.004 || (p[0] > -0.1 && Math.abs(p[2]) < 0.016 + Math.max(0, above(p) + 0.16) * 0.34) });
+    yield* grow(out, who, { P, N, front, cloth: tris, thick: cloth, fit: who.thick ? fit : () => 1, left, r, skull, collar, above, arm, edge: (p) => p.y - hairline(who, (Math.atan2(Math.abs(p.z), p.x + 0.082) * 180) / Math.PI), open: (p) => above(p) > -0.004 || (p[0] > -0.1 && Math.abs(p[2]) < 0.016 + Math.max(0, above(p) + 0.16) * 0.34) });
     yield;
   }
   yield* hair(out, skull, who);
   if (who.beard > 0.9) yield* beard(out, M, P, N, face, who.trim);
   yield;
-  dress(out, collar, who, cloth);
+  dress(out, collar, who, who.thick ? cloth * 0.4 : cloth);
   const eye = eyesOf(M, P);
   if (who.glasses) glasses(out, eye, who);
   yield;
@@ -484,7 +497,7 @@ function dress(out, net, who, thick) {
   const gap = (open) => at.filter((q) => Math.abs(q.a) > open);
   if (who.wear === 'shirt' || who.wear === 'vest') split(gap(9), 9, (l, s) => collarSide(l, s, 0.030, 0.036, 0.052, who.wear === 'vest' ? 1 : 0));
   if (who.wear === 'vest') split(gap(26), 26, (l, s) => collarSide(l, s, 0.034, 0.012, 0.016, 0, 0.012));
-  if ((who.wear === 'jacket' || who.wear === 'coat') && !who.fur) {
+  if ((who.wear === 'jacket' || who.wear === 'coat') && !who.fur && !who.ruff) {
     split(gap(9), 9, (l, s) => collarSide(l, s, 0.028, 0.032, 0.044, 1));
     split(gap(24), 24, (l, s) => collarSide(l, s, who.wear === 'coat' ? 0.040 : 0.026, who.wear === 'coat' ? 0.058 : 0.046, who.wear === 'coat' ? 0.085 : 0.07, 0, 0.010));
   }
@@ -507,7 +520,7 @@ function dress(out, net, who, thick) {
     if (l[0].a > 0) rows.forEach((r) => r.reverse());
     out.grid(out.smooth(rows), false, 0.15);
   }
-  if (who.wear === 'hood') strip(at, (a) => { // a hood that hangs down the back
+  if (who.wear === 'hood' && !who.coat) strip(at, (a) => { // a hood that hangs down the back
     const b = sm(20, 130, Math.abs(a)), r = lerp(0.008, 0.021, b);
     return Array.from({ length: 11 }, (_, i) => { const w = (i / 10) * Math.PI * 2; return [lerp(0.004, 0.012, b) + Math.sin(w) * r * 1.25, r * 0.8 + Math.cos(w) * r]; });
   }, 0);
@@ -596,13 +609,13 @@ export class Passenger {
     u.uEye.value.set(...eye);
     for (const [k, c] of [['uSkin', look.skin], ['uTop', look.top], ['uLegs', look.legs], ['uHair', look.hair], ['uUnder', who.under], ['uFrames', who.frames]]) u[k].value.copy(c);
     grey(u.uSkin.value, 0.14);
-    if (who.scarf) u.uScarf.value.copy(who.scarf);
+    if (who.scarf || who.wrap) u.uScarf.value.copy(who.scarf || who.wrap);
     u.uIris.value.setRGB(...who.eyes);
     u.uLips.value.setRGB(0.88, 0.52, 0.5).multiply(look.skin);
     if (who.lipstick) u.uLips.value.lerp(who.lipstick, 0.75);
     u.uFace.value.set(who.age, who.beard, who.brows, who.makeup);
     u.uCut.value.set(...cutOf(who));
-    u.uCloth.value.set({ jumper: look.kind[3] > 3.5 ? 1 : 0, shirt: 2, jacket: 3, coat: 3, vest: 4 }[who.wear] ?? 0, { coat: 1.5, jacket: 1.2, hood: 1.3 }[who.wear] ?? 1, 0, 2);
+    u.uCloth.value.set({ jumper: look.kind[3] > 3.5 ? 1 : 0, shirt: 2, jacket: 3, coat: 3, vest: 4 }[who.wear] ?? 0, { coat: 1.5, jacket: 1.2, hood: 1.3 }[who.wear] ?? 1, who.wet || 0, who.ruff ? 1 : who.short ? 1 + who.short / 0.6 : 0);
     u.uSeed.value = who.seed;
     this.arm = arm;
     u.uFoam.value = 0;

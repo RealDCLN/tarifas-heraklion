@@ -20,7 +20,7 @@ export default function resolve({ base, ours, theirs }) {
 
   // 1. Import the fork brand name from src/links.js alongside the other imports.
   const importIdx = lines.findIndex(
-    (l) => l.includes("const { db, rows } = await import('./db'") && l.includes("await import('./admin')"),
+    (l) => /await import\(['"]\.\/db['"]\)/.test(l) && l.includes("await import('./admin')"),
   );
   if (importIdx === -1) return null;
   const importLine = lines[importIdx];

@@ -2,7 +2,7 @@
 import { sql } from 'drizzle-orm';
 import type { Span } from './crowd';
 import { rows } from './db';
-import { DEAL, DEAR, PLAIN } from './passes';
+import { DEAL, DEAR, PLAIN, since } from './passes';
 import { period } from './period';
 
 /** One payment that did not go back. played: seconds that its player had driven before it. Null: nobody knows who it was. */
@@ -16,8 +16,8 @@ export const bought = (days: number) => rows<Bought>(sql`
 export const KINDS = ['short', 'long', 'deal', 'fine'] as const;
 export type Kind = (typeof KINDS)[number];
 export const PASS: Record<Kind, { hours: number; cents: number }> = { short: PLAIN[0], long: PLAIN[1], deal: DEAL, fine: DEAR };
-export function kind(b: Pick<Bought, 'hours' | 'cents' | 'fine'>): Kind | null {
-  return KINDS.find((k) => (k === 'fine') === b.fine && PASS[k].hours === b.hours && PASS[k].cents === b.cents) || null;
+export function kind(b: Pick<Bought, 'hours' | 'cents' | 'fine'> & { at: number | Date }): Kind | null {
+  return KINDS.find((k) => (k === 'fine') === b.fine && PASS[k].hours === b.hours && PASS[k].cents === b.cents && (k !== 'deal' || +b.at >= since(b.cents))) || null;
 }
 /** How many of each, and what they brought in euros. The most first, those from before last. */
 export function sorts(list: Bought[]) {

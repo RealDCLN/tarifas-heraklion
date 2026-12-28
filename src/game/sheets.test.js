@@ -177,7 +177,7 @@ test('a tram that was held up in the south is late, does not run into another on
       late = Math.max(late, T.late.size);
       if (Math.round(t * 10) % 20) return;
       const all = T.at(t).map((o) => [o, T.parts(o)]);
-      all.forEach(([p, a], i) => all.slice(i + 1).forEach(([q, b]) => { for (const [x, z] of a) for (const [u, w] of b) assert.ok(Math.hypot(u - x, w - z) > 2.4, `${p.line} at ${p.s} and ${q.line} at ${q.s} met`); }));
+      all.forEach(([p, a], i) => all.slice(i + 1).forEach(([q, b]) => { for (const [x, z] of a) for (const [u, w] of b) if (!(Math.abs(u - x) > 2.4 || Math.hypot(u - x, w - z) > 2.4)) assert.fail(`${p.line} at ${p.s} and ${q.line} at ${q.s} met`); }));
     };
     const t = drive(T, now, 560, () => [car], apart), o = T.at(t).find((o) => o.id === a.id);
     assert.ok(o.line === line && o.s < far, `it is at ${o.s} of line ${o.line}, and the car at ${far}`);

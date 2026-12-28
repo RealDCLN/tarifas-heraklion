@@ -1,16 +1,16 @@
 // The driver's hands, sleeves and watch as they were until 25 Dec 2026, unchanged, for whoever loses the graphics with the new ones: level.js says who, and why. hands.js and fingers.js beside this are the files of
 // that day, with three poses more for the open palm. Once somebody finds the cause this folder goes, and with it make(), hurry() and finish() of the hands and all that waits for them.
 import * as THREE from 'three';
-import { curve, lerp, oval, puff, skin, sm, stuff, sweep, textured, V } from '../kit.js';
+import { curve, lerp, oval, plain, puff, skin, sm, sweep, textured, V } from '../kit.js';
 import { Fingers as Bare } from './fingers.js';
 import { buildHands as build, dress, FOREARM, WRIST } from './hands.js';
 
 /** All of these are asked for as those of ../fingers.js and ../sleeve.js are. */
-export const buildHands = (_, grain) => build(grain, textured);
+export const buildHands = () => build(textured);
 export const clothe = (hands, woman) => hands.forEach((h) => dress(h, woman));
 export class Fingers extends Bare {
   constructor(group, few, twin) {
-    super(group, group.userData.grain, textured, few, twin);
+    super(group, textured, few, twin);
   }
 }
 export class Sleeve {
@@ -64,7 +64,7 @@ export class Watch {
     g.quaternion.setFromUnitVectors(V(0, 1, 0), up);
     add(new THREE.TorusGeometry(0.0268, 0.0022, 8, 48).rotateX(Math.PI / 2).scale(0.88, 3.6, 1.18), M.leather, g);
     add(new THREE.CylinderGeometry(0.0175, 0.0185, 0.008, 48).rotateZ(Math.PI / 2).translate(-0.0262, 0, 0), M.chrome, g);
-    add(new THREE.CylinderGeometry(0.0152, 0.0152, 0.0006, 48).rotateZ(Math.PI / 2).translate(-0.0304, 0, 0), stuff({ color: 0xf1efe8, roughness: 0.3, clearcoat: 1 }), g);
+    add(new THREE.CylinderGeometry(0.0152, 0.0152, 0.0006, 48).rotateZ(Math.PI / 2).translate(-0.0304, 0, 0), plain({ color: 0xf1efe8, roughness: 0.3, clearcoat: 1 }), g);
   }
   /** Its hands never move. */
   set() {}

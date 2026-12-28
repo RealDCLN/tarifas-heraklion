@@ -1,14 +1,13 @@
 // What passengers say about today's news: from the feeds to the game. Claude is played by a function.
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
+import { fresh } from './fresh';
 
 process.env.LOCAL_DB = 'memory://';
 delete process.env.DATABASE_URL;
-const { db, rows } = await import('./db'), { EVERY, about, choose, headlines, latest, refresh, rules, state } = await import('./news'), { playing } = await import('./prompts');
+const { rows } = await import('./db'), { EVERY, about, choose, headlines, latest, refresh, rules, state } = await import('./news'), { playing } = await import('./prompts');
 const { sql } = await import('drizzle-orm');
-const d = await db();
-for (const f of readdirSync('db/migrations').filter((f) => f.endsWith('.sql')).sort()) for (const q of readFileSync('db/migrations/' + f, 'utf8').split('--> statement-breakpoint')) await d.execute(sql.raw(q));
+await fresh();
 
 const H = 3600e3, now = Date.now(), item = (title: string, link: string, at: number) => `<item><title>${title}</title><link>${link}</link><pubDate>${new Date(at).toUTCString()}</pubDate><description>x</description></item>`;
 test('a feed is read: the newest first, nothing old, and links only to that site', () => {

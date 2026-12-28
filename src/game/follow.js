@@ -4,8 +4,8 @@ export const INSTAGRAM = 'tarifas.cab', PAGE = `https://instagram.com/${INSTAGRA
 export const AFTER = 20 * 60, CALM = 4, SHOWN = 15; // seconds: of driving, over all shifts; with nothing else going on; and how long it stays
 const EVERY = 10, STORE = 'tarifas-instagram'; // how often the driving is written down
 
-/** Whether there is a moment for a line that has nothing to do with the driving: the cab is empty and nobody says anything, and it never comes on top of an advert. */
-export const lull = ({ fares, first, hud, map, onair }) => fares.state === 'free' && fares.hush <= 0 && !fares.queue.length && !fares.talk.busy && !first.on && !hud.busy && !map.open && !onair.soon;
+/** Whether there is a moment for a line that has nothing to do with the driving: the cab is empty and nobody says anything, and it never comes on top of an advert. riding: a passenger who says nothing does not matter. */
+export const lull = ({ fares, first, hud, map, onair }, riding = false) => (fares.state === 'free' || (riding && fares.state === 'ride')) && fares.hush <= 0 && !fares.queue.length && !fares.talk.busy && !first.on && !hud.busy && !map.open && !onair.soon;
 
 export class Follow {
   /** show(on): the line over the street. */

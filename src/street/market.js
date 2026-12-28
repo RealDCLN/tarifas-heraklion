@@ -230,7 +230,7 @@ export class Market {
           if (hit && hit.d < hit.e.hw + 1.2) {
             let at = -1;
             for (let k = 0; k < S.length; k += 3) if (Math.abs(S[k] - x) < 0.3 && Math.abs(S[k + 1] - z) < 0.3) at = k;
-            found.push({ d, x, z, h: S[at + 2] ?? 0, S, at, off: false, o, move: (y) => { for (const A of [M, blob?.instanceMatrix?.array]) if (A) A[i + 13] += y; if (blob?.instanceMatrix) blob.instanceMatrix.needsUpdate = true; all.stale = lod.dirty = true; } });
+            found.push({ d, x, z, h: S[at + 2] ?? 0, S, at, off: false, o, move: (y) => { for (const A of [M, blob?.userData?.src ?? blob?.instanceMatrix?.array]) if (A) A[i + 13] += y; if (blob?.instanceMatrix) blob.instanceMatrix.needsUpdate = true; all.stale = lod.dirty = true; if (V.shades) V.shades.dirty = true; } });
           }
           if (i % 320 === 0) yield;
         }

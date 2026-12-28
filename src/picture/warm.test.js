@@ -9,7 +9,7 @@ globalThis.MessageChannel = class {
   port1 = {};
   port2 = { postMessage: () => setImmediate(() => this.port1.onmessage()) };
 };
-const { ahead, bring, foremost, handEarly, SLOWLY } = await import('../warm.js'), { Quad, quads } = await import('./quad.js');
+const { ahead, BEHIND, bring, foremost, handEarly, SLOWLY, sooner } = await import('../warm.js'), { Quad, quads } = await import('./quad.js');
 
 test('the shaders of a scene are asked for once, at the right target, and what comes later by itself', async () => {
   const scene = new THREE.Scene(), camera = new THREE.Camera(), target = {}, asked = [];
@@ -98,6 +98,15 @@ test('where the picture stops for each shader only what is named comes later: no
   assert.deepEqual(spare([[null, scene, camera]], SLOWLY).map((m) => m.name), ['paint', 'sign']);
   await ahead({ setRenderTarget() {}, compile: (list) => list.traverse((o) => asked.push(o.material.name)) }, null, scene, null, SLOWLY);
   assert.deepEqual(asked, ['car', 'house'], 'and the rest is made before the start, in sight or not');
+});
+
+test('what a city shows from its start comes back first, and nothing else changes', () => {
+  assert.deepEqual(sooner(BEHIND), [...BEHIND]);
+  const list = sooner(SLOWLY, ['terrain-near', 'terrain', 'skyline']);
+  assert.deepEqual(list.slice(0, 3), ['terrain-near', 'terrain', 'skyline']);
+  assert.deepEqual(new Set(list), new Set(SLOWLY));
+  assert.ok(list.strict && !sooner(BEHIND, ['skyline']).strict);
+  assert.equal(SLOWLY[0], 'paint', 'the list itself stays as it was');
 });
 
 test('and it comes one after the other, each when the cab stands, unless it needs no new shader', async () => {

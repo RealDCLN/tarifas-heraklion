@@ -2,6 +2,7 @@
 import life from './life.js';
 import march from './march.js';
 import metro from './metro.js';
+import { posters } from './posters.js';
 import talk from './talk.js';
 import * as folk from './upper-look.js';
 import * as setts from './setts.js';
@@ -10,8 +11,9 @@ const month = new Date().getMonth(), WINTER = month > 9 || month < 5; // from No
 
 export default {
   lean: [-0.06, 0],
+  seen: ['terrain-near', 'terrain', 'skyline'], // the coast across the gulf, from the start: in Athens houses hide what is far away there. See BEHIND in src/warm.js
   kerb: 5.7, // people walk behind the bicycle path of Νίκης
-  life, march, metro,
+  life, march, metro, posters,
   folk, setts,
   /** Lines as they are since the metro; there are no trolleys. */
   heavy: {

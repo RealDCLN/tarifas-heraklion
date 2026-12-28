@@ -3,7 +3,7 @@
 import { rnd } from '../../tools/grid.mjs';
 
 const PLAIN = 0; // layer of the props without a picture
-const LOOKS = [[0x2f5a35, 0x274b2d], [0x2c5c9a, 0x244d84], [0x3c4143, 0x25292b], [0xc9a224, 0xb28c1c], [0x7c8385, 0x666d70]], DARK = 0x17191b, CARTON = 0xa9835a;
+const LOOKS = [[0x2f5a35, 0x274b2d], [0x2c5c9a, 0x244d84], [0x3c4143, 0x25292b], [0xc9a224, 0xb28c1c], [0x7c8385, 0x666d70], [0x24302a, 0x1d2622], [0x7c8385, 0x3a8a50]], DARK = 0x17191b, CARTON = 0xa9835a;
 const BAGS = [0x17191c, 0x17191c, 0x1d2023, 0x24479a, 0xd2d2cc];
 const FOOT = [0.52, 0.33, 0.18], RIM = [0.63, 0.47, 1.02]; // half as wide, half as deep, how high
 const APART = 2.2; // nearer than this the next thing is a neighbour, and nothing is put down between the two
@@ -20,7 +20,7 @@ export function free(S, k) {
 
 /**
  * One bin. P: where the shapes go; at(u, v, h): a place, u to its right, v to the side with the pedal and h up; r, n: these two ways on the ground.
- * look: 0 green, 1 blue, 2 dark grey, 3 yellow, 4 bare metal. dice(k): numbers of its own from 0 to 1. sides: see free(). fine: a machine with room for more shapes.
+ * look: 0 green, 1 blue, 2 dark grey, 3 yellow, 4 bare metal, 5 the green that is nearly black, 6 bare metal with a green lid. dice(k): numbers of its own from 0 to 1. sides: see free(). fine: a machine with room for more shapes.
  */
 export function bin(P, at, r, n, look, dice, sides, fine) {
   const [body, lid] = LOOKS[look], open = dice(1) < 0.28;

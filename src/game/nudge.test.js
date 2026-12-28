@@ -35,14 +35,21 @@ test('a few seconds after a check the button lights up, for a while, and not aga
 });
 test('whoever takes it up is asked again later, and a star that nobody asked for counts as well', () => {
   const d = drive();
-  d.wait(40, 10), (d.air.mine = 1), d.wait(3, 10), (d.air.mine = false);
+  d.wait(40, 10), (d.air.mine = d.air.talks = true), d.wait(3, 10), (d.air.mine = d.air.talks = false);
   assert.deepEqual([d.shown, d.n.star(), d.n.star(), d.n.kept.missed], [['check', null], true, false, 0]);
   const e = drive();
   kept.clear(), e.n.star(), e.wait(60, 10), assert.deepEqual(e.shown, []);
 });
+test('whoever only taps the button finds it lit for as long again', () => {
+  const d = drive();
+  d.wait(40, 10), d.wait(15, 10), (d.air.mine = true), d.wait(1, 10), (d.air.mine = false), d.n.again();
+  d.wait(20, 10), assert.deepEqual(d.shown, ['check']);
+  d.wait(6, 10), assert.deepEqual([d.shown, d.n.kept.missed], [['check', null], 1]);
+  d.n.again(), assert.equal(d.n.lit, null);
+});
 test('it never talks over anybody, and only where it is of use', () => {
   for (const [why, set] of Object.entries({
-    'nobody has paid yet': (d) => (d.fares.done = 0), 'nobody would hear it': (d) => (d.air.seat.ears = 0), 'nobody writes down what is said': (d) => (d.air.marks = null), 'it is off': (d) => (d.air.on = false), 'they may only listen': (d) => (d.air.seat.only = 'paid'), 'somebody speaks': (d) => (d.air.theirs = 7),
+    'nobody has paid yet': (d) => (d.fares.done = 0), 'nobody would hear it': (d) => (d.air.seat.ears = 0), 'nobody writes down what is said': (d) => (d.air.marks = null), 'it is off': (d) => (d.air.on = false), 'they may only listen': (d) => (d.air.seat.only = 'paid'), 'they are on the second channel': (d) => (d.air.channel = 2), 'somebody speaks': (d) => (d.air.theirs = 7),
     'the passenger speaks': (d) => (d.fares.hush = 2), 'they talk to the passenger': (d) => (d.fares.talk.busy = true), 'a hint is there': (d) => (d.g.hud.busy = true), 'they may not speak': (d) => (d.n.shut = 1e9), 'a colleague has told it': (d) => (d.air.marks = [{ id: 'check 5', what: 'check' }]), 'there is none': (d) => d.checks.clear(),
   })) {
     const d = drive();

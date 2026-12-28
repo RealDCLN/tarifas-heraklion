@@ -57,12 +57,12 @@ export class Throng {
 }
 class Crowd {
   constructor(scene, people, k, faces) {
-    const near = people.pool.mesh, far = people.lite.mesh, arms = [[0.55, 1.25, 0.2], [0.55, 1.25, 0.2]], most = Math.round(290 * k + 40);
+    const { pool: near, lite: far } = people, { material } = near.mesh, arms = [[0.55, 1.25, 0.2], [0.55, 1.25, 0.2]], most = Math.round(290 * k + 40);
     // both hands on a pole, and only the legs move
-    const still = (g) => { const l = g.attributes.limb; for (let i = 0; i < l.count; i++) if (l.getX(i) > 2.5 && l.getX(i) < 4.5) l.setX(i, 0); return g; }, held = still(posed(far.geometry, arms));
-    this.pools = [pool(near.geometry, near.material, faces), pool(still(posed(near.geometry, arms)), near.material, faces), pool(far.geometry, far.material, most, MIDDLE), pool(held, far.material, most, MIDDLE)];
+    const still = (g) => { const l = g.attributes.limb; for (let i = 0; i < l.count; i++) if (l.getX(i) > 2.5 && l.getX(i) < 4.5) l.setX(i, 0); return g; }, held = still(posed(far.geo, arms));
+    this.pools = [pool(near.geo, material, faces), pool(still(posed(near.geo, arms)), material, faces), pool(far.geo, material, most, MIDDLE), pool(held, material, most, MIDDLE)];
     this.max = [faces, faces, most, most];
-    this.deep = [far.geometry, held].map((g, i) => new Throng(g, far.material, Math.round((i ? 300 : 620) * k ** 1.2) + 40));
+    this.deep = [far.geo, held].map((g, i) => new Throng(g, material, Math.round((i ? 300 : 620) * k ** 1.2) + 40));
     for (const p of this.meshes) scene.add(p);
     Object.assign(this, { n: [0, 0, 0, 0], faces, close: 22, far: deep(k) ** 2, want: 0, now: 0 });
   }

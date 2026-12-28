@@ -58,12 +58,12 @@ export class Trains {
     });
     this.M = M;
   }
-  /** t: the time all of town goes by. */
+  /** t: the time all of town goes by. still: they are on strike (src/street/walkout.js). */
   update(x, z, t) {
     let o = null, d = SEEN;
     for (const s of this.stations) { const far = Math.hypot(s.x - x, s.z - z); if (far < d) (d = far), (o = s); }
     for (const m of this.kinds) m.count = 0;
-    if (o) for (const way of [1, -1]) {
+    if (o && !this.still) for (const way of [1, -1]) {
       const long = o.s1 - o.s0, a = train(o.at, way, long, t);
       if (a) for (let i = 0; i < CARS; i++) this.put(o, way, a.s - (i + 0.5) * CAR, i === 0 ? 1 : i === CARS - 1 ? -1 : 0, (o.cars ??= Array.from({ length: 2 * CARS }, () => ({})))[way > 0 ? i : CARS + i]);
     }

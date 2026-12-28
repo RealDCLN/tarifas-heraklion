@@ -1,14 +1,14 @@
 // The rides that count as brought to their end, by day and by player.
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
 const { db, rows } = await import('./db'), { PAUSE, parts, shifts } = await import('./shifts'), { byCity, daily, done, hourly, stats } = await import('./stats'), { players, rides, sessions } = await import('../db/schema');
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, [A, B, C] = [1, 2, 3].map(id), DAY = 86400e3;
 
 before(async () => {
-  const d = await db(), { migrate } = await import('drizzle-orm/pglite/migrator'), now = Date.now();
-  await migrate(d as never, { migrationsFolder: 'db/migrations' });
+  const d = await fresh(), now = Date.now();
   await d.insert(players).values([A, B, C].map((p) => ({ id: p })));
   // A was here yesterday, and today in two shifts: the day has more than one shift, and that must not count a ride twice
   await d.insert(sessions).values([[10, A, 1], [11, A, 0], [12, A, 0], [13, B, 0], [14, C, 9]].map(([n, p, ago]) => ({ id: id(n as number), playerId: p as string, seconds: 60, startedAt: new Date(now - (ago as number) * DAY), seenAt: new Date(now - (ago as number) * DAY) })));

@@ -13,16 +13,16 @@ const day = (col: string) => sql.raw(`(${col} at time zone 'Europe/Athens')::dat
 
 type Totals = { players: number; fresh: number; shifts: number; hours: number; median: number; paid: number; answers: number; score: number | null; back: number | null };
 
-/** back: 1 for the same time before. */
+/** back: 1 for the same time before, up to this time of day. */
 async function totals(days: number, back: 0 | 1): Promise<Totals> {
-  const inside = (col: string) => period(days).inside(col, back);
+  const p = period(days), inside = (col: string) => p.inside(col, back);
   const [r] = await rows<Totals>(sql`
     with s as (select * from sessions where ${inside('started_at')}), w as (${shifts(inside('started_at'))}),
          r as (select * from rides where ${inside('started_at')})
     select (select count(distinct player_id) from s)::int as players,
            (select count(*) from players where ${inside('created_at')} and id in (select player_id from s))::int as fresh,
            (select count(*) from w)::int as shifts,
-           (select coalesce(sum(seconds), 0) from s)::float / 3600 as hours,
+           (select coalesce(sum(${p.secs(back)}), 0) from s)::float / 3600 as hours,
            (select coalesce(percentile_cont(0.5) within group (order by seconds), 0) from w)::float / 60 as median,
            (select count(*) from r where outcome = 'paid')::int as paid,
            (select count(*) from answers where ${inside('created_at')} and theme is distinct from 'way')::int as answers,

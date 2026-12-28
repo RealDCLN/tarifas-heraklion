@@ -1,5 +1,5 @@
 // Two or three children with a triangle. While the cab stands still and nobody has anything important to say they run up to the driver's
-// window: «Να τα πούμε;». Yes costs a coin. What they sing follows the city's date.
+// window: «Να τα πούμε;». Yes costs a coin. They come on the eves of Christmas, New Year and Epiphany only, each with its own song, by the city's date.
 import { skull } from '../actors/body.js';
 import { sink } from '../actors/gait.js';
 import { look } from '../actors/people.js';
@@ -15,14 +15,15 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const VOWEL = { a: [1000, 1650, 3500], e: [690, 2450, 3500], i: [410, 2950, 3900], o: [620, 1180, 3300], u: [450, 1020, 3200] }; // of small mouths
 
 export class Kalanta extends Caller {
+  abreast = 3; // or two of them, see `few`
   constructor(street, xmas) {
     super(street, RUN);
     this.xmas = xmas;
     this.last = +localStorage.getItem(STORE) || 0;
   }
   may() {
-    const { clock: { now }, fares } = this.g;
-    return !fares.ride?.repair && !may({ ...this.facts, carol: carol(now), since: Math.abs(now - this.last) / 1000 });
+    const { now } = this.g.clock;
+    return !this.trades && !may({ ...this.facts, carol: carol(now), since: Math.abs(now - this.last) / 1000 });
   }
 
   // ---------------------------------------------------------------- the visit
@@ -46,7 +47,7 @@ export class Kalanta extends Caller {
     const { fares, hud } = this.g, S = this.step;
     this.t += dt;
     if (S === 'come' || S === 'ask' || S === 'sing') {
-      const drove = v > 0.9, stop = drove || !playing || fares.state === 'boarding' || fares.state === 'paying' || fares.state === 'leaving';
+      const drove = this.drives(v), stop = drove || !playing || fares.state === 'boarding' || fares.state === 'paying' || fares.state === 'leaving';
       if (stop) return this.hush(), S !== 'come' && drove && this.say('left'), S === 'sing' ? this.note({ yes: true, left: true }) : S === 'ask' && drove && this.note({ yes: false, left: true }), this.leave();
       if (S !== 'come') fares.hush = Math.max(fares.hush, 0.6); // the passenger listens as well
     }

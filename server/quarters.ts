@@ -4,6 +4,8 @@
 import { availableParallelism } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { Worker } from 'node:worker_threads';
+import { CITY } from '#here';
+import { FIRST } from '../src/cities/signs.js';
 import { LENS } from '../src/game/flow.js';
 import type { Nav } from '../src/game/nav.js';
 import { answers, type Asks, type Call, type Done, look, type Order, Quarter, type Saved, Sheet, strip, aims } from './quarter';
@@ -15,8 +17,9 @@ type Seen = Car & { turn: number };
 /** Somebody who looks after a quarter. busy: what share of the time they have worked since that was last asked. */
 export type Crew = { ask<W extends keyof Asks>(what: W, arg: Asks[W][0]): Promise<Asks[W][1]>; busy(): number; end(): void };
 
-/** How many quarters this machine is good for: two processors are for the pages, the web and the database. CITY_QUARTERS says it for a trial. */
-export const quarters = (processors = availableParallelism()) => +(process.env.CITY_QUARTERS || 0) || Math.max(1, Math.min(4, processors - 2));
+/** How many quarters this machine is good for: two processors are for the pages, the web and the database. Any further city gets one, and two where there are eight processors: Athens has the most drivers. CITY_QUARTERS says it for a trial. */
+export const quarters = (processors = availableParallelism(), first = CITY.id === FIRST) =>
+  +(process.env.CITY_QUARTERS || 0) || (first ? Math.max(1, Math.min(4, processors - 2)) : Math.max(1, Math.min(2, Math.floor(processors / 4))));
 
 /** A thread for each. */
 export async function threads(many: number) {

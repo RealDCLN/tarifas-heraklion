@@ -4,6 +4,7 @@ import { FLAG } from '../actors/others.js';
 import { SIGNS, depart } from '../cities/signs.js';
 import { BOTH } from './flow.js';
 import { goOn } from '../going.js';
+import { watched } from './season.js';
 import { Sheets } from '../ui/sheet.js';
 import { Line } from './line.js';
 import { Towns, hold, place } from './towns.js';
@@ -15,6 +16,7 @@ const ALIVE = 10_000; // and that somebody is at the wheel
 const PATIENCE = 4000; // before we admit that nobody answers
 const AWAY = 170_000; // without touching anything: a little sooner than the city's own three minutes
 const OLD = 60_000; // after this long we ask again what pass they have
+const HOLD = 2000; // for so long nobody sees a price in the queue while the server says in which of two ways they do
 const STORE = 'tarifas-city'; // has read what the black screen says
 
 const read = () => {
@@ -30,6 +32,8 @@ export class Licence {
     this.state = 'out'; // calling, wait, offer, drive
     this.said = this.alive = this.struck = 0;
     this.ears = null; // how many others would hear us on the wireless, if the city has said so
+    this.channel = undefined; // on which of its two channels we are, while there are two
+    this.there = 0; // and how many are on the second, while we are on the first
     this.only = null; // who alone may speak on it for now, if we are not one of them: 'paid' or 'closed'
     this.felt = new Map(); // other cabs, and when we last felt them
     this.line = new Line((m) => this.hear(m), (b) => this.bytes(b));
@@ -116,6 +120,7 @@ export class Licence {
     this.paint();
     this.line.say({ t: 'pay', on: true });
     this.g.record.note('pay', this.last.place);
+    if (this.pick) this.g.record.note('picked', { pass: what.fine ? 'fine' : what.hours });
     this.wrong = await this.buy(what, this.door.till(what), (this.sheets ??= new Sheets(this.door.e.parentNode, this.door.e)));
     this.paying = null;
     this.line.say({ t: 'pay', on: false }); // their turn may come again
@@ -128,8 +133,20 @@ export class Licence {
     return wrong;
   }
   get sale() {
-    const { passes, fine, plain, paid } = this.g.fares.talk.can;
-    return passes && !paid ? { passes, fine, plain, busy: this.paying, wrong: this.wrong } : null;
+    const { passes, fine, plain, paid, apple } = this.g.fares.talk.can;
+    if (!passes || paid) return null;
+    const pick = this.picks();
+    return pick === undefined ? null : { passes, fine, plain, apple, pick, busy: this.paying, wrong: this.wrong }; // no prices that turn into others under a finger
+  }
+  /** Whether they get the passes as a choice, as half of those in the queue do while that is on trial: the server says so. Undefined until it has, for at most two seconds. ?pick and ?pick=0 choose, and then nobody is counted. Where only those with a pass drive it is not asked. */
+  picks() {
+    if (this.last.soon || this.last.pass) return false;
+    if (this.asks) return this.pick;
+    const want = new URLSearchParams(globalThis.location?.search).get('pick'), is = (on) => this.pick === undefined && ((this.pick = on), this.queued());
+    this.asks = true;
+    if (want !== null) return (this.pick = want !== '0');
+    setTimeout(is, HOLD, false);
+    void this.g.record.picks().then(is);
   }
   late() {
     clearTimeout(this.lateT);
@@ -169,7 +186,7 @@ export class Licence {
       if (g.traffic.shared) trams()?.told(m.trams, m.now / 1000); // as long as the cars are our own, so are the trams
       return g.clock.heard(m.now), g.others.hear(m), door.cabs(m.cabs);
     }
-    if (m.t === 'set') return (this.ears = m.ears ?? this.ears), (this.only = m.listen), this.more(m.radio || 0), this.extra?.show(), m.marks !== undefined && this.extra?.mark(m.marks, m.ranks), m.thanks && this.extra?.thanks(), m.told && this.extra?.told(m.told); // in here, not as word of its own: a page from before would take that for somebody who speaks
+    if (m.t === 'set') return (this.ears = m.ears ?? this.ears), (this.only = m.listen), (this.channel = m.channel), (this.there = m.channel === 1 ? m.there ?? this.there : 0), this.more(m.radio || 0), this.extra?.band(m.channel), this.extra?.show(), m.marks !== undefined && this.extra?.mark(m.marks, m.ranks), m.thanks && this.extra?.thanks(), m.told && this.extra?.told(m.told), m.cut && this.extra?.cut(m.cut), m.roomy && this.extra?.roomy(m.roomy); // in here, not as word of its own: a page from before would take that for somebody who speaks
     if (m.t === 'up') return clearTimeout(this.cutT), clearTimeout(this.lateT), this.state === 'calling' && door.calling(), g.hud.cut(false), this.paying && this.line.say({ t: 'pay', on: true }), this.extra?.again();
     if (m.t === 'down') return this.down();
     if (m.t === 'warn') return g.hud.warn(m.secs);
@@ -345,6 +362,7 @@ export class Licence {
     this.horn = this.palm = false;
   }
   get away() {
-    return performance.now() - this.g.record.input > AWAY;
+    const { clock, record } = this.g;
+    return Math.min(performance.now() - record.input, clock.frame - watched(clock.frame)) > AWAY;
   }
 }

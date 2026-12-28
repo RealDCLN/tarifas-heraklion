@@ -30,10 +30,13 @@ import { guardModels, Guards } from './guards.js';
 import { doorLamp, Night } from './night.js';
 import { Grannies, grannyModels } from './granny.js';
 import { grillModels, Grills, Souvlaki } from './souvlaki.js';
+import { Bougatsa, bougatsaModels } from './bougatsa.js';
 import { Coffee, coffeeModels } from './coffee.js';
 import { cigarbox, Kiosk } from './kiosk.js';
 import { palmModel, Palms } from './palms.js';
 import { Piatsa, piatsaModels } from './piatsa.js';
+import { petrolModels, Pumps } from './petrol.js';
+import { Walkout, walkoutModels } from './walkout.js';
 import { Onward } from './onward.js';
 import { CITY } from '#here';
 import { onwards, SIGNS } from '../cities/signs.js';
@@ -54,9 +57,9 @@ export class Street {
   *build(hand) {
     const { g, quality } = this;
     this.today();
-    const to = onwards(CITY.id, document.documentElement.dataset.cities), print = printSheet(to.map(({ id, km }) => ({ ...SIGNS[id], km })));
+    const to = onwards(CITY.id, document.documentElement.dataset.cities), print = printSheet(to.map(({ id, km }) => ({ ...SIGNS[id], km })), LOOK.metro.strike);
     yield;
-    this.things = new Things(g.scene, streetMaterial(g.mats, print), { ...(yield* models(g.city.lamp.head)), fir: fir(), ...(LOOK.life.xmas.nutcrackers.length && { nutcracker: nutcracker() }), ...(LOOK.life.shore && shoreModels()), ...(yield* guardModels()), ...(yield* checkModels()), tray: tray(), cone: cone(), doorLamp: doorLamp(), bottle: bottle(), mop: mop(), flatcap: flatcap(), ...grannyModels(), ...grillModels(), ...coffeeModels(), cigarbox: cigarbox(), ...onwardModels(to), ...piatsaModels(), palm: palmModel(hand) }, Math.round((LOOK.life.terraces ? 1500 : 1100) * this.k), g.vehicles.blobMat, g.city);
+    this.things = new Things(g.scene, streetMaterial(g.mats, print), { ...(yield* models(g.city.lamp.head)), fir: fir(), ...(LOOK.life.xmas.nutcrackers.length && { nutcracker: nutcracker() }), ...(LOOK.life.shore && shoreModels()), ...(yield* guardModels()), ...(yield* checkModels()), tray: tray(), cone: cone(), doorLamp: doorLamp(), bottle: bottle(), mop: mop(), flatcap: flatcap(), ...grannyModels(), ...grillModels(), ...bougatsaModels(), ...coffeeModels(), cigarbox: cigarbox(), ...onwardModels(to), ...piatsaModels(), ...walkoutModels(), ...petrolModels(), palm: palmModel(hand) }, Math.round((LOOK.life.terraces ? 1500 : 1100) * this.k), g.vehicles.blobMat, g.city);
     yield;
     this.puffs = new Puffs(g.scene, g.sky, 190);
     this.folk = new Folk(g.scene, g.people, this.k);
@@ -82,6 +85,7 @@ export class Street {
     this.grills = new Grills(this);
     this.seller = new Seller(this);
     this.nuts = new Chestnuts(this);
+    this.bougatsa = new Bougatsa(this);
     this.souvlaki = new Souvlaki(this);
     this.coffee = new Coffee(this);
     this.kiosk = new Kiosk(this);
@@ -90,6 +94,8 @@ export class Street {
     this.palms = new Palms(this);
     this.onward = new Onward(this, to);
     this.piatsa = new Piatsa(this);
+    this.pumps = new Pumps(this);
+    this.walkout = new Walkout(this);
     yield;
     if (LOOK.life.evzones) this.evzones = new Evzones(this, [yield* evzone(true), yield* evzone(false)]);
     yield;
@@ -114,7 +120,7 @@ export class Street {
   /** Call when the driver has told a story; a little later the city proves it. Unknown themes are ignored. */
   omen(theme) { return this.omens.tell(theme); }
   /** Who shows the driver something at the window: main.js turns the head a little. */
-  get shows() { return this.seller.shows || this.nuts.shows || this.souvlaki.shows || this.coffee.shows || this.kiosk.shows; }
+  get shows() { return this.seller.shows || this.nuts.shows || this.bougatsa.shows || this.souvlaki.shows || this.coffee.shows || this.kiosk.shows || this.pumps.shows; }
   /** near: 1 beside the cab, towards 0 far away. */
   shout(who, near = 1) { return !this.g.sound.listening && this.g.sound.say(...SHOUTS[who], near); }
 
@@ -129,9 +135,12 @@ export class Street {
     this.xmas?.update(this.frame, playing);
     for (const c of [this.kalanta, this.washer, this.seller].filter(Boolean).sort((a, b) => a.came - b.came)) c.update(dt, playing); // whoever has not been there for longest may come first, and of those who have not been there at all the washer before the seller: most shifts have one long red light and no more
     this.nuts.update(dt, playing);
+    this.bougatsa.update(dt, playing); // before the grill: there are fewer of these
     this.souvlaki.update(dt, playing);
     this.coffee.update(dt, playing);
     this.kiosk.update(dt, playing);
+    this.pumps.update(dt, playing);
+    this.walkout.update(playing);
     this.waits.update(playing);
     this.fireworks?.update(playing);
     this.wheels.update(playing ? dt : 0);
@@ -169,10 +178,10 @@ export class Street {
     this.evzones?.warm(on);
     if (!on) puffs.lay(), things.cull(this.g.car.x, this.g.car.z, 1);
   }
-  /** The nearest church counts the hour, every second one: an hour is over in less than two minutes. */
+  /** The nearest church counts the hour, one every two and a half minutes. */
   strike(hour) {
     const { car } = this.g, [at] = [...LOOK.bells].sort((a, b) => Math.hypot(a[0] - car.x, a[1] - car.z) - Math.hypot(b[0] - car.x, b[1] - car.z));
-    if (!at || hour < 8 || hour > 22 || hour % 2) return;
+    if (!at || hour < 8 || hour > 22) return;
     for (let k = 0; k < ((hour + 11) % 12) + 1; k++) this.sounds.bell(...at, k * 1.5);
   }
 }

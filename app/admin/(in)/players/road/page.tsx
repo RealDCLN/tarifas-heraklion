@@ -6,8 +6,8 @@ import { KINDS, type Kind, type Met } from '@/lib/events';
 import { SIGNS } from '@/src/cities/signs.js';
 import { Change, Columns } from '../../charts';
 import { Back, Head } from '../../head';
-import { apart, small, sums } from '../../kept';
-import { CLOCK, SPANS, along, at, n1, pick, span } from '../../say';
+import { apart, small, soon, sums } from '../../kept';
+import { CLOCK, SPANS, along, at, n1, pick, prior, span, upTo } from '../../say';
 import { tabs } from '../tabs';
 
 export const metadata: Metadata = { title: 'Τι κάνουν στον δρόμο' };
@@ -15,13 +15,13 @@ export const metadata: Metadata = { title: 'Τι κάνουν στον δρόμ�
 /** What they do once they drive: the rides they bring to their end, how they talk to the passengers, the cities one beside the other, and whom they meet on the way. */
 export default async function Page({ searchParams }: PageProps<'/admin/players/road'>) {
   await requireReader();
-  const days = pick((await searchParams).days, SPANS, 14), [s, road, towns, more] = await Promise.all([sums(days), small(days), apart(days), tabs()]), { now, before } = s, was = before.shifts > 0;
-  const [yesterday, today] = s.daily.slice(-2), names = along(s.daily), none = (Object.keys(KINDS) as Kind[]).filter((k) => !road.some((m) => m.what === k)), young = Date.now() - days * 86400e3;
+  const days = pick((await searchParams).days, SPANS, 14), [s, road, towns, { then }, more] = await Promise.all([sums(days), small(days), apart(days), soon(), tabs()]), { now, before } = s, was = before.shifts > 0;
+  const today = s.daily.at(-1)!, names = along(s.daily), none = (Object.keys(KINDS) as Kind[]).filter((k) => !road.some((m) => m.what === k)), young = Date.now() - days * 86400e3;
   const did = ({ what, how, wait, since }: Met) => [
     ...Object.entries(KINDS[what][2]).flatMap(([h, name]) => { const n = how.find((d) => d.how === h)?.players; return n ? [`${name}: ${n1(n)}`] : []; }),
     ...(wait === null ? [] : [`μεσαία αναμονή: ${n1(wait)}″`]), ...(since - young > 2 * 86400e3 ? [`πρώτη φορά ${at(since, { day: 'numeric', month: 'numeric', ...CLOCK })}`] : []),
   ].join(' · ');
-  const Tile = ({ name, is, then, how = n1 }: { name: string; is: number; then: number; how?: (v: number) => string }) => <div className="tile"><span>{name}</span><b>{how(is)}</b><small>{was ? <><Change now={is} was={then} />πριν {how(then)}</> : `σε ${span(days)}`}</small></div>;
+  const Tile = ({ name, is, then, how = n1 }: { name: string; is: number; then: number; how?: (v: number) => string }) => <div className="tile"><span>{name}</span><b>{how(is)}</b><small>{was ? <><Change now={is} was={then} />{prior(days, how(then))}</> : `σε ${span(days)}`}</small></div>;
   return (
     <>
       <Head title="Παίκτες" more={more}>
@@ -50,10 +50,10 @@ export default async function Page({ searchParams }: PageProps<'/admin/players/r
         <section>
           <header><h2>Τι συνάντησαν στον δρόμο</h2><span className="soft">παίκτες, ο καθένας μία φορά. Κάτω από κάθε όνομα, τι έκαναν στις {span(days)}</span></header>
           <div className="wide"><table>
-            <thead><tr><th />{days > 1 && <><th className="n">Σήμερα</th><th className="n">Χθες</th></>}<th className="n">{span(days)}</th></tr></thead>
+            <thead><tr><th />{days > 1 && <><th className="n">Σήμερα</th><th className="n">Χθες {upTo()}</th></>}<th className="n">{span(days)}</th></tr></thead>
             <tbody>
-              <tr><td>Όσοι οδήγησαν</td>{days > 1 && <><td className="n">{n1(today.players)}</td><td className="n">{n1(yesterday.players)}</td></>}<td className="n">{n1(now.players)}</td></tr>
-              {road.map((m) => { const on = (day: string) => n1(m.days.find((d) => d.day === day)?.players || 0), what = did(m); return <tr key={m.what}><td>{KINDS[m.what][0]}{what && <><br /><span className="soft small">{what}</span></>}</td>{days > 1 && <><td className="n">{on(today.day)}</td><td className="n">{on(yesterday.day)}</td></>}<td className="n">{n1(m.players)}</td></tr>; })}
+              <tr><td>Όσοι οδήγησαν</td>{days > 1 && <><td className="n">{n1(today.players)}</td><td className="n">{n1(then.players)}</td></>}<td className="n">{n1(now.players)}</td></tr>
+              {road.map((m) => { const what = did(m); return <tr key={m.what}><td>{KINDS[m.what][0]}{what && <><br /><span className="soft small">{what}</span></>}</td>{days > 1 && <><td className="n">{n1(m.days.find((d) => d.day === today.day)?.players || 0)}</td><td className="n">{n1(m.yesterday)}</td></>}<td className="n">{n1(m.players)}</td></tr>; })}
             </tbody>
           </table></div>
           {none.length > 0 && <p className="under">Κανείς ακόμα: {none.map((k) => KINDS[k][0]).join(', ')}.</p>}

@@ -8,15 +8,16 @@ import { NAMES, PRICES } from '@/src/game/bought.js';
 import { Change, Columns, Key, type Stream, Streams } from '../../charts';
 import { Back, Head } from '../../head';
 import { purses } from '../../kept';
-import { SPANS, along, cents, euro, long, n1, pick, span } from '../../say';
+import { SPANS, along, cents, euro, long, n1, pick, prior, span } from '../../say';
 import { tabs } from '../tabs';
 
 export const metadata: Metadata = { title: 'Οικονομία του παιχνιδιού' };
 const KEPT = 'var(--data)', SPENT = 'var(--queue)', LOST = 'var(--bad)'; // everywhere on this page
-const SHELF: Record<Shelf, string> = { gps: 'GPS', garage: 'Συνεργείο', cab: 'Στολίδια', food: 'Φαγητό, καφές, πούρα', street: 'Κάλαντα, τζαμάς' };
+const SHELF: Record<Shelf, string> = { gps: 'GPS και χάρτης', garage: 'Συνεργείο', petrol: 'Βενζίνη', cab: 'Στολίδια', food: 'Φαγητό, καφές, πούρα', street: 'Κάλαντα, τζαμάς, πρόστιμα' };
 const LOSS: Record<Loss, string> = { crash: 'Τρακαρίσματα', arrow: 'Το βελάκι', asked: 'Ρωτούσαν τον δρόμο', swap: 'Πληρωμή σε είδος' };
 const LASTS: readonly Ware[] = [...SHELVES.gps, ...SHELVES.garage, ...SHELVES.cab]; // what stays in the cab: each is bought once
-const nameOf = (w: Ware) => (w === 'kalanta' ? 'Κάλαντα' : w === 'washer' ? 'Τζαμάς' : NAMES[w]), whole = (v: number) => euro(Math.round(v)), percent = (v: number) => `${n1(v < 0.0995 ? Math.round(v * 1000) / 10 : Math.round(v * 100))}%`;
+const OTHER = { kalanta: 'Κάλαντα', washer: 'Τζαμάς', check: 'Πρόστιμο σε αλκοτέστ', petrol: 'Βενζίνη, απλή', premium: 'Βενζίνη, premium', can: 'Βενζίνη στον δρόμο' };
+const nameOf = (w: Ware) => (w in OTHER ? OTHER[w as keyof typeof OTHER] : NAMES[w as keyof typeof NAMES]), whole = (v: number) => euro(Math.round(v)), percent = (v: number) => `${n1(v < 0.0995 ? Math.round(v * 1000) / 10 : Math.round(v * 100))}%`;
 
 /** The money of the game, none of it real: what the rides bring, where it goes, what the drivers have in their pockets, what they buy and what an hour at the wheel is worth. */
 export default async function Page({ searchParams }: PageProps<'/admin/players/economy'>) {
@@ -29,14 +30,14 @@ export default async function Page({ searchParams }: PageProps<'/admin/players/e
   const goes = some([{ name: 'Μένουν στην τσέπη', n: left, color: KEPT }, ...shelf.sort((a, b) => b.n - a.n), ...(losses.length ? losses.map(({ why, euros }) => ({ name: LOSS[why], n: euros, color: LOST })).sort((a, b) => b.n - a.n) : [{ name: 'Κρατήσεις πελατών', n: now.lost, color: LOST }])]);
   const best = Math.max(...sales.map((s) => s.euros), 1), fast = Math.max(...ranks.map((r) => r.each || 0), 1), has = (euros: number) => pockets.bins.slice(EDGES.indexOf(euros) + 1).reduce((a, b) => a + b, 0) / pockets.drivers, all = LASTS.reduce((n, w) => n + PRICES[w as keyof typeof PRICES], 0);
   const wheel = round.reduce((n, r) => n + r.drivers, 0), purse = round.reduce((n, r) => n + r.euros, 0), full = Math.max(...round.map((r) => r.euros), 1);
-  const names = EDGES.map((e, i) => (i ? `${EDGES[i - 1]}–${e}` : `<${e}`)).concat(`${EDGES.at(-1)}+`), Was = ({ is, then, say }: { is: number; then: number; say: (v: number) => string }) => <><Change now={is} was={then} />πριν {say(then)}</>;
+  const names = EDGES.map((e, i) => (i ? `${EDGES[i - 1]}–${e}` : `<${e}`)).concat(`${EDGES.at(-1)}+`), Was = ({ is, then, say }: { is: number; then: number; say: (v: number) => string }) => <><Change now={is} was={then} />{prior(days, say(then))}</>;
   return (
     <>
       <Head title="Παίκτες" more={more}>
         {ids.length > 1 && <nav className="pick" aria-label="Πόλη"><Link href={to({ city: '' })} aria-current={city ? undefined : 'true'}>Όλες οι πόλεις</Link>{ids.map((id) => <Link key={id} href={to({ city: id })} aria-current={id === city ? 'true' : undefined}>{SIGNS[id].is}</Link>)}</nav>}
         <Back days={days} to={(d) => to({ days: d })} />
       </Head>
-      <div className="board">
+      <div className="board coins">
         <section className="afloat">
           <div className="tile"><span>Κυκλοφορούν τώρα</span><b>{whole(purse)}</b><small>{wheel ? `στις τσέπες ${wheel === 1 ? 'ενός οδηγού' : `${n1(wheel)} οδηγών`}, περίπου ${whole(purse / wheel)} ο καθένας` : 'κανείς στο τιμόνι'}</small></div>
           {round.length > 1 && <table className="bars"><tbody>{round.map((r) => <tr key={r.city}><td>{SIGNS[cityOf(r.city)].is}<br /><span className="soft small">{n1(r.drivers)} {r.drivers === 1 ? 'οδηγός' : 'οδηγοί'}</span></td><td><i className="meter" style={{ width: `${(r.euros / full) * 100}%` }} /></td><td className="n"><b>{whole(r.euros)}</b></td></tr>)}</tbody></table>}
@@ -64,7 +65,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/players/e
             <Columns tall={226} wide={44} unit={['οδηγός', 'οδηγοί']} tops={names.map((_, i) => i)} ends={names} data={pockets.bins.map((n, i) => ({ at: `${names[i]} €`, n, more: `${percent(n / pockets.drivers)} όλων` }))} />
           </section>
           <section className="c7">
-            <header><h2>Τι αγοράζουν</h2><span className="soft">από {n1(now.drivers)} οδηγούς</span></header>
+            <header><h2>Τι πληρώνουν</h2><span className="soft">από {n1(now.drivers)} οδηγούς</span></header>
             {sales.length ? <div className="wide"><table className="bars">
               <thead><tr><th /><th /><th className="n">Ευρώ</th><th className="n">Φορές</th><th className="n">Οδηγοί</th></tr></thead>
               <tbody>{sales.map((s) => <tr key={s.ware}><td>{nameOf(s.ware)} <span className="soft small">{euro(Math.round((s.euros / s.times) * 10) / 10)}</span></td><td><i className="meter" style={{ width: `${(s.euros / best) * 100}%`, background: SPENT }} /></td><td className="n"><b>{whole(s.euros)}</b></td><td className="n">{n1(s.times)}</td><td className="n">{percent(s.drivers / now.drivers)}</td></tr>)}</tbody>

@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { before, beforeEach, test } from 'node:test';
 import { Coder, FINE, RATE } from '../src/game/adpcm.js';
 import { BASE } from '../src/game/wire.js';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40) });
-const { db, rows } = await import('./db'), { Moderator, NOISE, prune, transcript } = await import('./moderate'), { KEEP, MOST, allHeld, heldWords, hold, listen, pack, reel, release, script, taped, unpack } = await import('./tapes'), { settle } = await import('./settings'), { forget } = await import('./play'), { copy } = await import('./kept'), { sql } = await import('drizzle-orm');
+const { rows } = await import('./db'), { Moderator, NOISE, prune, transcript } = await import('./moderate'), { KEEP, MOST, allHeld, heldWords, hold, listen, pack, reel, release, script, silent, taped, unpack } = await import('./tapes'), { settle } = await import('./settings'), { forget } = await import('./play'), { copy } = await import('./kept'), { sql } = await import('drizzle-orm');
 
 const [A, B] = 'ab'.split('').map((c) => `00000000-0000-4000-8000-00000000000${c}`), MIN = 60e3, HOUR = 60 * MIN;
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 beforeEach(async () => {
   for (const table of ['held', 'players', 'talks']) await rows(sql`delete from ${sql.identifier(table)} returning 1`);
@@ -34,6 +34,13 @@ test('pieces come back out of one as they went in', () => {
   const all = [new Uint8Array(0), Uint8Array.of(1), new Uint8Array(804).fill(7), ...voice(0.2)];
   assert.deepEqual(unpack(pack(all)).map((p) => [...p]), all.map((p) => [...p]));
   assert.deepEqual(unpack(pack([])), []);
+});
+test('a room is silent and a fan too, but nobody who hums, whistles, beats or whispers', () => {
+  const coder = new Coder(true), RATE = 16000, made = (secs: number, f: (t: number) => number, room = 0.004) => Array.from({ length: secs * 10 }, (_, n) => coder.code(Int16Array.from({ length: RATE / 10 }, (_, i) => 32767 * Math.max(-1, Math.min(1, f(n / 10 + i / RATE) + room * (2 * Math.random() - 1))))) as Uint8Array);
+  const tone = (t: number, hz: number) => Math.sin(2 * Math.PI * hz * t), none = () => 0;
+  const hum = (loud: number) => (t: number) => (t % 3 < 2.6 ? loud * tone(t, 180 + 20 * Math.floor(t)) : 0), beat = (loud: number) => (t: number) => loud * Math.exp(-18 * (t % 0.5)) * tone(t, 90);
+  assert.deepEqual([silent(made(10, none, 0)), silent(made(10, none)), silent(made(10, none, 0.05)), silent(made(14, (t) => 0.02 * tone(t, 100))), silent(made(14, (t) => (t < 0.1 || t > 13.9 ? 0.3 : 0)))], [true, true, true, true, true]); // the last one: only the key itself
+  assert.deepEqual([hum(0.3), hum(0.02), beat(0.4), beat(0.05), (t: number) => 0.2 * tone(t, 200), (t: number) => (t % 1 < 0.3 ? 0.03 * tone(t, 900) : 0)].map((f) => silent(made(10, f))), [false, false, false, false, false, false]);
 });
 test('a line of who has agreed can be heard again, one of anybody else only be read', async () => {
   const t = Date.now() - 5 * MIN;

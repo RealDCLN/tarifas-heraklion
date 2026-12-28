@@ -5,10 +5,10 @@ import { z } from 'zod';
 import { cityOf, reserve } from '@/lib/city';
 import { maybeDb } from '@/lib/db';
 import { bind, friendly } from '@/lib/friends';
-import { PLAYER, cookie, crowded, dry, ours, seal, signed } from '@/lib/guard';
+import { PLAYER, cookie, count, crowded, dry, ours, seal, signed } from '@/lib/guard';
 import { secret } from '@/lib/keys';
-import { reduced, wanted } from '@/lib/passes';
-import { checkout, claim, hear, sells, soon, testing } from '@/lib/pay';
+import { look, moving } from '@/lib/moves';
+import { checkout, claim, gets, hear, sells, testing } from '@/lib/pay';
 import { settled } from '@/lib/settings';
 import { why } from '@/lib/why';
 
@@ -39,7 +39,7 @@ export async function POST(req: Request, { params }: RouteContext<'/pay/[what]'>
     if (!player) jar.set(PLAYER, seal((player = randomUUID()), 'player'), { ...cookie, maxAge: 365 * 86400 });
     if (what === 'start') {
       if (!sells() || (dry() && !testing())) return json({ error: 'closed' }, 503); // nor for passengers who cannot talk
-      const { here, city, ...asked } = z.object({ city: z.string().optional().catch(undefined).transform(cityOf), fine: z.literal(true).optional(), hours: z.number().optional(), cents: z.number().optional(), here: z.literal(true).optional() }).safeParse(await req.json().catch(() => null)).data || {}, less = reduced(asked), pass = less ? (await soon(player)) === 0 && less : wanted(asked);
+      const { here, city, ...asked } = z.object({ city: z.string().optional().catch(undefined).transform(cityOf), fine: z.literal(true).optional(), hours: z.number().optional(), cents: z.number().optional(), here: z.literal(true).optional() }).safeParse(await req.json().catch(() => null)).data || {}, pass = await gets(player, asked);
       if (!pass || (pass.fine && !(await settled()).fine)) return json({ error: 'gone' }, 410);
       if (await crowded(req.headers, 'till')) return json({ error: 'enough' }, 429); // each is a page at Stripe, and a place kept in the city
       const room = await reserve(player, city);
@@ -51,8 +51,10 @@ export async function POST(req: Request, { params }: RouteContext<'/pay/[what]'>
       if (!q.success) return json({ is: 'unknown' });
       if (await crowded(req.headers, 'code', 0)) return json({ error: 'enough' }, 429); // somebody is guessing
       const friend = friendly(q.data.id), bound = friend && (await bind(player, friend, 'typed', req.headers)); // five signs are of somebody who has sent them, and one field takes both
-      const is = bound ? (bound === 'ok' ? 'friend' : bound) : await claim(q.data.id, player);
+      const move = moving(q.data.id) && (await look(q.data.id, player)).is; // and six what somebody has on another device: that takes a page of its own, because of what it replaces
+      const is = bound ? (bound === 'ok' ? 'friend' : bound) : move ? (move === 'unknown' ? move : 'move') : await claim(q.data.id, player);
       if (is === 'unknown') await crowded(req.headers, 'code');
+      if (is === 'often') await count({ 'pass:often': 1 });
       return json({ is });
     }
     return json({ error: 'no such thing' }, 404);

@@ -188,7 +188,7 @@ export async function shoot(set, film, clip, { sizes, show, done, rest, signal }
     }
     await Promise.race([video.flush(), new Promise((_, no) => signal.addEventListener('abort', () => no(signal.reason), { once: true }))]);
     check();
-    return { packets, config, fine, each: Math.round(each), waited: Math.round(waited), ms: Math.round(performance.now() - from), pictures: Math.round(film.secs * FPS) };
+    return { packets, config, fine, each: Math.round(each), waited: Math.round(waited), ms: Math.round(performance.now() - from), pictures: Math.round(film.secs * FPS), bare: paint.bare };
   } finally {
     if (video.state !== 'closed') video.close();
     leave();

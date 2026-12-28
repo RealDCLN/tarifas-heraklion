@@ -294,7 +294,7 @@ export class Way {
   /** «δεξιά στη Σταδίου» */
   act(t) {
     const [a, b] = ACTS[t.kind][t.side > 0 ? 0 : 1];
-    if (t.kind === 'under' || t.kind === 'bridge') return [a, b];
+    if (t.kind === 'under' || t.kind === 'bridge' || (t.kind === 'back' && !t.street)) return [a, b]; // whoever turns round stays in their street
     if (t.street) return [`${a} σ${an(t.street[0])}`, `${b} onto ${t.street[1]}`];
     if (t.stay) return [`${a}, συνεχίζει ${the(t.stay[0])}`, `${b}, staying on ${t.stay[1]}`];
     return [a, b];
@@ -308,7 +308,8 @@ export class Way {
     return [`Σε ${far[0]}`, `In ${far[1]}`];
   }
   by(t) {
-    return t.near ? [`, δίπλα ${t.near[0]}`, `, next to ${t.near[1]}`] : ['', ''];
+    const on = (t.street ?? t.stay)?.[0].toLowerCase(); // a square is not next to itself
+    return t.near && t.kind !== 'back' && !(on && t.near[0].toLowerCase().endsWith(on)) ? [`, δίπλα ${t.near[0]}`, `, next to ${t.near[1]}`] : ['', ''];
   }
   line(t, at) {
     const p = this.place(t, at), a = this.act(t), n = this.by(t);

@@ -10,15 +10,18 @@ import { liftAt } from '../src/game/decks.js';
 import { Way } from '../src/game/way.js';
 import { ROADS } from '#here';
 import { PLACE } from './cities/index.mjs';
+import { AHEAD, LEFT, lanesOf, RIGHT, SHORT } from '../src/game/turns.js';
 import { arrows as leaning } from './delta-signs.mjs';
 import { everything } from './dividers.mjs';
 import { houses } from './more.mjs';
-import { inCity, inPublic } from './whole.mjs';
+import { guess } from './lanes.mjs';
+import { inCity, inPublic, says } from './whole.mjs';
 
 const { abs, atan2, cos, hypot, max, min, round, sin } = Math;
-const ROWS = [3.5, 27]; // metres from the front of the first car that waits back to the middle of an arrow: one just before the lights, one where people choose their lane
-const JUNCTION = 26; // metres: a shorter street between two junctions belongs to them, as between the two sides of an avenue
-export const LEFT = 1, AHEAD = 2, RIGHT = 4;
+const { BOARDS = [], GANTRIES = [], AWAY = [] } = await says('boards-map.js'), gone = new Set(AWAY); // the real ones, and which of the map's they stand in for: tools/boards.mjs
+const ROWS = [8, 27]; // metres from the front of the first car that waits back to the middle of an arrow: one just before the lights, its tip three metres short of the line, one where people choose their lane
+const LEAST = [8, 10.5]; // metres: no arrow nearer to the junction behind it, and on a street no longer than this to its lights only the tip would find room before the line
+const JUNCTION = SHORT;
 
 /** Which ways [x, z] lead out of the junction at a node for whoever comes from the street `from`. */
 function exits(nav, node, from, seen = new Set()) {
@@ -44,14 +47,11 @@ export function arrows(nav) {
       ways |= abs(a) <= 45 ? AHEAD : abs(a) < 150 ? (a > 0 ? RIGHT : LEFT) : 0;
     }
     if (!(ways & (LEFT | RIGHT))) continue; // where all go straight on nobody paints any
-    const kinds = lanes.map((_, k) => {
-      if (ways & AHEAD) return AHEAD | (k === 0 ? ways & LEFT : 0) | (k === n - 1 ? ways & RIGHT : 0);
-      return ways === (LEFT | RIGHT) ? (k < n / 2 ? LEFT : RIGHT) : ways;
-    });
+    const real = lanesOf(e, dir)?.ways.map((w) => w & (LEFT | AHEAD | RIGHT)), kinds = real?.every(Boolean) ? real : guess(n, ways);
     const first = rows.length;
     for (const back of ROWS) {
-      const d = s + 3 - back;
-      if (d < 8 || (e.up && [d - 3, d + 3].some((q) => abs(liftAt(e, dir > 0 ? q : e.len - q)) > 0.05))) continue; // not on bridges
+      const d = back === ROWS[0] && s >= LEAST[1] ? max(s + 3 - back, LEAST[0]) : s + 3 - back;
+      if (d < LEAST[0] || (e.up && [d - 3, d + 3].some((q) => abs(liftAt(e, dir > 0 ? q : e.len - q)) > 0.05))) continue; // not on bridges
       const [x, z, u, v] = nav.at(e, d, dir);
       for (let k = 0; k < n; ) {
         const gap = k + 1 < n ? round((lanes[k + 1] - lanes[k]) * 100) : 0;
@@ -118,8 +118,9 @@ const GUIDES = PLACE.guides || [], TURN = [35, 150], WARNED = 350, KERB = [45, 5
 export async function guides(nav) {
   if (!GUIDES.length) return [];
   const posts = [...pieces()].flatMap(([head, i, j]) => (head.traffic || []).map(([sx, sz, a, on]) => ({ x: X0 + i * CHUNK + sx / 50, z: Z0 + j * CHUNK + sz / 50, a: a / 1000, on }))), boards = posts.filter(({ on }) => on[0][0] === 10).map(({ x, z, a, on }) => ({ x, z, u: cos(a), v: sin(a), says: on[0][1].map((l) => l[1]) }));
+  for (const [X, Z, a, , panels = []] of BOARDS) boards.push({ x: X / 10, z: Z / 10, u: cos(a / 1000), v: sin(a / 1000), says: [], turns: panels.flatMap(([, lines]) => lines.map(([way, greek]) => `${way.toLowerCase()} ${greek}`)) });
   const places = [...ROADS.spawns.map(([, x, z]) => [x, z]), ...DISTRICTS.map((d) => [d.x, d.z]), ...(PLACE.outskirts || []).map(([lon, lat]) => [toX(lon), toZ(lat)])], from = places.map(([x, z]) => nav.nearest(x, z, 300, (e) => e.main && e.cls <= 3)).filter(Boolean);
-  const known = new Way(nav), turns = new Map(), beside = (e, x, z, by) => e.pts.some(([a, b]) => hypot(a - x, b - z) < e.len + by) && nav.nearest(x, z, by, (o) => o === e);
+  const real = [...BOARDS, ...GANTRIES].map(([x, z]) => ({ x: x / 10, z: z / 10 })), known = new Way(nav), turns = new Map(), beside = (e, x, z, by) => e.pts.some(([a, b]) => hypot(a - x, b - z) < e.len + by) && nav.nearest(x, z, by, (o) => o === e);
   known.heed((await ROADS.bans()).BANS);
   for (const [greek, latin, lon, lat, least, most] of GUIDES) for (const start of from) {
     const [tx, tz] = [toX(lon), toZ(lat)], to = nav.nearest(tx, tz, 250, (e) => e.main && e.cls <= 3), [x, z, u, v] = nav.at(start.e, start.s, 1), way = (hypot(x - tx, z - tz) > least && known.route(start, atan2(v, u), to)) || [], legs = way.map((l, k) => ({ ...l, k })).filter((l) => l.e.len >= JUNCTION);
@@ -129,7 +130,7 @@ export async function guides(nav) {
       const [, , p, q] = nav.at(e, e.len - 1, dir), [, , c, d] = nav.at(next.e, min(next.e.len / 2, 12), next.dir), turn = (atan2(p * d - q * c, p * c + q * d) * 180) / Math.PI;
       if (abs(turn) < TURN[0] || abs(turn) > TURN[1]) continue;
       let told = false;
-      for (let m = at, back = 0; m >= 0 && back < WARNED && !told; back += way[m--].e.len) told = boards.some((b) => b.says.includes(greek) && beside(way[m].e, b.x, b.z, 22) && (([, , f, g]) => f * b.u + g * b.v > 0.7)(nav.at(way[m].e, way[m].e.len / 2, way[m].dir)));
+      for (let m = at, back = 0; m >= 0 && back < WARNED && !told; back += way[m--].e.len) told = boards.some((b) => (b.says.includes(greek) || b.turns?.includes(`${turn > 0 ? 'r' : 'l'} ${greek}`)) && beside(way[m].e, b.x, b.z, 22) && (([, , f, g]) => f * b.u + g * b.v > 0.7)(nav.at(way[m].e, way[m].e.len / 2, way[m].dir)));
       if (told) continue;
       const key = `${e.i} ${dir} ${greek}`, one = turns.get(key) || { e, dir, before: way.slice(0, at + 1).reverse(), line: [turn > 0 ? 'r' : 'l', greek, latin], often: 0 };
       one.often++, turns.set(key, one);
@@ -147,7 +148,7 @@ export async function guides(nav) {
       const leg = before[k], s = leg.e.len - back, [x, z, u, v] = nav.at(leg.e, max(s, 0), leg.dir), [, , p, q] = nav.at(e, e.len - 1, dir), off = leg.e.hw + 0.35 + HALF;
       if (back < 3 || s < 3 || u * p + v * q < 0.9 || (side < 0 && !leg.e.one)) continue;
       const at = [x - v * off * side, z + u * off * side];
-      if (posts.some((o) => hypot(o.x - at[0], o.z - at[1]) < HALF + 2) || ![-HALF, 0, HALF].every((w) => room(at[0] - v * w, at[1] + u * w, leg.e, leg.dir > 0 ? s : leg.e.len - s))) continue;
+      if ([...posts, ...real].some((o) => hypot(o.x - at[0], o.z - at[1]) < HALF + 2) || ![-HALF, 0, HALF].every((w) => room(at[0] - v * w, at[1] + u * w, leg.e, leg.dir > 0 ? s : leg.e.len - s))) continue;
       found = [...at.map((q) => round(q * 10)), round(atan2(v, u) * 1000), [line]];
       break;
     }
@@ -172,9 +173,12 @@ export function ends(nav) {
         if (s < 0 || s > e.len) continue;
         const [x, z, u, v] = nav.at(e, s, dir), at = [x - v * (e.hw + 0.9) * side, z + u * (e.hw + 0.9) * side];
         if (!fits(e, dir > 0 ? s : e.len - s, ...at)) continue;
-        out.set(spot(...at), [...at.map((q) => round(q * 10)), round(atan2(v, u) * 1000)]);
+        // where the road forks right after it, both ways out lead back to here
+        if (![...out.values()].some(([a, b]) => hypot(a / 10 - at[0], b / 10 - at[1]) < 6)) out.set(spot(...at), [...at.map((q) => round(q * 10)), round(atan2(v, u) * 1000)]);
         break;
       }
+      const s = d - left;
+      if (e.up && abs(liftAt(e, dir > 0 ? s : e.len - s)) >= 0.3) back(e, dir, d, left + 12, seen); // it ends up on a bridge, where no board stands: then they are told before they drive up
       return;
     }
     const [, , u, v] = nav.at(e, 1, dir), node = dir > 0 ? e.a : e.b;
@@ -215,7 +219,9 @@ export function cinemas() {
 function* pieces() {
   for (const sheet of SHEETS) for (const f of fs.readdirSync(inPublic(`${sheet}/c`))) {
     const b = fs.readFileSync(inPublic(`${sheet}/c/${f}`));
-    yield [JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0))), ...f.split('.')[0].split('_').map(Number)];
+    const head = JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0))), [i, j] = f.split('.')[0].split('_').map(Number);
+    if (gone.size) head.traffic = head.traffic?.filter(([sx, sz, , on]) => on[0][0] !== 10 || !gone.has(spot(X0 + i * CHUNK + sx / 50, Z0 + j * CHUNK + sz / 50)));
+    yield [head, i, j];
   }
 }
 export const spot = (x, z) => `${round(x)} ${round(z)}`;

@@ -51,7 +51,7 @@ test('the first who sees something new says so, also if they have just talked ab
 });
 test('the lights are seen at night, and three of the four things are no longer a taxi', () => {
   bought.clear(), bought.add('lights');
-  assert.deepEqual([12, 17, 18, 23, 3, 7].map(dark), [false, false, true, true, true, false]);
+  assert.deepEqual([12, 17, 19, 23, 3, 7].map(dark), [false, false, true, true, true, false]);
   const day = ride(), night = ride({}, 22);
   day.a.fresh = 'lights';
   luck(0, () => (day.a.update(day.R, 900), night.a.update(night.R, 900)));

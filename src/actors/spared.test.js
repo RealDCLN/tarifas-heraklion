@@ -16,7 +16,9 @@ const mats = {
   lit(name, m, patch) {
     const s = { uniforms: {}, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader };
     patch(s);
-    texts[name] = s.vertexShader + s.fragmentShader;
+    const text = s.vertexShader + s.fragmentShader;
+    assert.equal(texts[name] ?? text, text, 'things that share a shader have the same one, and only their numbers differ');
+    texts[name] = text;
     return m;
   },
 };
@@ -26,7 +28,7 @@ test('cars without number plates and badges', () => {
   const info = { signY: 1.5, L0: 1, L1: -1, mid: 0, belt: 0.9 };
   [{}, { tall: true }, { tall: true, goods: true }].forEach((I, k) => Vehicles.prototype.paint.call({ mats }, k, { ...info, ...I }, null));
   heavyMaterial(mats);
-  assert.equal(Object.keys(texts).length, 4);
+  assert.deepEqual(Object.keys(texts), ['car', 'heavy']); // one for all shapes
   for (const [name, t] of Object.entries(texts)) {
     assert.match(t, /float plate = /, name);
     assert.match(t, /vPaint = iPaint;/, name); // the number of the plate travels in the paint, and nobody would take it out again

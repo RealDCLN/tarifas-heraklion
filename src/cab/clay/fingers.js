@@ -128,7 +128,7 @@ const worn = (k) => rings(k, (i) => (i < 4 ? { a: OPEN[i].at[0], b: OPEN[i].at[1
 export class Fingers {
   /** group: the hand in the cab, whose origin is the forearm's from now on. few: coarser and without a shadow, for phones.
       twin: the fingers of the left hand. This is the right one then, the same flesh in a mirror. */
-  constructor(group, grain, textured, few, twin) {
+  constructor(group, textured, few, twin) {
     this.twin = twin;
     this.grid = few ? 0.0034 : 0.0027;
     this.still = group.children.filter((o) => group.userData.skin.includes(o.material)); // the hand around the wheel, without its watch
@@ -144,7 +144,7 @@ export class Fingers {
     const skeleton = (this.skeleton = new THREE.Skeleton(bones).computeBoneTexture()), dot = tie(new THREE.BufferGeometry(), new Array(12).fill(0), new Array(12).fill(0.25));
     for (const k of ['position', 'normal', 'color']) dot.setAttribute(k, new THREE.Float32BufferAttribute(new Array(9).fill(0), 3)); // stands in until the real one is ready
     dot.setIndex([0, 1, 2]);
-    this.free = (twin ? [[dot, twin.free[0].material], ...[1, 2].map((i) => [twin.free[i].geometry, twin.free[i].material]), [worn(1), twin.free[3].material]] : [[dot, flesh(grain, textured)], [claws(), nails()], [claws(true), polish()], [worn(0), jewels()]]).map(([g, m]) => {
+    this.free = (twin ? [[dot, twin.free[0].material], ...[1, 2].map((i) => [twin.free[i].geometry, twin.free[i].material]), [worn(1), twin.free[3].material]] : [[dot, flesh(textured)], [claws(), nails()], [claws(true), polish()], [worn(0), jewels()]]).map(([g, m]) => {
       const mesh = new THREE.SkinnedMesh(g, m);
       mesh.bind(skeleton, new THREE.Matrix4());
       mesh.receiveShadow = true;

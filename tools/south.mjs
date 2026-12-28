@@ -110,6 +110,32 @@ export function join({ base, names, nodes, edges, log }) {
   return { names: words, nodes: all, edges: out };
 }
 
+/** The pieces of the map know streets by their number, and so do the dice for the cars and trees along them. So what the last map had keeps the number that it had there, and what is new comes
+    after it, or where something is gone. last: graph.json of this sheet as it is now. Changes nodes and edges, and the numbers in them. */
+export function steady({ base, last, names, nodes, edges, log }) {
+  /** list in the order of the last map: from `n` on each one goes to where its key stood. Says where each has come from. */
+  const settle = (list, n, was, key) => {
+    const free = new Map(), out = list.slice(0, n), left = [];
+    was.forEach((k, i) => (free.has(k) ? free.get(k).push(n + i) : free.set(k, [n + i])));
+    out.length = list.length;
+    for (const v of list.slice(n)) { const i = free.get(key(v))?.shift(); i < list.length ? (out[i] = v) : left.push(v); }
+    for (let i = n; i < out.length; i++) out[i] ??= left.shift();
+    return out;
+  };
+  const words = settle(names, base.names.length, last.names.map((w) => w[0]), (w) => w[0]), spots = settle(nodes, base.nodes.length, last.nodes.map(([x, z]) => x + ',' + z), (n) => at([n.x, n.z]));
+  const streets = settle(edges, base.edges.length, last.edges.map((e) => e[9].join()), (e) => e.pts.flatMap((p) => p.map(dm)).join()), word = new Map(words.map((w, i) => [w, i])), spot = new Map(spots.map((n, i) => [n, i]));
+  // and the groups of lights
+  const most = Math.max(...base.nodes.map((n) => n[2] || 0)), lit = new Map(), taken = new Set();
+  spots.forEach((n, i) => { const [x, z, cl] = last.nodes[i - base.nodes.length] || []; if (n.sig && n.cl > most && cl > most && at([n.x, n.z]) === x + ',' + z && !lit.has(n.cl) && !taken.has(cl)) lit.set(n.cl, cl), taken.add(cl); });
+  let next = most;
+  for (const n of spots) if (n.sig && n.cl > most && !lit.has(n.cl)) { do next++; while (taken.has(next)); lit.set(n.cl, next); }
+  for (const n of spots) if (lit.has(n.cl)) n.cl = lit.get(n.cl);
+  const moved = streets.filter((e, i) => e.i !== i).length;
+  for (const [i, e] of streets.entries()) Object.assign(e, { i, a: spot.get(nodes[e.a]), b: spot.get(nodes[e.b]), name: word.get(names[e.name]) });
+  log('streets that got back the number of the last map', moved);
+  return { names: words, nodes: spots, edges: streets };
+}
+
 /** What graph.json of this sheet says: what comes after the centre's own, and what is different there now that streets go on. */
 export function sheetOf(full, base) {
   const differ = (list, was) => list.slice(0, was.length).flatMap((v, i) => (JSON.stringify(v) === JSON.stringify(was[i]) ? [] : [[i, v]]));
@@ -175,4 +201,17 @@ export function newRails(all, base, centre) {
   all.tracks = all.tracks.slice(centre);
 }
 export const SHELTERS = 4000;
+/** The posters in a shelter go by its number, and the pieces know it: so one that stands where it did in the last map keeps its number, and new ones get those that are free. folder: the pieces of that map. */
+export function sameShelters(halts, folder) {
+  const were = new Map(), corner = (v, from) => Math.floor((v - from) / G.CHUNK), roofs = halts.filter((s) => s.roof), taken = new Set();
+  for (const f of fs.readdirSync(folder)) {
+    const b = fs.readFileSync(path.join(folder, f)), [i, j] = f.split(/[_.]/).map(Number), { halts: list } = JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)).toString());
+    for (const [x, z, , n] of list || []) if (n >= SHELTERS) were.set([G.X0 + i * G.CHUNK + x / 50, G.Z0 + j * G.CHUNK + z / 50].map((v) => v.toFixed(1)).join(), n);
+  }
+  const key = (s) => [[s.x, G.X0], [s.z, G.Z0]].map(([v, from]) => { const o = from + corner(v, from) * G.CHUNK; return (o + Math.round((v - o) * 50) / 50).toFixed(1); }).join();
+  for (const s of roofs) { const n = were.get(key(s)); if (n !== undefined && n < SHELTERS + roofs.length && !taken.has(n)) taken.add((s.n = n)), (s.kept = true); }
+  let next = SHELTERS;
+  for (const s of roofs) if (!s.kept) { while (taken.has(next)) next++; taken.add((s.n = next)); }
+  return roofs.filter((s) => s.kept).length;
+}
 

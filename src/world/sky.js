@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { U } from './materials.js';
 import { NEW } from '../look.js';
+import { LIGHT } from '../level.js';
 import { EYES } from '../picture/quad.js';
+import { sunAt } from '../game/clock.js';
 import { cloudPhoto } from './photo.js';
 
 const HOME = [[0, 0.36], [1, 0.24], [2.5, 0.12], [5, 0.08], [6.5, 0.3], [8, 0.4], [17, 0.4], [20, 0.6], [22.5, 0.56], [24, 0.36]];
@@ -107,15 +109,15 @@ export class Sky {
     };
     if (NEW) cloudPhoto().then((t) => ((this.uniforms.tCloud.value = t), (this.lastElev = 999)));
     const mat = new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: this.uniforms,
-      vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.); gl_Position.z = gl_Position.w * .99999; }',
+      side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.uniforms,
+      vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.); gl_Position.z = gl_Position.w; }',
       fragmentShader: /* glsl */ `
         varying vec3 vD; ${heaven()}
         void main(){ gl_FragColor = vec4(heaven(normalize(vD)), 1.); }`,
     });
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat);
     this.dome.frustumCulled = false;
-    this.dome.renderOrder = -100;
+    this.dome.renderOrder = 100; // after all that is solid, and behind it: so only those dots are worked out where one sees the sky. Before the houses it was the whole picture, two milliseconds on a small card
     scene.add(this.dome);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0xa89878, 0.3);
     // Light bounced between pale facades: what keeps Athenian side streets bright in the shade.
@@ -135,15 +137,11 @@ export class Sky {
     this.tmp = { a: new THREE.Color(), b: new THREE.Color() };
   }
 
-  /** hour: 0-24 local solar-ish time in late September. */
+  /** hour: 0-24, as clocks show it there. */
   set(hour, cover = this.cover) {
     this.cover = cover;
     this.hour = hour;
-    const lat = 0.6628, dec = 0.02;
-    const H = ((hour - 13.2) / 24) * Math.PI * 2; // clocks run ahead of the sun in summer time
-    const sinE = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H);
-    const e = Math.asin(sinE);
-    const az = Math.atan2(-Math.cos(dec) * Math.sin(H), Math.cos(lat) * Math.sin(dec) - Math.sin(lat) * Math.cos(dec) * Math.cos(H));
+    const { up: e, way: az } = sunAt(hour);
     const elev = THREE.MathUtils.radToDeg(e);
     this.elev = elev;
     // azimuth is measured from north towards east; north is -z

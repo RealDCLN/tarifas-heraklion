@@ -18,7 +18,7 @@ export default async function Page() {
       <Head title="Σύστημα" />
       <p className="soft" style={{ maxWidth: '86ch' }}>Όποιος είναι εδώ μπαίνει στη διαχείριση με έναν σύνδεσμο που του έρχεται στο email και ανοίγει μία φορά. Ο διαχειριστής βλέπει και αλλάζει τα πάντα. Ο αναγνώστης βλέπει τα πάντα εκτός από κωδικούς και διευθύνσεις IP, και δεν αλλάζει τίποτα. Το ίδιο ισχύει και για το Claude που συνδέει ο καθένας.</p>
       <div className="forms" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
-        <Add roles={Object.entries(ROLES).map(([id, { is }]) => [id, is])} hint={who!.id ? undefined : 'Μπήκατε με τον κωδικό. Προσθέστε τη δική σας διεύθυνση ως διαχειριστή, και από τότε μπαίνετε με σύνδεσμο.'} />
+        <Add roles={Object.entries(ROLES).map(([id, { is }]) => [id, is])} hint={who!.id ? undefined : 'Μπήκατε με τον κωδικό. Προσθέστε τη δική σας διεύθυνση ως διαχειριστή. Μόλις μπείτε με τον σύνδεσμο, ο κωδικός δεν ανοίγει πια.'} />
         <section>
           <h2>Έχουν πρόσβαση {all.length > 0 && <span className="soft">{all.length}</span>}</h2>
           {all.length > 0 ? <ul className="list" style={{ marginTop: 12 }}>{all.map((a) => (
@@ -30,7 +30,7 @@ export default async function Page() {
               {a.id !== who!.id && <Does id={a.id} email={a.email} to={a.role === 'admin' ? 'reader' : 'admin'} />}
             </li>
           ))}</ul> : <p className="soft">Κανείς ακόμα.</p>}
-          <p className="soft small" style={{ maxWidth: '62ch', marginTop: 12 }}>Όποιος ξέρει τον κωδικό της διαχείρισης μπαίνει και χωρίς να είναι εδώ, με όλα τα δικαιώματα.</p>
+          {!who!.id && <p className="soft small" style={{ maxWidth: '62ch', marginTop: 12 }}>Μέχρι να μπει ένας διαχειριστής με σύνδεσμο, όποιος ξέρει τον κωδικό της διαχείρισης μπαίνει και χωρίς να είναι εδώ, με όλα τα δικαιώματα.</p>}
         </section>
       </div>
     </>

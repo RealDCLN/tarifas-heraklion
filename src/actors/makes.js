@@ -6,7 +6,7 @@ import { BAKED } from './baked.js';
 import { LOGOS } from './logos.js';
 import { CAB, MANY, POLICE, table } from './plates.js';
 
-export const MAKES = ['SKODA', 'MERCEDES', 'TOYOTA', 'VOLKSWAGEN', 'PEUGEOT', 'OPEL', 'FIAT', 'CITROEN', 'HYUNDAI', 'SUZUKI', 'RENAULT', 'NISSAN', 'FORD', 'BMW', 'AUDI', 'SEAT', 'TESLA'];
+export const MAKES = ['SKODA', 'MERCEDES', 'TOYOTA', 'VOLKSWAGEN', 'PEUGEOT', 'OPEL', 'FIAT', 'CITROEN', 'HYUNDAI', 'SUZUKI', 'RENAULT', 'NISSAN', 'FORD', 'BMW', 'AUDI', 'SEAT', 'TESLA', 'HONDA', 'PIAGGIO', 'SYM', 'YAMAHA']; // the last four only make motorbikes here
 export const SKODA = 0, MERCEDES = 1, BMW = 13; // the first and the last have their badge on the edge of the bonnet, the others on the grille
 /** What there is of each shape in vehicles.js: sedan, hatch, people carrier and delivery van. The first sedan is the cab, and the patrol car; the second one is the finer cab, and nobody else has it. */
 export const MODELS = [
@@ -17,11 +17,11 @@ export const MODELS = [
 ].map((all) => all.map((name) => { const [make] = name.split(' '); return { make: MAKES.indexOf(make), name, model: name.slice(make.length + 1) }; }));
 
 /** The real cars (models.js). What a surface of theirs is, for the shader; 3 is the sign of a taxi in vehicles.js as well. */
-export const KIND = { plain: 0, sign: 3, glass: 7, tail: 8, head: 9, day: 10, bowl: 11, plate: 12, badge: 13, name: 14 };
-/** as: the shape of vehicles.js in whose place it drives, the one nearest to it in length. body: the one that it looks like from afar. often: how many more of them there are in Athens than of a rare one. cab: used as a taxi. */
+export const KIND = { plain: 0, sign: 3, glass: 7, tail: 8, head: 9, day: 10, bowl: 11, plate: 12, badge: 13, name: 14, amber: 15, screen: 16 };
+/** as: the shape of vehicles.js in whose place it drives, the one nearest to it in length. body: the one that it looks like from afar. often: how many more of them there are in Athens than of a rare one. */
 export const REAL = [
   // saloons and liftbacks
-  ...Object.entries({ octavia: 3, octavia2: 3, octavia4: 2, prius3: 1, e210: 0.5, e211: 0.7, e212: 1, e213: 1, e214: 0.3 }).map(([id, often]) => ({ id, often, as: 0, body: 0, cab: true })),
+  ...Object.entries({ octavia: 3, octavia2: 3, octavia4: 2, prius3: 1, e210: 0.5, e211: 0.7, e212: 1, e213: 1, e214: 0.3 }).map(([id, often]) => ({ id, often, as: 0, body: 0 })),
   ...Object.entries({ corolla8: 1, corolla9: 2, corolla10: 2, corolla11: 1, corolla12: 1.5, accent1: 0.7, accent2: 1 }).map(([id, often]) => ({ id, often, as: 0, body: 0 })),
   // longer than a small car
   ...Object.entries({
@@ -37,11 +37,12 @@ export const REAL = [
 /** The file of one version of a car, 0 for the finest and 3 for the plainest. */
 export const file = (id, version) => `cars/${id}.${version}.${BAKED[id].split(' ')[version]}.bin`;
 export const PLAIN = 3;
-const FINE = /^e2/;
+/** What a taxi is: every plain one a Skoda Octavia, every finer one a Mercedes E. Others may drive these too. */
+const CABS = { plain: /^octavia/, fine: /^e2/ };
 /** Which of these drives in place of this shape, by its place among them, the common ones more often. -1: none.
     It follows from the number alone and never from the day, the device or what has been downloaded: players who meet must see the same cab, and the same cars parked. */
 export function realOf(all, kind, no, { taxi, fine } = {}) {
-  const fits = (m) => (taxi ? m.cab && FINE.test(m.id) === !!fine : m.as === kind);
+  const fits = (m) => (taxi ? (fine ? CABS.fine : CABS.plain).test(m.id) : m.as === kind);
   let sum = 0;
   for (const m of all) if (fits(m)) sum += m.often;
   // neighbouring numbers must not come to neighbouring cars
@@ -70,7 +71,14 @@ export const MORE = [
   'T-CROSS', 'ŠKODA', 'Š  K  O  D  A', 'A  S  T  R  A', 'C L I O', 'G O L F', 'P E U G E O T', 'Q A S H Q A I', 'F', 'O', 'C', 'U', 'S', 'CITROËN', 'ACCENT', 'C-HR', 'HYBRID', 'E 200', 'E 220', 'CDI', 'GETZ', 'GOLF', 'I10', 'I20',
   '2008', '206', '208', '307', 'PRIUS', 'QASHQAI', 'SAXO', 'SWIFT', 'VITARA', 'XSARA', 'YARIS CROSS',
 ];
-export const WORDS = [...new Set([...MAKES, ...MODELS.flat().map((m) => m.model), ...MORE])];
+/** And on the motorbikes (bikes.js). */
+const BIKES = [
+  'GS', 'R 1200', 'MT', 'CFMOTO', 'CARGO 125', 'ECO', 'DAYTONA', 'DY125RS', 'RS', 'ADV', '350', 'HONDA', 'ASTREA', 'GRAND', 'CB500X', 'INNOVA', 'PCX', 'SH MODE', 'ESP', 'SH', '150I', 'ESP+', 'SH300I', 'PGM-FI', 'TRANSALP', 'RALLYTOURING', 'VISION', 'P', 'BEVERLY', 'S', 'LIBERTY', 'PIAGGIO', 'MEDLEY', 'V-STROM', 'CITYCOM.300I', 'SYM', 'JET 14 EVO', 'SYMPHONY SR', 'SYMPHONY ST', '125', 'VESPA', 'GTS SUPER', 'CRYPTON', 'YAMAHA', 'CRYPTON X', '135', 'MT-07', 'NMAX', 'TMAX', '530', 'XMAX', 'ZONTES', '368G',
+];
+export const WORDS = [...new Set([...MAKES, ...MODELS.flat().map((m) => m.model), ...MORE, ...BIKES])];
+/** The names as the files of the cars count them. Those were made (tools/cars.mjs) before there were motorbikes, whose four makes have stood in the way since: from `from` on a name is `by` places further back in WORDS. */
+export const SHIFT = { from: MAKES.indexOf('HONDA'), by: 4 };
+export const CAR_WORDS = WORDS.filter((_, i) => i < SHIFT.from || i >= SHIFT.from + SHIFT.by);
 const WIDE = 11, LOW = 36, SIDE = 72; // names in a row, how high they are, and a badge
 /** Rows of 72 pixels that all of it takes: the names, two lines to a row, and the badges below them. */
 const NAMES = Math.ceil(WORDS.length / WIDE / 2);
@@ -84,6 +92,13 @@ function star(x) {
   for (let k = 0; k < 6; k++) { const a = (k * Math.PI) / 3, q = k % 2 ? 0.15 : 0.94; x.lineTo(Math.sin(a) * q, -Math.cos(a) * q); }
   x.fill();
 }
+/** The wing on the motorcycles of Honda, whose cars have an H. */
+function wing(x) {
+  for (let i = 0; i < 5; i++) {
+    x.beginPath(), x.moveTo(-0.92 + i * 0.09, -0.8 + i * 0.2);
+    x.quadraticCurveTo(0, -0.72 + i * 0.2, 0.9 - i * 0.06, -0.28 + i * 0.12), x.quadraticCurveTo(0, -0.52 + i * 0.19, -0.86 + i * 0.09, -0.66 + i * 0.2), x.fill();
+  }
+}
 function text(x, s, wide, high) {
   x.fillStyle = '#fff', x.textAlign = 'center', x.textBaseline = 'middle', x.font = `700 ${high}px "Arial Narrow", Arial`;
   x.fillText(s, 0, high * 0.05, wide);
@@ -96,6 +111,8 @@ export function badge(x, make, cx, cy, r) {
   if (under) (x.fillStyle = under), x.beginPath(), x.ellipse(0, 0, a, b, 0, 0, 7), x.fill();
   x.fillStyle = mark;
   if (make === MERCEDES) star(x);
+  else if (name === 'HONDA') wing(x);
+  else if (name === 'SYM') x.lineWidth = 0.1, x.beginPath(), x.arc(0, 0, 0.92, 0, 7), x.stroke(), text(x, 'SYM', 1.5, 0.8);
   else x.scale(1 / 12, 1 / 12), x.translate(-12, -12), x.fill(new Path2D(LOGOS[name]));
   x.restore();
 }
@@ -110,14 +127,20 @@ export function badges(x, y) {
   MAKES.forEach((_, i) => badge(x, i, (i + 0.5) * SIDE, y + NAMES * SIDE + SIDE / 2, SIDE * 0.45));
 }
 
-/** For the cars of one shape. rows: of the whole picture, of which the badges are the last but one. */
-export const MAKES_GLSL = (kind, rows, width) => /* glsl */ `
-  ${table('makeAt', MODELS[kind].map((m) => m.make), 5)} ${table('wordAt', MODELS[kind].map((m) => WORDS.indexOf(m.model)), 8)}
+/** Where the makes of one shape begin in the list of all, and how many there are to choose from. Those of the first shape begin with two that only cabs and the police drive. */
+export const rangeOf = (kind) => { const own = kind ? 0 : 2; return [MODELS.slice(0, kind).flat().length + own, MODELS[kind].length - own]; };
+/** uMakes: rangeOf the shape. */
+export const MAKE_OF = /* glsl */ `
+  uniform ivec2 uMakes;
+  ${table('makeAt', MODELS.flat().map((m) => m.make), 5)} ${table('wordAt', MODELS.flat().map((m) => WORDS.indexOf(m.model)), 8)}
   ivec2 makeOf(float no, bool fine){
-    int id = int(no + .5);
-    int k = ${kind ? '' : `id >= ${MANY} ? id < ${POLICE * MANY} && fine ? 1 : 0 : `}${kind ? 0 : 2} + int(((uint(id + 1) * 0x9e3779b1u) >> 16u) % ${MODELS[kind].length - (kind ? 0 : 2)}u);
+    int id = int(no + .5), k = uMakes.x + int(((uint(id + 1) * 0x9e3779b1u) >> 16u) % uint(uMakes.y));
+    if (uMakes.x == 2 && id >= ${MANY}) k = id < ${POLICE * MANY} && fine ? 1 : 0;
     return ivec2(makeAt(k), wordAt(k));
-  }
+  }`;
+
+/** rows: of the whole picture, of which the badges are the last but one. */
+export const MAKES_GLSL = (rows, width) => /* glsl */ `
   // u: from 0 to 1 across what is asked for. A colour, and how much of it there is
   vec4 stuck(sampler2D map, vec2 at, vec2 size, vec2 u, vec2 dx, vec2 dy){
     if (abs(u.x - .5) > .5 || abs(u.y - .5) > .5) return vec4(0.);

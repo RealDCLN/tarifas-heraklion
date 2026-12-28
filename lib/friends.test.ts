@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
+import { fresh } from './fresh';
 
 // a database of its own, in memory
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'for the tests' });
@@ -31,8 +32,7 @@ const sender = async (ip: string, ua?: string) => { const who = id(); return { w
 const seats = async (who: string) => (await F.state({ player: who }))!.friends.map((f) => f.counts);
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 
 test('each has one link, and its code is not taken for that of a pass', async () => {

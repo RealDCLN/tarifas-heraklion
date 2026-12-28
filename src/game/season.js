@@ -21,16 +21,16 @@ export const decked = (ms) => {
   const { m, d } = dayAt(ms);
   return m === 12 || (m === 1 && d < 8);
 };
-/** The tree, the lights over the streets and the children: from Christmas Eve to Epiphany. */
+/** The tree and the lights over the streets: from Christmas Eve to Epiphany. The children come on three days of it: carol. */
 export const christmas = (ms) => {
   const { m, d } = dayAt(ms);
   return (m === 12 && d >= 24) || (m === 1 && d < 7);
 };
-/** Which carol the children sing today, if any. */
+const EVES = { '12-24': 'birth', '12-31': 'year', '1-5': 'light' };
+/** Which carol the children sing today, or null: they come on the three eves, each with its own song, and on no other day. */
 export function carol(ms) {
   const { m, d } = dayAt(ms);
-  if (m === 12) return d === 31 ? 'year' : d >= 24 ? 'birth' : null;
-  return m !== 1 ? null : d === 1 ? 'year' : d === 5 || d === 6 ? 'light' : null;
+  return EVES[`${m}-${d}`] ?? null;
 }
 
 /** The midnight between two years that is nearest. */
@@ -40,6 +40,9 @@ export function midnight(ms) {
 }
 /** Seconds until the year turns, negative after it. */
 export const until = (ms) => (midnight(ms) - ms) / 1000;
+const PARKED = 600e3;
+/** Ten minutes before the year turns people park and look up, until ten minutes after it, and nobody has to touch anything meanwhile to be at the wheel. The last moment of that: now, or its end once it is over. Before it begins there is none. */
+export const watched = (ms) => (ms < midnight(ms) - PARKED ? -Infinity : Math.min(ms, midnight(ms) + PARKED));
 
 // ---- fireworks: a first salvo when the year turns, which is at midnight in the city too (clock.js), and the great show a little later in the same night
 /** When there is something in the sky, in seconds after midnight: [from, to] twice. */

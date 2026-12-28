@@ -2,18 +2,25 @@
 import { randomUUID } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { after } from 'next/server';
+import { z } from 'zod';
 import { tidy } from '@/lib/bans';
+import { Career, career } from '@/lib/career';
 import { maybeDb } from '@/lib/db';
 import { began, bind, check, due, friendly, invite, news, opened, state } from '@/lib/friends';
+import { gift } from '@/lib/gift';
 import { PLAYER, cookie, count, crowded, limited, ours, sweep, seal, signed } from '@/lib/guard';
 import { secret } from '@/lib/keys';
 import { Log, keep } from '@/lib/log';
 import { drop } from '@/lib/own';
 import { held } from '@/lib/hours';
 import { copy, prune } from '@/lib/kept';
+import { ask, look, take } from '@/lib/moves';
+import { picks } from '@/lib/pick';
 import { Beat, Board, Ride, Start, beat, board, finish, forget, start, unlog } from '@/lib/play';
+import { Save, save } from '@/lib/saves';
 import { Code, Sent, came, share, slip } from '@/lib/share';
 import { SITE, VIA, source } from '@/lib/site';
+import { driving, hosted } from '@/lib/tutorial';
 import { told } from '@/lib/updates';
 import { why } from '@/lib/why';
 
@@ -26,7 +33,7 @@ export async function POST(req: Request, { params }: RouteContext<'/play/[what]'
   try {
     if (!(await maybeDb())) return ok({ off: true });
     const raw = await req.text(), jar = await cookies(), player = signed(jar.get(PLAYER)?.value, 'player');
-    if (raw.length > 60_000) return Response.json({ error: 'too long' }, { status: 413 });
+    if (raw.length > (what === 'save' ? 900_000 : 60_000)) return Response.json({ error: 'too long' }, { status: 413 });
     const q = raw ? JSON.parse(raw) : {};
     if (what === 'open') { // sent: the address of a receipt that a friend has sent them. friend: the code of whoever has sent them (lib/friends.ts). via: where we have put the link ourselves
       const friend = friendly(String(q.friend || ''));
@@ -48,6 +55,12 @@ export async function POST(req: Request, { params }: RouteContext<'/play/[what]'
       if (player && !yes) await unlog(player);
       return await count({ [`log:${yes ? 'yes' : 'no'}`]: 1 }), ok();
     }
+    if (what === 'queue') { // they wait without a pass, and are about to see what one costs: src/game/licence.js
+      if (!player && (await crowded(req.headers, 'join'))) return Response.json({ error: 'enough' }, { status: 429 });
+      const id = player || randomUUID();
+      if (!player) jar.set(PLAYER, seal(id, 'player'), { ...cookie, maxAge: 365 * 86400 });
+      return ok({ pick: await picks(id) });
+    }
     if (what === 'log') return await keep(Log.parse(q), req.headers), ok(); // from people who have no cookie yet
     if (what === 'friends') { // the page /filoi. key: of somebody who opens it in another browser. first: they have just come to it
       if (q.first) await count({ 'friends:page': 1 });
@@ -62,17 +75,38 @@ export async function POST(req: Request, { params }: RouteContext<'/play/[what]'
     if (what === 'sent') return await count({ 'friends:sent': 1 }), ok(); // their link was sent or copied there
     if (what === 'start') {
       if (await crowded(req.headers)) return Response.json({ error: 'enough' }, { status: 429 });
-      const s = await start(player, Start.parse(q));
+      const how = Start.parse(q), s = await start(player, how), tutorial = await hosted(s.player, how.fresh).catch((e) => (console.warn('[play] tutorial:', why(e)), null));
       jar.set(PLAYER, seal(s.player, 'player'), { ...cookie, maxAge: 365 * 86400 });
       after(sweep), after(() => tidy().catch((e) => console.warn('[play] addresses:', why(e)))), after(() => prune().catch((e) => console.warn('[play] old:', why(e))));
       after(() => due().catch((e) => console.warn('[play] friends:', why(e))));
       if (q.by) await count({ [`began:${source(q.by)}`]: 1 }).catch(() => {});
       const friend = friendly(String(q.by?.friend || ''));
       await (friend ? bind(s.player, friend, 'link', req.headers) : Promise.resolve()).then(() => began(s.player)).catch((e) => console.warn('[play] friend:', why(e)));
-      return ok({ session: s.session });
+      return ok({ session: s.session, ...(tutorial && { tutorial }), ...(tutorial === 'on' && { drivers: await driving() }) });
+    }
+    const known = (id: string) => jar.set(PLAYER, seal(id, 'player'), { ...cookie, maxAge: 365 * 86400 });
+    if (what === 'save') { // what they have, src/game/save.js
+      const s = Save.parse(q);
+      if (!player && !s.v.length && !Object.values({ ...s.items, ...s.streets }).some(Boolean)) return ok(); // somebody new: no cookie before they play
+      if (!player && (await crowded(req.headers, 'join'))) return Response.json({ error: 'enough' }, { status: 429 });
+      const id = player || randomUUID(), { who, ...is } = await save(id, s); // their cookie is gone, and the rest is not
+      if (who || (!player && is.v)) known(who || id);
+      return ok(is);
+    }
+    if (what === 'move') { // the same goes to another device, src/ui/move.js. A code is typed in twice: to see what it brings, and to take it
+      const to = z.object({ code: z.string().max(40), take: z.literal(true).optional() }).safeParse(q).data;
+      if (!to) return player ? ok(await ask(player)) : ok({ is: 'none' });
+      if (await crowded(req.headers, 'code', 0)) return Response.json({ error: 'enough' }, { status: 429 }); // somebody is guessing
+      if (!player && (await crowded(req.headers, 'join'))) return Response.json({ error: 'enough' }, { status: 429 });
+      const id = player || randomUUID(), is = await (to.take ? take : look)(to.code, id);
+      if (is.is === 'unknown') await crowded(req.headers, 'code');
+      if ('to' in is) known(is.to);
+      else if (!player && is.is === 'ok') known(id);
+      return ok({ ...is, to: undefined });
     }
     if (!player) return Response.json({ error: 'who?' }, { status: 403 });
     if (what === 'copy') return (await crowded(req.headers, 'copy')) ? Response.json({ error: 'enough' }, { status: 429 }) : ok(await copy(player));
+    if (what === 'career') return (await crowded(req.headers, 'career')) ? Response.json({ error: 'enough' }, { status: 429 }) : ok(await career(player, Career.parse(q))); // «Η καριέρα σας» in the menu, src/ui/career.js
     if (what === 'share') {
       const made = await share(player, Sent.parse(q));
       if (made?.first) await count({ 'share:made': 1 });
@@ -87,7 +121,12 @@ export async function POST(req: Request, { params }: RouteContext<'/play/[what]'
       return ok({ ...(updates.length && { updates }), ...(friends && { friends }) });
     }
     else if (what === 'board') await board(player, Board.parse(q));
-    else if (what === 'ride') await finish(player, Ride.parse(q)), after(() => check(player, req.headers).catch((e) => console.warn('[play] friends:', why(e))));
+    else if (what === 'ride') {
+      const r = Ride.parse(q);
+      await finish(player, r), after(() => check(player, req.headers).catch((e) => console.warn('[play] friends:', why(e))));
+      const is = r.outcome === 'paid' ? await gift(player, r.ride).catch((e) => void console.warn('[play] gift:', why(e))) : null;
+      if (is) return ok({ gift: is });
+    }
     else if (what === 'forget') await forget(player), jar.delete(PLAYER), drop(jar);
     else return Response.json({ error: 'no such thing' }, { status: 404 });
     return ok();

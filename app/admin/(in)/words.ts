@@ -3,7 +3,7 @@ import type { Mark } from '@/lib/moderate';
 import { type Kind, PASS } from '@/lib/sold';
 
 /** Why somebody was cut off on the wireless. */
-export const KIND: Record<Mark, string> = { attack: 'Επίθεση σε παίκτη', hate: 'Μίσος', filth: 'Χυδαιότητα', contact: 'Στοιχεία επικοινωνίας', young: 'Κάτω από 18' };
+export const KIND: Record<Mark, string> = { attack: 'Επίθεση σε παίκτη', hate: 'Μίσος', filth: 'Χυδαιότητα', contact: 'Στοιχεία επικοινωνίας', extreme: 'Εξτρεμισμός', young: 'Είπε ότι είναι παιδί' };
 const days = (k: Kind) => `${PASS[k].hours / 24} μέρες`;
 /** The passes on sale, as a line of a list names them. */
 export const PASSES: Record<Kind, string> = { short: days('short'), long: days('long'), deal: `${days('deal')} με την προσφορά`, fine: `Ταρίφας Excellence, ${days('fine')}` };

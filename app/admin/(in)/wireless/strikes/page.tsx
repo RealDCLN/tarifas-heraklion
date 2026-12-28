@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireReader } from '@/lib/admin';
 import { type Id, built } from '@/lib/city';
-import { CUTS, SPAN, wireless } from '@/lib/moderate';
+import { CUTS, KNOWN, SPAN, wireless } from '@/lib/moderate';
 import { SIGNS } from '@/src/cities/signs.js';
 import { Columns } from '../../charts';
 import { Fresh } from '../../fresh';
@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/wireless/
       <Head title="Ασύρματος"><Back days={days} to={(d) => `/admin/wireless/strikes?days=${d}`} /></Head>
       <div className="board">
         <section className="c7">
-          <header><h2>Προειδοποιήσεις</h2><span className="soft">{w.strikes.length > 0 && `${w.strikes.length} `}σε {SPAN} μέρες</span></header>
+          <header><h2>Προειδοποιήσεις</h2><span className="soft">{w.strikes.length > 0 && `${w.strikes.length} `}σε {KNOWN} μέρες</span></header>
           {w.strikes.length ? <Strikes list={w.strikes} town={many ? (id) => SIGNS[id as Id]?.is || id : undefined} /> : <p className="soft">Καμία.</p>}
         </section>
         <div className="c5 stack">

@@ -10,10 +10,10 @@ import type { Id } from './city';
 import { make, read } from './codes';
 import { db, rows } from './db';
 import { seal, today, type Paid } from './guard';
-import { FINER, HOUR, alone, lay, main, own, put, row } from './hours';
+import { FINER, HOUR, MOVED, alone, lay, main, own, put, row } from './hours';
 import { key } from './keys';
 import { post, type Bought } from './mail';
-import { DEAL, DEALS, DRIVEN, OLD, type Pass } from './passes';
+import { type Asked, DEAL, DEALS, DRIVEN, OLD, type Pass, reduced, since, wanted } from './passes';
 import { settled } from './settings';
 import { NAME, SITE } from './site';
 import { follow } from './strikes';
@@ -37,11 +37,27 @@ export const testing = () => /^[a-z]+_test_/.test(key('STRIPE_SECRET_KEY'));
 /** The key with which the browser shows Stripe's form on a page of ours, or nothing. Every player can read it there: so only what is made for that gets out, whatever somebody has pasted, and only if it goes with the other one. */
 export const shown = (k = key('STRIPE_PUBLISHABLE_KEY').trim()) => (/^pk_(test|live)_\w+$/.test(k) && k.startsWith('pk_test_') === testing() ? k : '');
 
-/** How many seconds somebody still has to drive until they get the month for less: 0 from then on, and null once they have had it. Counted here, by what is written down of their shifts, which is never more than the time that has gone by (beat() in lib/play.ts). */
+let apple = false, asked = 0;
+/** Whether Stripe shows Apple Pay in its form on a page of ours, for which our address has to be registered there. Asked once an hour, and nobody waits for it: until then the page does not promise it. */
+export function wallet(now = Date.now(), at = stripe) {
+  if (shown() && now - asked > HOUR) {
+    asked = now;
+    void at().paymentMethodDomains.list({ domain_name: new URL(SITE).host, enabled: true }).then(({ data }) => (apple = data.some((d) => d.apple_pay.status === 'active')), (e) => console.warn('[pay] Apple Pay:', (e as Error).message.split('\n')[0]));
+  }
+  return apple && !!shown();
+}
+
+/** How many seconds somebody still has to drive until they get the month for less: 0 from then on, and null once they have had it, or have gone to another device with all that they had (lib/moves.ts): it is once for each. Counted here, by what is written down of their shifts, which is never more than the time that has gone by (beat() in lib/play.ts). */
 export async function soon(player: string): Promise<number | null> {
   const [{ secs, had }] = await rows<{ secs: number; had: boolean }>(sql`select (select coalesce(sum(seconds), 0)::int from sessions where player_id = ${player}) as secs,
-    exists (select from passes where player_id = ${player} and kind = 'paid' and not fine and hours = ${DEAL.hours} and cents in (${sql.join(DEALS.map((p) => sql`${p.cents}`), sql`, `)}) and refunded_at is null) as had`);
+    exists (select from passes where player_id = ${player} and kind = 'paid' and not fine and hours = ${DEAL.hours} and (${sql.join(DEALS.map((p) => sql`(cents = ${p.cents} and created_at >= ${new Date(since(p.cents)).toISOString()}::timestamptz)`), sql` or `)}) and refunded_at is null)
+      or exists (select from moves where from_id = ${player} and used_at is not null) as had`);
   return had ? null : Math.max(0, DRIVEN - secs);
+}
+/** What this player gets of what their page asked for, or null. The month for less is for whoever has it coming. What it costs was the price for everybody before, and pages from then ask for that. */
+export async function gets(player: string, asked: Asked, now = Date.now()): Promise<Pass | null> {
+  const less = reduced(asked, now);
+  return less && (await soon(player)) === 0 ? less : wanted(asked, now);
 }
 
 /** Where to pay: url is a page at Stripe, id, secret and key are what its form needs on a page of ours (src/ui/till.js). */
@@ -113,9 +129,10 @@ export async function revoke(payment: string) {
   });
 }
 
+export const OFTEN = 3; // times a day that one pass goes to another browser by its code: enough for a phone and a computer, and too few for a pass that is shared (the coordinator's number of 27 Dec 2026, after the owner had asked whether one could buy a code and give it to others)
 /** Somebody comes back from Stripe, or types in a code: from now on the pass is in this browser and nowhere else. The code that the menu shows brings everything they have there, any other only its own hours.
-    ok: it is theirs. wait: Stripe does not have the money yet. over: it was good once. taken: a prize, and somebody else was first. */
-export async function claim(what: string, player: string): Promise<'ok' | 'wait' | 'over' | 'taken' | 'unknown'> {
+    ok: it is theirs. wait: Stripe does not have the money yet. over: it was good once. taken: a prize, and somebody else was first. often: it has been in too many browsers today. */
+export async function claim(what: string, player: string): Promise<'ok' | 'wait' | 'over' | 'taken' | 'often' | 'unknown'> {
   const id = /^cs_[a-z]+_\w{10,250}$/.test(what) ? what : null, code = id ? null : read(what);
   if (!id && !code) return 'unknown';
   const which = id ? eq(passes.id, id) : or(eq(passes.code, code!), eq(passes.mine, code!));
@@ -139,6 +156,8 @@ export async function claim(what: string, player: string): Promise<'ok' | 'wait'
       if (p.until) return 'taken';
       await t.update(passes).set({ mine: make() }).where(eq(passes.id, p.id)); // and the first can still take it to another device
     }
+    // the first who types it in is not counted, nor whoever comes back from Stripe in another browser than they went there with
+    if (p.until && p.playerId && (code || now - +p.createdAt > HOUR) && !(await rows(sql`insert into usage (day, key, n) values (${today}, ${MOVED + p.id}, 1) on conflict (day, key) do update set n = usage.n + 1 where usage.n < ${OFTEN}::int returning n`, t)).length) return 'often';
     const has = await row(t, player, now), theirs = p.until ? await row(t, p.playerId, now) : [], it = theirs.find((o) => o.id === p.id);
     // the hours of a code that was given begin with the first who types it in. One without a player is from somebody who had everything about them deleted, before those stayed together
     const come = !it ? [own(p, p.until ? +p.until - now : p.hours * HOUR)] : main(theirs) === it ? theirs : [it];

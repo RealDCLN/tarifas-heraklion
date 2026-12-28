@@ -12,6 +12,8 @@ export function pours(s) {
   const name = bare(s.name ?? s.word ?? '');
   return (SAID.includes(s.room) && KAFE.test(name)) || (s.room === ROOM.cafe && !BAR.test(name)) || !!s.dishes?.some((line) => KAFE.test(bare(line)));
 }
+/** Whether one can tell from the street that it does: the others only have the room of a café behind a name that says something else, and no map of cafés would have them. */
+export const plain = (s) => !!s.inside || s.name === undefined || s.kind === 2 || KAFE.test(bare(s.name));
 /** How far along its wall the door is. */
 const door = (s) => s.room.coffee ?? (s.dice(43) < 0.5 ? s.u0 + IN : s.u1 - IN);
 /** shops: as `fronts` in chunk.worker.js finds them. [x, z, which way the wall looks in x and z], one after another. */

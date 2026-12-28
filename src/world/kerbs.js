@@ -40,11 +40,13 @@ const straight = (all, [s, u]) => [-2.1, 2.1].every((t) => { const o = nearest(a
 const off = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(ax + dx * t - x, az + dz * t - z); };
 
 /** Puts the bins of a piece down on the road, each set in the place of one parked car: so no lane is narrower than before, and nobody waits there for a taxi who did not before. The car goes, and so do the bins up on the
-    pavement round it. Leaves them in c.bins: [x, z, which way as `stuff` has it, look, whether its left and its right side are free].
-    shut: streets that are closed for a market or a march, as [.., .., from x, z, to x, z]. There the cars are gone for hours, and the bins would stand in the stalls. */
-export function settle(c, shut = NONE) {
+    pavement round it. Leaves them in c.bins: [x, z, which way as `stuff` has it, look, whether its left and its right side are free, whether it stands up on the pavement, whether photographs show it].
+    shut: streets that are closed for a market or a march, as [.., .., from x, z, to x, z]. There the cars are gone for hours, and the bins would stand in the stalls.
+    known: what photographs show of this piece (skips.js), or nothing. Where they have looked, there are only the bins that they show. */
+export function settle(c, shut = NONE, known = null) {
   const S = c.s.cars || NONE, T = c.s.stuff || NONE, all = stones(c), places = [], sets = [], gone = new Set();
   c.bins = [];
+  const seen = (x, z) => !!known?.seen(x, z);
   for (let k = 0; k < S.length; k += 4) {
     const x = S[k] * Q, z = S[k + 1] * Q, h = S[k + 2] / 1000, cs = Math.cos(h), sn = Math.sin(h);
     if (S[k + 3] >= PARKED || shut.some(([, , ...l]) => off(c.ox + x, c.oz + z, ...l) < 28)) continue;
@@ -57,8 +59,11 @@ export function settle(c, shut = NONE) {
     }
     places.push({ k, x, z, at, good: rnd(S[k], S[k + 1], 301) + (front && rear ? 0 : 0.45) });
   }
+  if (known) real(c, known.bins, places, gone, all);
+  const shown = c.bins.slice();
   places.sort((a, b) => b.good - a.good || a.k - b.k);
   for (const p of places) {
+    if (gone.has(p.k) || seen(p.x, p.z) || shown.some(([x, z]) => Math.hypot(p.x - x, p.z - z) < EVERY / 2)) continue;
     if (sets.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < EVERY)) continue;
     sets.push(p);
     if (rnd(S[p.k], S[p.k + 1], 302) > SETS) continue;
@@ -69,17 +74,46 @@ export function settle(c, shut = NONE) {
       c.bins.push([s.ax + s.dx * w + s.nx * o, s.az + s.dz * w + s.nz * o, a + (dice(i, 2) - 0.5) * (dice(i, 3) < 0.2 ? 0.5 : 0.12), LOOKS(dice(i, 4), i), n < 3 && i === 0, n < 3 && i === n - 1]);
     }
   }
-  if (!gone.size) return;
+  if (!gone.size && !known) return;
   const keep = (A, stays) => { const out = []; for (let k = 0; k < A.length; k += 4) if (stays(k)) out.push(A[k], A[k + 1], A[k + 2], A[k + 3]); return A.constructor.from(out); };
   c.s.cars = keep(S, (k) => !gone.has(k));
-  if (T.length) c.s.stuff = keep(T, (k) => T[k + 3] !== 1 || c.bins.every(([x, z]) => Math.hypot(x - T[k] * Q, z - T[k + 1] * Q) > TIDY));
+  if (T.length) c.s.stuff = keep(T, (k) => T[k + 3] !== 1 || (!seen(T[k] * Q, T[k + 1] * Q) && c.bins.every(([x, z]) => Math.hypot(x - T[k] * Q, z - T[k + 1] * Q) > TIDY)));
 }
-/** Which of the bins in bins.js: the first is green more often than not, the one beside it blue. */
+const REACH = 9, BEHIND = 0.62; // metres: how far along the kerb a real bin may have to go to a parked car that makes room for it, and how far behind the kerb it stands where there is none
+const ROOM = 1.7, SPAN = 4.6; // metres of the kerb that a bin takes from a row of parked cars, and that a car takes
+/** The bins of photographs: down on the road in the place of parked cars, and where none is parked up on the pavement, as a lane may go right by the kerb there. */
+function real(c, bins, places, gone, all) {
+  const things = [c.s.stuff, c.s.trees, c.s.lamps].filter(Boolean), taken = c.bins, free = (x, z) => taken.every(([X, Z]) => Math.hypot(X - x, Z - z) > WIDE - 0.05);
+  for (const [bx, bz, look] of bins) {
+    const p = places.map((p) => [Math.hypot(p.x - bx, p.z - bz), p]).filter(([d]) => d < REACH).sort((a, b) => a[0] - b[0])[0]?.[1], hit = p ? p.at : nearest(all, bx, bz, 5);
+    if (!hit) continue;
+    const s = hit[0], want = (bx - s.ax) * s.dx + (bz - s.az) * s.dz, dice = (j) => rnd(Math.round((c.ox + bx) * 4), Math.round((c.oz + bz) * 4), 340 + j);
+    // in the place of the car as near as may be to where it really stands
+    const middle = p ? p.at[1] : want, most = p ? SPAN / 2 - ROOM / 2 : 3;
+    let put = null;
+    for (const step of [0, 1, -1, 2, -2]) {
+      const u = middle + Math.max(-most, Math.min(most, want - middle)) + step * WIDE;
+      if (Math.abs(u - middle) > most + 0.01) continue;
+      const o = p ? OUT : -BEHIND, x = s.ax + s.dx * u + s.nx * o, z = s.az + s.dz * u + s.nz * o;
+      if (!free(x, z) || (!p && (!nearest(all, x, z, 1) || blocked(things, x, z)))) continue;
+      put = [x, z];
+      break;
+    }
+    if (!put) continue;
+    if (p) gone.add(p.k);
+    taken.push([...put, Math.atan2(-s.nx, s.nz) + (dice(2) - 0.5) * 0.12, look, false, false, !p, true]);
+  }
+  // a bag can stand where no other bin does
+  for (const b of taken) for (const [k, way] of [[4, -1], [5, 1]]) b[k] = free2(taken, b, way);
+}
+const blocked = (things, x, z) => things.some((T) => { for (let k = 0; k < T.length; k += 4) if (Math.hypot(T[k] * Q - x, T[k + 1] * Q - z) < 1.1) return true; return false; });
+const free2 = (all, [x, z, a], way) => all.every(([X, Z]) => Math.hypot(X - x - Math.cos(a) * way * WIDE, Z - z - Math.sin(a) * way * WIDE) > 0.9);
+/** Which of the made-up bins in bins.js: the first is green more often than not, the one beside it blue. */
 const LOOKS = (q, i) => (i % 2 ? (q < 0.6 ? 1 : q < 0.85 ? 0 : 4) : q < 0.56 ? 0 : q < 0.72 ? 1 : q < 0.83 ? 2 : q < 0.95 ? 4 : 3);
 
 const SHARP = 0.6; // radians within a few metres: a corner
 /** The kerbs in one go each: [the number of the first stone, of the last, whether it goes round an island between two roads]. */
-function lines(c) {
+export function lines(c) {
   if (c.kerbs) return c.kerbs;
   const all = stones(c), out = [], CELL = 12, grid = new Map(), key = (x, z) => Math.floor(x / CELL) * 1000 + Math.floor(z / CELL);
   all.forEach((s) => { for (let t = 0; t <= s.l + 6; t += 6) { const u = Math.min(t, s.l), k = key(s.ax + s.dx * u, s.az + s.dz * u), l = grid.get(k); l ? l.at(-1) !== s && l.push(s) : grid.set(k, [s]); } });
@@ -101,8 +135,9 @@ function lines(c) {
   }
   return (c.kerbs = out);
 }
-/** Which stones are painted yellow, 1 for each that is: some islands of the avenues, a few corners, and here and there a whole side of a street where nobody parks. It says nothing to whoever drives. */
-export function yellow(c) {
+/** Which stones are painted yellow, 1 for each that is: some islands of the avenues, a few corners, and here and there a whole side of a street where nobody parks. It says nothing to whoever drives.
+    known: those of which one knows it (streets.js). */
+export function yellow(c, known = () => false) {
   const all = stones(c), out = new Uint8Array(all.length), S = c.s.cars || NONE, M = c.s.mark || NONE;
   const world = (v, o, size) => Math.floor((v + o) / size);
   for (const [from, to, island] of lines(c)) {
@@ -124,6 +159,7 @@ export function yellow(c) {
       if (q < share) for (let k = i; k < j; k++) out[from + k] = 1;
     }
   }
+  all.forEach((s, k) => known(s) && (out[k] = 1));
   return out;
 }
 const ISLANDS = 0.3, CORNERS = 0.035, BUSY = 0.05, QUIET = 0.01;

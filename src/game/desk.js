@@ -8,6 +8,7 @@ const KEPT = 30; // pieces of a tenth of a second that wait until the city lets 
 const STORE = 'tarifas-desk', AWHILE = 60_000; // when the page went away with the wireless on, and for how many milliseconds the next one takes it from there
 const PATIENCE = 4000; // milliseconds for the city to answer. Without this a word that is lost would leave the button dead
 const LONGEST = 58_000; // milliseconds: about when the city ends it (`base` in server/city.ts). Sooner than that it was something else
+const SHUT = 'Το 2 είναι κλειστό τώρα. Ακούτε το 1'; // the second channel is only there while the first is full
 const NO = { NotFoundError: 'Δεν βρέθηκε μικρόφωνο', NotReadableError: 'Το μικρόφωνο το κρατάει άλλο πρόγραμμα' };
 
 export class Desk extends Listener {
@@ -23,13 +24,21 @@ export class Desk extends Listener {
     super.turn(on, why);
     if (on) this.A.onstatechange = () => this.show();
   }
+  /** Over to a channel, and on with it if it is off. The city says who speaks there, or that there is only the first. */
+  to(n) {
+    if (this.up && !this.channel) return this.say(n === 2 ? SHUT : '');
+    this.line.n = n; // for when it calls
+    if (!this.on) this.turn(true);
+    else if (this.up && n !== this.channel) this.line.say({ t: 'channel', n });
+  }
 
   // ---- the page is loaded anew: the first click after every release does that, whatever it was on
   leave() {
-    sessionStorage.setItem(STORE, this.on ? Date.now() : 0);
+    sessionStorage.setItem(STORE, this.on ? `${Date.now()} ${this.line.n}` : '');
   }
   back() {
-    if (Date.now() - sessionStorage.getItem(STORE) < AWHILE) this.turn(true);
+    const [at, n] = (sessionStorage.getItem(STORE) || '').split(' ');
+    if (Date.now() - at < AWHILE) this.to(+n || 1);
   }
   /** On, but the browser wants a press on this page first. Safari does each time, Chrome only if nobody had pressed anything on the one before. */
   get silent() {
@@ -44,6 +53,7 @@ export class Desk extends Listener {
     if (m.t === 'mine') return this.go(m.ears, m.fine);
     if (m.t === 'down' && (this.mine || this.asking)) this.drop('Η γραμμή κόπηκε. Πατήστε ξανά');
     if (m.t === 'air' && m.licence === null && this.mine) this.drop(performance.now() - this.mine > LONGEST ? 'Ως ένα λεπτό τη φορά. Πατήστε ξανά' : 'Η γραμμή κόπηκε. Πατήστε ξανά'); // the city has ended it
+    if (m.t === 'set' && m.radio && this.line.n === 2 && !m.channel) this.note = SHUT; // it has closed, or was not there
     super.hear(m);
     if (m.t === 'up' && this.mine) (this.mine = false), (this.asking = true), (this.kept = []); // a new city has taken over, and does not know that we speak
     if (m.t === 'up' && this.asking) void this.ask();

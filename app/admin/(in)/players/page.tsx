@@ -7,7 +7,7 @@ import { Change, Columns, Key, Parts, Steps, shade } from '../charts';
 import { Back, Head } from '../head';
 import { again, arrived, far, sums, weekly } from '../kept';
 import { Find } from '../player';
-import { SPANS, along, dayName, n1, pick, span } from '../say';
+import { SPANS, along, dayName, n1, pick, prior, span } from '../say';
 
 export const metadata: Metadata = { title: 'Ποιοι έρχονται' };
 const WEEK = 7, FEW = 20; // days of first comers under one another, and so many of them on a day say nothing about it
@@ -32,11 +32,11 @@ export default async function Page({ searchParams }: PageProps<'/admin/players'>
       </Head>
       <div className="board">
         <div className="tiles t5">
-          <div className="tile"><span>Παίκτες</span><b>{n1(now.players)}</b><small>{was ? <><Change now={now.players} was={before.players} />πριν {n1(before.players)}</> : `σε ${span(days)}`}</small></div>
+          <div className="tile"><span>Παίκτες</span><b>{n1(now.players)}</b><small>{was ? <><Change now={now.players} was={before.players} />{prior(days, n1(before.players))}</> : `σε ${span(days)}`}</small></div>
           <div className="tile"><span>Καινούργιοι</span><b>{n1(now.fresh)}</b><small>{now.players ? `${percent(now.fresh / now.players)} όλων` : '\u00a0'}</small></div>
-          <div className="tile"><span>Ξανάρθαν άλλη μέρα</span><b>{now.back === null ? '–' : percent(now.back)}</b><small>{was && now.back !== null && before.back !== null ? <><Change now={now.back} was={before.back} />πριν {percent(before.back)}</> : 'έχουν παίξει πάνω από μία μέρα'}</small></div>
+          <div className="tile"><span>Ξανάρθαν άλλη μέρα</span><b>{now.back === null ? '–' : percent(now.back)}</b><small>{was && now.back !== null && before.back !== null ? <><Change now={now.back} was={before.back} />{prior(days, percent(before.back))}</> : 'έχουν παίξει πάνω από μία μέρα'}</small></div>
           <div className="tile"><span>Λεπτά ο καθένας</span><b>{n1(now.median)}</b><small>ο μεσαίος · 1 στους 10 πάνω από {n1(Math.round(now.long))}</small></div>
-          <div className="tile"><span>Ώρες παιχνιδιού</span><b>{n1(Math.round(now.hours))}</b><small>{was ? <><Change now={now.hours} was={before.hours} />πριν {n1(Math.round(before.hours))}</> : 'όσο κάποιος οδηγεί'}</small></div>
+          <div className="tile"><span>Ώρες παιχνιδιού</span><b>{n1(Math.round(now.hours))}</b><small>{was ? <><Change now={now.hours} was={before.hours} />{prior(days, n1(Math.round(before.hours)))}</> : 'όσο κάποιος οδηγεί'}</small></div>
         </div>
         <section className="c7">
           <header><h2>Καινούργιοι και όσοι ξανάρθαν</h2><span className="soft">{days === 1 ? 'όσοι ξεκίνησαν βάρδια, ανά ώρα' : 'παίκτες την ημέρα'}{city && `, ${SIGNS[city].is}`}</span></header>

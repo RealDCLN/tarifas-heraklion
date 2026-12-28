@@ -265,7 +265,7 @@ export default function resolve({ base, ours, theirs }) {
     const oldLine =
       "const { cities: [here], lines_in_each_15_minutes: { lines } } = await good('read_wireless');";
     const newLine =
-      "const { cities: [first, athens], lines_in_each_15_minutes: { lines } } = await good('read_wireless');";
+      "const { cities: [hera, athens], lines_in_each_15_minutes: { lines } } = await good('read_wireless');";
     const i = lines.findIndex((l) => l.includes(oldLine));
     if (i !== -1) {
       lines[i] = lines[i].replace(oldLine, newLine);
@@ -278,16 +278,17 @@ export default function resolve({ base, ours, theirs }) {
       l.includes('here.city, here.lines, here.in_the_last_hour, here.drivers_who_have_it_on'),
     );
     const newAssert =
-      "assert.deepEqual([first.city, first.lines, first.in_the_last_hour, first.drivers_who_have_it_on, athens.city, athens.lines, lines.length, lines.reduce((sum: number, n: number) => sum + n)], ['heraklion', 0, 0, 1, 'athens', 2, 192, 2]);";
+      "assert.deepEqual([hera.city, hera.lines, hera.in_the_last_hour, hera.drivers_who_have_it_on, athens.city, athens.lines, lines.length, lines.reduce((sum: number, n: number) => sum + n)], ['heraklion', 0, 0, 1, 'athens', 2, 192, 2]);";
     if (i !== -1) {
       const indent = /^[ \t]*/.exec(lines[i])[0];
       lines[i] = `${indent}${newAssert}`;
-    } else if (!lines.some((l) => l.includes('first.city, first.lines, first.in_the_last_hour'))) {
+    } else if (!lines.some((l) => l.includes('hera.city, hera.lines, hera.in_the_last_hour'))) {
       return null;
     }
   }
 
-  // 15. Admin radio talks carry the first city explicitly.
+  // 15. Admin radio talks carry the first city explicitly, and the second-channel
+  // talk of the first city too, so the first city's two channels both count one.
   {
     const oldText = "insert(s.talks).values({ secs: 3, at: ago(0.5), text: 'εδώ κέντρο' })";
     const newText =
@@ -296,6 +297,15 @@ export default function resolve({ base, ours, theirs }) {
     if (i !== -1) {
       lines[i] = lines[i].replace(oldText, newText);
     } else if (!lines.some((l) => l.includes(newText))) {
+      return null;
+    }
+    const j = lines.findIndex((l) => l.includes('const [other] = await d.insert(s.talks)') && l.includes('channel: 2'));
+    if (j !== -1) {
+      if (!lines[j].includes('city: FIRST')) {
+        if (!lines[j].includes('values({ ...said, playerId: ME')) return null;
+        lines[j] = lines[j].replace('values({ ...said, playerId: ME', 'values({ city: FIRST, ...said, playerId: ME');
+      }
+    } else if (!lines.some((l) => l.includes('const [other]') && l.includes('channel: 2') && l.includes('city: FIRST'))) {
       return null;
     }
   }
@@ -310,7 +320,7 @@ export default function resolve({ base, ours, theirs }) {
     'await there(FIRST)',
     'built().map((c) => `',
     ".cities.find((c: Got) => c.city === 'thessaloniki').open_to",
-    'cities: [first, athens]',
+    'cities: [hera, athens]',
   ];
   for (const needle of required) if (!out.includes(needle)) return null;
   if (/^(<{7}|={7}|>{7})(\s|$)/m.test(out)) return null;

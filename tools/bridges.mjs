@@ -2,9 +2,9 @@
 // Every street gets the height of its surface above (or below) the ground every STEP metres, if any.
 import * as G from './geo.mjs';
 
-const STEP = 5; // metres between two of the numbers
-const CLEAR = 5.2; // metres from the surface of one road to that of the road above it: a lorry, and the slab
-const GRADE = 0.09; // how much steeper than the ground a ramp may get, where there is room
+export const STEP = 5; // metres between two of the numbers
+export const CLEAR = 5.2; // metres from the surface of one road to that of the road above it: a lorry, and the slab
+export const GRADE = 0.09; // how much steeper than the ground a ramp may get, where there is room
 const NONE = 0.02; // metres that nobody sees
 const STEEP = 0.17, SOFT = 8; // how steep a ramp may get that has to be down before it reaches another street, and how many metres it takes to get that steep
 const LAP = 2; // metres that a ramp may reach into the street beside it: that much two lanes have to spare, and it can begin so much earlier
@@ -45,7 +45,7 @@ export function crossings(edges) {
   return [...found.values()];
 }
 
-const ease = (t) => (t <= 0 ? 1 : t >= 1 ? 0 : 1 - t * t * (3 - 2 * t));
+export const ease = (t) => (t <= 0 ? 1 : t >= 1 ? 0 : 1 - t * t * (3 - 2 * t));
 
 /** The network as points about STEP metres apart. of: which ones a street has. next: for each the ones beside it, with the street and the how manieth piece of it is between them. */
 function network(edges) {
@@ -118,12 +118,13 @@ const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < 90 || a.up === b.up ||
 /** Lifts the streets that cross without meeting, and those that lead there. fixed: says which streets nobody may touch. Returns a map: street -> metres above
     the ground, at so many places as there are numbers, evenly from one end to the other. Streets that stay on the ground are not in it.
     tracks: the lines of the tram, [[x, z] ...]. They stay on the ground too, and streets get over them or under them like over any other.
-    level: says at which crossings the whole deck stays as high as it is there, down to its two ends. */
-export function lift(streets, { fixed, tracks = [], names, level = () => false, log = () => {} }) {
+    level: says at which crossings the whole deck stays as high as it is there, down to its two ends.
+    joined: the names of roads whose two ways share a bridge although the map leaves room between them. */
+export function lift(streets, { fixed, tracks = [], names, level = () => false, joined = [], log = () => {} }) {
   const driven = (e) => e.main && e.cls < 6, laid = tracks.flatMap((line, l) => asStreets(line, l)), isFixed = (e) => !e.tags || fixed(e);
   laid.forEach((e, k) => (e.i = streets.length + k));
   const edges = [...streets, ...laid];
-  for (const e of edges) e.floor = isFixed(e) ? 0 : floorOf(e.tags);
+  for (const e of edges) (e.floor = isFixed(e) ? 0 : floorOf(e.tags)), (e.joined = joined.includes(names[e.name]?.[0]));
   const wanted = crossings(edges).filter((c) => (driven(c.up) || driven(c.low)) && (c.up.floor > 0 || driven(c.low)));
   const net = Object.assign(network(edges), { ways: (list) => (list.some(level) ? WAYS.filter(([, deck]) => !deck) : WAYS) }), done = blank(net), flat = [];
   // Two that go up or down side by side without room for a wall between them do it together, or there would be a step between them. Which ones that are shows only afterwards
@@ -239,11 +240,13 @@ function groups(ties) {
   return out;
 }
 const TIE = 1; // metres of street that count as between two points that are tied together
+const JOINED = 1.9; // metres between the two ways of a road that share a bridge
 /** The points of streets that run so close to each other that one should be as high as the other, and is not: Map(point -> the others). */
 function knit(net, to) {
+  const beside = (e, k) => [...net.touching(e, k, 0.3), ...(e.joined ? net.touching(e, k, JOINED).filter((o) => net.next[o].some(([, f]) => f.joined)) : [])];
   const ties = new Map(), up = (id) => Math.abs(to[id]) > SAME, add = (a, b) => (ties.has(a) ? ties.get(a).add(b) : ties.set(a, new Set([b])));
   for (const e of having(net, to)) net.of.get(e).ids.forEach((id, k) => {
-    if (up(id)) for (const o of net.touching(e, k, 0.3)) {
+    if (up(id)) for (const o of beside(e, k)) {
       const gap = Math.abs(to[id] - to[o]);
       if (o !== id && up(o) && to[id] * to[o] > 0 && gap > SAME / 2 && gap < CLEAR - 0.8) add(id, o), add(o, id);
     }

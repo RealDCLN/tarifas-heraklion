@@ -55,6 +55,19 @@ test('when Christmas ends while they stand at the window, only the lights are ta
   kids.clear();
   assert.equal(xmas.things.items.size, 1);
 });
+test('the same red light brings them on an eve, with the song of that eve, and nobody on the days between', () => {
+  const { kids, g } = street(), says = [];
+  Object.defineProperty(kids, 'facts', { value: { hour: 12, rain: 0, still: 5, shift: 900, done: 3, learning: false, busy: false, state: 'free', ride: 0, left: 1e9, hailer: 1e9 } });
+  g.hud.subtitle = (line) => says.push(line);
+  const on = (m, d) => ((g.clock.now = Date.UTC(m > 6 ? 2026 : 2027, m - 1, d, 10)), kids.may());
+  for (const [m, d] of [[12, 23], [12, 25], [12, 27], [12, 30], [1, 1], [1, 4], [1, 6], [1, 7]]) assert.equal(on(m, d), false, `${d}/${m}`);
+  for (const [m, d, first] of [[12, 24, 'Καλήν ημέραν'], [12, 31, 'Αρχιμηνιά'], [1, 5, 'Σήμερα τα φώτα']]) {
+    assert.equal(on(m, d), true, `${d}/${m}`);
+    kids.come(), kids.answer(0), kids.play(0.05, 0, true);
+    assert.ok(says.at(-1).startsWith('♪ ' + first), says.at(-1));
+    kids.clear(), (kids.step = null);
+  }
+});
 test('they wait at the window until the passenger is silent, and only a question counts as a visit', () => {
   const { kids, g } = street(), wait = (secs, hush) => { for (let t = 0; t < secs; t += 0.05) (g.fares.hush = hush), kids.update(0.05, true); };
   come(kids, 0);

@@ -1,14 +1,14 @@
 // Real cars for the street: from the drawings in tools/cars to public/cars, each in four versions with fewer and fewer triangles.
 // A drawing lays lamps, glass and gaps in thin sheets over the body. With fewer triangles the sheets would sink into it, so here the body is cut along their edges and every piece of it is one thing.
 //   node tools/cars.mjs [id ...]
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { MeshoptSimplifier as simplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
 import { build, smooth, View } from './cars/carbody.js';
+import { names, write } from './cars/files.mjs';
 import { pack, weld } from '../src/world/thin.js';
-import { KIND, MAKES, REAL, WORDS } from '../src/actors/makes.js';
+import { CAR_WORDS, KIND, MAKES, REAL } from '../src/actors/makes.js';
 
 /** For each version: how far anything may move, in metres; how long the triangles along an edge may be; the smallest shape and the narrowest line that are still drawn; how far what lies on the body
     stands off, so that one with fewer corners does not swallow it; the corners of a wheel; and whether the body lines are there, which only look right with all of their corners. As many triangles as the bodies of vehicles.js have, which take over again further away. */
@@ -306,7 +306,7 @@ function bake(car) {
     car.plates.forEach((y, i) => sheet(i ? 'rear' : 'front', 0, y, 0.52, 0.112, { color: [1, 1, 1], paint: 0, rough: 0.5, kind: KIND.plate }, level < 2 ? 4 : plain ? 1 : 2));
     if (badges) {
       for (const [view, u, v, r] of car.badges) sheet(view, u, v, r * 2, r * 2, { color: [r, MAKES.indexOf(car.make) / 64, 0], paint: 1, rough: 0.22, kind: KIND.badge }, 3, level ? 3 : 6);
-      for (const [view, u, v, text, w] of car.words) { const word = WORDS.indexOf(text.toUpperCase()); if (word < 0) throw Error(`${car.id}: ${text} is not among the words of makes.js`); sheet(view, view === 'rear' ? -u : u, v, w, w * 0.2, { color: [w / 2, word / 256, 0], paint: 1, rough: 0.22, kind: KIND.name }, 1); }
+      for (const [view, u, v, text, w] of car.words) { const word = CAR_WORDS.indexOf(text.toUpperCase()); if (word < 0) throw Error(`${car.id}: ${text} is not among the words of makes.js`); sheet(view, view === 'rear' ? -u : u, v, w, w * 0.2, { color: [w / 2, word / 256, 0], paint: 1, rough: 0.22, kind: KIND.name }, 1); }
     }
     put(flat, 0);
     // turned round: the drawing's nose points the other way
@@ -336,33 +336,14 @@ function bake(car) {
   });
 }
 
-// metres to a sixteenth of a millimetre and so on: 28 bytes to a corner
-const FORM = { position: [Int16Array, 8192], normal: [Int8Array, 127], color: [Uint16Array, 65535], surf: [Uint8Array, 1], hub: [Int16Array, 8192], lines: [Int16Array, 8192] };
 await simplifier.ready;
 const want = process.argv.slice(2);
-mkdirSync('public/cars', { recursive: true });
-/** One version in one file: how long its head is, the head, and what the head points to. What is in it is in its name, so that browsers can keep it for good and still get another one as soon as the drawing changes. */
-function write(id, level, colours, { all, list }) {
-  const blobs = [];
-  let at = 0;
-  const lay = (a) => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), o = at, gap = (4 - (b.length % 4)) % 4; blobs.push(b, Buffer.alloc(gap)), (at += b.length + gap); return [o, a.length]; };
-  const corners = all.position.array.length / 3, surf = all.surf.array.map((v, i) => (i % 3 === 2 ? v : v * 255));
-  const head = { colours, n: corners, index: lay(corners > 65535 ? list : Uint16Array.from(list)), ...Object.fromEntries(Object.entries(FORM).map(([k, [T, scale]]) => [k, lay(T.from(k === 'surf' ? surf : all[k].array, (v) => Math.round(v * scale)))])) };
-  const json = Buffer.from(JSON.stringify(head)), pad = (4 - (json.length % 4)) % 4, n = Buffer.alloc(4);
-  n.writeUInt32LE(json.length + pad);
-  const file = Buffer.concat([n, json, Buffer.alloc(pad, 32), ...blobs]);
-  for (const f of readdirSync('public/cars')) if (f.startsWith(`${id}.${level}.`)) rmSync(`public/cars/${f}`);
-  writeFileSync(`public/cars/${id}.${level}.${createHash('sha1').update(file).digest('hex').slice(0, 6)}.bin`, file);
-}
 for (const { id } of REAL.filter((m) => !want.length || want.includes(m.id))) {
   const { default: car } = await import(`./cars/${id}.js`), t = Date.now();
   // only what it left the factory in, and how much of it there is
   const { colours } = JSON.parse(readFileSync(new URL(`./cars/colours/${id}.json`, import.meta.url))), all = bake(car);
   // the colours are in the one that everybody has first
-  all.forEach((v, level) => write(id, level, level === all.length - 1 ? colours.map((c) => [c.hex, c.share]) : undefined, v));
+  all.forEach((v, level) => write(id, level, level === all.length - 1 ? { colours: colours.map((c) => [c.hex, c.share]) } : undefined, v));
   console.log(id, Date.now() - t, 'ms');
 }
-// what the page asks for. From the folder, because each run may make only some of them
-const names = {};
-for (const f of readdirSync('public/cars')) { const [id, level, mark] = f.split('.'); (names[id] ??= [])[level] = mark; }
-writeFileSync('src/actors/baked.js', `// Made by tools/cars.mjs: the marks in the names of the files in public/cars, the finest version first.\nexport const BAKED = {\n${Object.entries(names).sort().map(([id, marks]) => `  ${id}: '${marks.join(' ')}',\n`).join('')}};\n`);
+names();

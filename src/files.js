@@ -18,8 +18,8 @@ const HERE = globalThis.location?.origin || '', BARE = HERE.replace('//www.', '/
 const WAYS = [{}, { credentials: 'omit' }, ...(BARE === HERE ? [] : [{ credentials: 'omit', from: BARE }])], heard = WAYS.map(() => 0); // and when a byte last came over each, of anything
 const under = new Set(); // what is on its way
 let way = 0, turns = 0;
-/** Where a file is on one of the ways. */
-const over = ({ from }, url) => { const path = url.startsWith(HERE) ? url.slice(HERE.length) : url; return from && SHARED.test(path) ? from + path : url; };
+/** Where a file is on one of the ways. at: an address, or the URL of a file beside the code. */
+const over = ({ from }, at) => { const url = String(at), path = url.startsWith(HERE) ? url.slice(HERE.length) : url; return from && SHARED.test(path) ? from + path : url; };
 /** All of what is at an address. After so many ms without a byte we give up: fetch would wait for ever.
     On a slow line the files wait for one another, sixty of them at the start of the game, and one that has not had its turn is not silent: as long as something
     comes the same way, whatever it belongs to, we wait. Not for ever: a file can also be stuck alone. */

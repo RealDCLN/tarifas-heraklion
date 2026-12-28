@@ -22,9 +22,10 @@ const when = (t: number) => at(t, { day: 'numeric', month: 'short', ...CLOCK }),
 
 /** Whether this friend counts, or why not, or what is missing. */
 function Counts({ f }: { f: Brought }) {
+  const all = f.seconds + f.before;
   if (f.counted) return <b className="good">Μετράει</b>;
   if (f.why) return <span className="bad">Όχι, {f.why === 'home' ? 'παίζει στο δίκτυο του αποστολέα' : 'δύο από το δίκτυό του μετράνε ήδη'}</span>;
-  return <span className="soft">{f.seconds <= LONG ? `Όχι ακόμα, θέλει ${Math.max(1, Math.ceil((LONG - f.seconds) / 60))}′` : f.rides ? 'Όχι' : 'Όχι ακόμα, θέλει μία κούρσα'}</span>; // the last: they are kept out of the city
+  return <span className="soft">{all <= LONG ? `Όχι ακόμα, θέλει ${Math.max(1, Math.ceil((LONG - all) / 60))}′` : f.rides ? 'Όχι' : 'Όχι ακόμα, θέλει μία κούρσα'}</span>; // the last: they are kept out of the city
 }
 /** The friends of one code, a line each. */
 const Friends = ({ list, of }: { list: Brought[]; of: number }) => (
@@ -33,10 +34,10 @@ const Friends = ({ list, of }: { list: Brought[]; of: number }) => (
       <thead><tr><th>Φίλος</th><th className="n">Οδήγησε</th><th className="n">Κούρσες</th><th>Μετράει</th><th>Ήρθε</th><th>Πόλη</th><th>Συσκευή</th><th>Ξαναήρθε</th><th>Αγόρασε</th></tr></thead>
       <tbody>{list.map((f, i) => <tr key={f.player || i}>
         <td>{f.player ? <Who id={f.player}>{f.player.slice(0, 8)}</Who> : <span className="soft">Έσβησε τα στοιχεία του</span>}</td>
-        <td className="n">{f.player ? drove(f.seconds) : '–'}</td><td className="n">{f.player ? n1(f.rides) : '–'}</td><td><Counts f={f} /></td>
+        <td className="n">{f.player ? drove(f.seconds) : '–'}{f.before >= 60 && <span className="soft small">και {drove(f.before)} πριν έρθει</span>}</td><td className="n">{f.player ? n1(f.rides) : '–'}</td><td><Counts f={f} /></td>
         <td>{when(f.at)}{f.how === 'typed' && <span className="soft small">έγραψε τον κωδικό</span>}</td>
         <td>{f.city ? SIGNS[cityOf(f.city)].is : '–'}</td><td>{f.touch === null ? '–' : f.touch ? 'Κινητό' : 'Υπολογιστής'}</td>
-        <td>{f.days > 1 ? `Ναι, ${n1(f.days)} μέρες` : <span className="soft">Όχι</span>}</td><td>{f.cents ? <b>{cents(f.cents / 100)}</b> : <span className="soft">Όχι</span>}</td>
+        <td>{f.days ? `Ναι, ${f.days === 1 ? 'άλλη μία μέρα' : `άλλες ${n1(f.days)} μέρες`}` : <span className="soft">Όχι</span>}</td><td>{f.cents ? <b>{cents(f.cents / 100)}</b> : <span className="soft">Όχι</span>}</td>
       </tr>)}</tbody>
     </table>
     {of > list.length && <p className="under">Οι τελευταίοι {n1(list.length)} από {n1(of)}.</p>}
@@ -89,7 +90,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/players/f
             ))}</tbody>
           </table></div> : <p className="soft">Κανείς δεν έχει έρθει από φίλο ακόμα.</p>}
           {(page > 0 || codes.of > (page + 1) * ROWS) && <nav className="pick">{page > 0 && <Link href={to({ page: page - 1, open: null })}>Προηγούμενοι</Link>}{codes.of > (page + 1) * ROWS && <Link href={to({ page: page + 1, open: null })}>Επόμενοι</Link>}</nav>}
-          <p className="under">Πατήστε έναν κωδικό για να δείτε τους φίλους του έναν έναν, και μια στήλη για να μπουν με τη σειρά της. Ώρες και κούρσες είναι όλων των φίλων μαζί. Ο κωδικός είναι ο ίδιος στον σύνδεσμο, στην απόδειξη και στο «Έχω κωδικό».</p>
+          <p className="under">Πατήστε έναν κωδικό για να δείτε τους φίλους του έναν έναν, και μια στήλη για να μπουν με τη σειρά της. Ώρες και κούρσες είναι όλων των φίλων μαζί, από τότε που ήρθαν. «Ξαναήρθαν» όσοι οδήγησαν και άλλη μέρα μετά. Ο κωδικός είναι ο ίδιος στον σύνδεσμο, στην απόδειξη και στο «Έχω κωδικό».</p>
         </section>
         <section>
           <header><h2>Ανά {days === 1 ? 'ώρα' : 'ημέρα'}</h2><span className="soft">από τη σελίδα ως το πάσο</span></header>

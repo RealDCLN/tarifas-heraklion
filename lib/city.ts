@@ -13,8 +13,8 @@ const mapOf = (id: Id) => `${process.cwd()}/public/${CITIES[id].files}map/graph.
 /** The cities that there is a map of. */
 export const built = (): Id[] => IDS.filter((id) => id === FIRST || existsSync(mapOf(id)));
 
-/** h, v: which way it drives, and how fast, in metres a second. ride: somebody is in the back. trip: from where to where, if the page has said it: one that was opened before 25 Dec 2026 does not. away: cut off for more than three seconds. A new version of the city cuts everybody off for less than one. quiet: until when an admin, or the third strike, has taken them off the radio, or 0. paid: has a pass. payer: at least one that was paid for with money. */
-export type Driver = { id: string; licence: number; since: number; at: Place | null; h: number; v: number; ride: boolean; trip: Trip | null; idle: boolean; away: boolean; paid: boolean; payer?: boolean; radio: boolean; quiet: number };
+/** h, v: which way it drives, and how fast, in metres a second. ride: somebody is in the back. trip: from where to where, if the page has said it: one that was opened before 25 Dec 2026 does not. away: cut off for more than three seconds. A new version of the city cuts everybody off for less than one. quiet: until when an admin, or the third strike, has taken them off the radio, or 0. paid: has a pass. payer: at least one that was paid for with money. channel: of the wireless, while there are two. */
+export type Driver = { id: string; licence: number; since: number; at: Place | null; h: number; v: number; ride: boolean; trip: Trip | null; idle: boolean; away: boolean; paid: boolean; payer?: boolean; radio: boolean; quiet: number; channel?: number };
 export type Place = [x: number, z: number];
 /** street: where the passenger got in. name: where they want to go, in the words of our map, or empty if it is not on it. */
 export type Trip = { from: Place; to: Place; street: string; name: string };
@@ -22,8 +22,10 @@ export type Trip = { from: Place; to: Place; street: string; name: string };
 export const EDGE = 20_000;
 /** A taxi rank where a cab or a passenger waits. key: which one (lib/ranks.ts). cabs: their numbers, the first in line first. folk: how many passengers stand there. */
 export type AtRank = { key: string; cabs: number[]; folk: number };
-/** ranks: not from a city server of before 26 Dec 2026, 18:00. traffic: the other cars, and thin: which part of the usual number the city can keep up with, 1 unless it has too much to do (server/traffic.ts). */
-export type State = { licences: number; offered: number; waiting: number; drivers: Driver[]; ranks?: AtRank[]; traffic?: { cars: number; thin: number }; handover?: Handover | null };
+/** licences: how many drive there at the same time, all together. ranks: not from a city server of before 26 Dec 2026, 18:00. traffic: the other cars, and thin: which part of the usual number the city can keep up with, 1 unless it has too much to do (server/traffic.ts). second: since when the wireless has a second channel, or 0. fill: not from a city server of before 27 Dec 2026, 21:00. */
+export type State = { licences: number; offered: number; waiting: number; drivers: Driver[]; ranks?: AtRank[]; second?: number; fill?: Fill; traffic?: { cars: number; thin: number }; handover?: Handover | null };
+/** The channels of the wireless, the first one first. full: which part of the last five minutes somebody was speaking there, 0 to 1. voices: how many different ones did. opens: from where on the first is too full, and there is a second one (server/turns.ts). */
+export type Fill = { of: { full: number; voices: number }[]; opens: { full: number; voices: number } };
 /** The last time that a new version of the city took over: how many drove, and after how many milliseconds each of them was back, the quickest first. */
 export type Handover = { at: number; took: number; drove: number; back: number[] };
 /** WEB: what the web asks. DESK: that an admin may speak on the drivers' radio, which their browser shows to the city (app/admin/voice/route.ts). */
@@ -88,9 +90,9 @@ export async function onAir(city: string = FIRST): Promise<OnAir | null> {
     return null;
   }
 }
-/** Plays an advert on every radio that is on, now, in all cities. Null: there is none by that name any more. Throws when the city does not answer. */
+/** Plays an advert on every radio that is on, now, in all cities that hear it. Null: there is none by that name any more. Throws when none of those that answer has it, and one does not: it may be for that one alone. */
 export async function broadcast(id: string): Promise<{ radios: number; secs: number } | null> {
-  const some = (await tell<{ out: { radios: number; secs: number } | null }>('/city/ad', id)).flatMap(({ out }) => out || []);
+  const some = (await tell<{ out: { radios: number; secs: number } | null }>('/city/ad', id, (r) => !!r.out)).flatMap(({ out }) => out || []);
   return some.length ? { radios: some.reduce((n, r) => n + r.radios, 0), secs: some[0].secs } : null;
 }
 /** left: who has a licence and has not touched anything for three minutes, or whose line is cut. */
@@ -99,6 +101,8 @@ export function count({ drivers, licences, waiting, offered }: State): Headcount
   const paid = drivers.filter((d) => d.paid).length, gone = (d: Driver) => d.idle || d.away, places = (l: Driver[]) => l.flatMap((d) => (d.at ? [d.at] : []));
   return { free: drivers.length - paid, paid, licences, waiting, offered, left: drivers.filter(gone).length, cabs: places(drivers.filter((d) => !gone(d))), parked: places(drivers.filter(gone)) };
 }
+/** How many more would get in at once without a pass: whoever waits already comes first. */
+export const room = (c: Pick<Headcount, 'free' | 'paid' | 'licences' | 'waiting' | 'offered'>) => Math.max(0, c.licences - c.free - c.paid - c.offered - c.waiting);
 /** How many are in the city right now, and where their cabs are. Null when it does not answer. */
 export async function headcount(city: string = FIRST): Promise<Headcount | null> {
   const s = await state(city);

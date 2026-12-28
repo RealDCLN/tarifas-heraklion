@@ -1,5 +1,5 @@
 // «Κατεβείτε εδώ.» The driver wants a passenger out who has not arrived. A key or the button on their note only asks whether that is meant, with the two buttons of answers.js: a slip of the finger throws nobody out.
-// Far from where they wanted to go they pay nothing and leave one star. That is also what a spoken «κατέβα» costs (out.js). «Δεν πάω» to somebody who has just said where to costs nothing the first time, and the same from the second passenger in a row: see refuse.js.
+// Far from where they wanted to go they pay nothing and leave one star. That is also what a spoken «κατέβα» costs (out.js). «Δεν πάω» to somebody who has just said where to costs nothing the first time, and the same from the second passenger in a row: see refuse.js. Whoever leaves by themselves after too many crashes (bumps.js) leaves one star too: money is for the service, stars are for how people are treated.
 import { means } from './answers.js';
 import { doubts, sends } from './out.js';
 

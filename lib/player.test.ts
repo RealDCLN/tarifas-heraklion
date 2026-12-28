@@ -1,14 +1,14 @@
 // Who is first among the players: by the hours at the wheel, the rides and the days.
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
-const { db } = await import('./db'), s = await import('../db/schema'), { top } = await import('./player'), { eq } = await import('drizzle-orm');
+const { db } = await import('./db'), s = await import('../db/schema'), { droveIn, top } = await import('./player'), { eq } = await import('drizzle-orm');
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, [A, B, C, D, E] = [1, 2, 3, 4, 5].map(id), DAY = 86400e3, HOUR = 3600e3, noon = (days: number) => new Date(Date.UTC(2026, 11, 20 + days, 10)); // noon in Athens, so that no shift here is near midnight
 
 before(async () => {
-  const d = await db(), { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate(d as never, { migrationsFolder: 'db/migrations' });
+  const d = await fresh();
   await d.insert(s.players).values([A, B, C, D, E].map((p) => ({ id: p })));
   // A: three shifts on two days, two hours in all. B: one long shift. C: four short ones on four days. D: as long as A on one day. E has only opened the page
   const shifts: [number, string, number, number, number?][] = [[10, A, 0, 3000], [11, A, 0, 600, 1], [12, A, 1, 3600], [13, B, 2, 9000], [14, C, 0, 60], [15, C, 1, 60], [16, C, 2, 60], [17, C, 3, 60], [18, D, 3, 7200]];
@@ -37,6 +37,18 @@ test('the first by hours, by rides and by days, each with what they paid', async
   const again = await top(); // within the minute the count is the one from before, and what was paid is of now
   assert.deepEqual([names(again), again[1].bought, again[1].pass], [[B, A, D, C], 290, null]);
 });
+test('everybody of the last hours, with all their shifts since the first day', async () => {
+  const d = await db(), ago = (hours: number) => new Date(Date.now() - hours * HOUR), [F, G, H] = [61, 62, 63].map(id);
+  await d.insert(s.players).values([F, G, H].map((p) => ({ id: p })));
+  // F: came back after a day, and the page loaded again in the middle of the second shift. G: once, for longer. H: not in these hours
+  const shifts: [number, string, number, number][] = [[30, F, 30, 600], [31, F, 5, 300], [32, F, 5 - 0.1, 120], [33, G, 2, 900], [34, H, 50, 60]];
+  await d.insert(s.sessions).values(shifts.map(([n, p, hours, seconds]) => ({ id: id(n), playerId: p, seconds, touch: n === 33, city: n === 31 ? 'thessaloniki' : 'athens', visit: id(500 + n), startedAt: ago(hours), seenAt: new Date(+ago(hours) + seconds * 1000) })));
+  await d.insert(s.rides).values(['paid', 'left'].map((outcome, i) => ({ id: id(260 + i), sessionId: id(30), playerId: F, outcome: outcome as 'paid', startedAt: ago(30) })));
+  const ours = async (hours: number) => (await droveIn(hours)).filter((p) => [F, G, H].includes(p.id)), [day, more] = [await ours(24), await ours(48)];
+  assert.deepEqual(day.map((p) => [p.id, p.seconds, p.ever, p.rides, p.touch, p.turns.map(([, secs]) => secs)]), [[G, 900, 900, 0, true, [900]], [F, 420, 1020, 1, false, [600, 420]]]);
+  assert.deepEqual([day[1].days, day[0].days, more.map((p) => [p.id, p.seconds])], [2, 1, [[F, 1020], [G, 900]]]);
+});
+
 test('one player: the days they came, the last of them one by one, and what their passes cost and leave', async () => {
   const d = await db(), { player, DAYS } = await import('./player'), { answer, kept } = await import('./money'), { sql } = await import('drizzle-orm'), F = id(6);
   const today = new Date().toLocaleDateString('sv', { timeZone: 'Europe/Athens' }), at = (back: number, hours = 0) => new Date(Date.parse(`${today}T10:00Z`) - back * DAY + hours * HOUR), day = (back: number) => sql`(now() at time zone 'Europe/Athens')::date - ${back}::int` as never;

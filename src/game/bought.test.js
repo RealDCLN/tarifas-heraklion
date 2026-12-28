@@ -150,6 +150,18 @@ test('who has said no to the GPS, or nothing, still gets it for a word that can 
   assert.deepEqual(r.notes, [['dealer', { yes: false }], ['dealer', { yes: true }]]);
   bought.clear();
 });
+test('who asks for the GPS in words that only the server understands gets it as well, once, and only with the money', () => {
+  const r = ride('gps', { money: 95 }), { answers, workshop } = r.f, R = r.f.ride;
+  r.f.money = 95, R.dest = {}, r.f.g.hud.job = () => {};
+  assert.equal(workshop.sells(R), false, 'nobody has said a word of it yet');
+  r.go(42), assert.equal(workshop.sells(R), true, 'while the buttons are there');
+  assert.equal(answers.hears('Όχι.'), true), r.go(3);
+  r.f.money = 60, assert.equal(workshop.sells(R), false);
+  r.f.money = 95, assert.deepEqual([workshop.sells(R), answers.takes('mechanic'), answers.hears('Στο τζάμι το βλέπω εγώ αυτό')], [true, false, false]);
+  assert.equal(answers.takes('dealer'), true), r.go(3);
+  assert.deepEqual([r.said.at(-1), r.f.money, bought.has.has('gps'), workshop.sells(R), answers.takes('dealer')], [dealer.REPLY.yes[0], 5, true, false, false]);
+  bought.clear();
+});
 test('the GPS is offered a second time in the ride if nobody said anything to it, but not without the money, and never after the ride', () => {
   const r = ride('gps'), poor = ride('gps');
   r.f.money = poor.f.money = 95;

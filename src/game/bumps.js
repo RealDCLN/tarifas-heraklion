@@ -1,5 +1,5 @@
 // What a crash does to a ride. It takes a part of the tip, by how fast the cab ran into something, and that part does not come back. It also makes the passenger angry, which passes:
-// whoever goes on crashing is told once, and then left without paying.
+// whoever goes on crashing is told once, and then left without paying, and with one star (STAR in kick.js).
 
 const SLOW = 1.6; // m/s: less than that is only leaning on something
 const EACH = 0.03, STEP = 0.05, MOST = 0.4; // of the tip: for every m/s, in what steps, and for one crash
@@ -12,8 +12,9 @@ const ENDS = 1.5; // they leave
 const WARNS = 1.1, WARNED = 1.2; // they say so, and how angry they are from then on: one more hard crash is the end, a scratch is not
 const FORGETS = 0.45; // below this, the warning is forgotten
 
+export const EASILY = ['Σιγά σιγά, δεν βιάζομαι.', "Easy, I'm in no hurry."]; // not from whoever wanted to be there as fast as possible
 export const LIGHT = [
-  ['Σιγά σιγά, δεν βιάζομαι.', "Easy, I'm in no hurry."],
+  EASILY,
   ['Κάτι ακουμπήσαμε.', 'We touched something.'],
   ['Αυτό ήταν δικό μας ή δικό τους;', 'Was that ours or theirs?'],
 ];

@@ -5,12 +5,12 @@ import { inPublic } from './whole.mjs';
 
 const Q = 1 / 50, hyp = Math.hypot;
 
-/** What stands round a place: houses (high: metres), kerbs, the carriageway, and things with how much room each takes. zebras: the stripes of crossings. */
-export function around(x, z) {
+/** What stands round a place: houses (high: metres), kerbs, the carriageway, and things with how much room each takes. zebras: the stripes of crossings. from: the folders to look in, the first one that has the piece. */
+export function around(x, z, from = ['map']) {
   const out = { houses: [], kerbs: [], road: [], things: [], zebras: [] }, i0 = Math.floor((x - X0) / CHUNK), j0 = Math.floor((z - Z0) / CHUNK);
   for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {
-    const f = inPublic(`map/c/${i}_${j}.bin`), ox = X0 + i * CHUNK, oz = Z0 + j * CHUNK;
-    if (!existsSync(f)) continue;
+    const f = from.map((folder) => inPublic(`${folder}/c/${i}_${j}.bin`)).find((f) => existsSync(f)), ox = X0 + i * CHUNK, oz = Z0 + j * CHUNK;
+    if (!f) continue;
     const b = readFileSync(f), n = b.readUInt32LE(0), head = JSON.parse(b.subarray(4, 4 + n)), T = { i2: Int16Array, u2: Uint16Array, u4: Uint32Array };
     const get = (k) => { const at = head.s[k]; if (!at) return []; const from = b.byteOffset + 4 + n + at[1], A = T[at[0]]; return new A(b.buffer.slice(from, from + at[2] * A.BYTES_PER_ELEMENT)); };
     const B = get('bld'), K = get('kerb'), P = get('asphaltP'), I = get('asphaltI');

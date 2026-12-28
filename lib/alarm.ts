@@ -5,14 +5,15 @@ import { rows } from './db';
 import { enough } from './guard';
 import { type Letter, button, carry, mails, mute, para, sheet } from './letters';
 import type { Alarm } from './moderate';
+import { CHILD } from './shield';
 import { SITE } from './site';
 import { why } from './why';
 
 export const MOST = 6; // letters in a day: the hundred that we have are for buyers and their codes
 const APART = 10 * 60e3; // of the same kind, in the same city
 const SAYS: Record<Alarm, { is: string; done: string }> = {
-  contact: { is: 'Ζητήθηκαν στοιχεία και στην κουβέντα είναι παιδί', done: 'Το παιδί δεν μιλάει πια στον ασύρματο για μία εβδομάδα, και όποιος ζήτησε ή έδωσε στοιχεία κόπηκε για λίγο. Δείτε αν αξίζει κάτι παραπάνω.' },
-  young: { is: 'Οδηγός είπε ότι είναι κάτω από 18', done: 'Δεν μιλάει στον ασύρματο για μία εβδομάδα και συνεχίζει να παίζει.' },
+  contact: { is: 'Ζητήθηκαν στοιχεία και στην κουβέντα είναι παιδί', done: 'Το παιδί δεν μιλάει πια στον ασύρματο, και όποιος ζήτησε ή έδωσε στοιχεία κόπηκε για λίγο. Δείτε αν αξίζει κάτι παραπάνω.' },
+  young: { is: `Οδηγός είπε ότι είναι ως ${CHILD} χρονών`, done: 'Δεν μιλάει πια στον ασύρματο και συνεχίζει να παίζει. Αν έγινε λάθος, πατήστε «Να ξαναμιλάει» στην κάρτα του.' },
   pack: { is: 'Πολλοί εναντίον ενός', done: 'Όσοι συμμετείχαν κόπηκαν.' },
 };
 export function letter(what: Alarm, city: string, at: number): Letter {

@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { Doors } from '@/lib/doors';
 import type { Town } from '@/lib/towns';
-import { hourAt, minutesOf, skyAt } from '@/src/game/clock.js';
+import { hourAt, minutesOf, skyAt, sunAt } from '@/src/game/clock.js';
 import { leave } from '../actions';
 import { useEdits } from './only';
 import { euro, n1 } from './say';
@@ -15,7 +15,7 @@ export type Glance = { towns: Town[]; players: number; paid: number; heed: numbe
 type Part = { key: string; name: string; pages: [to: string, name: string, admins?: true][] };
 /** The parts about the whole game, each with its pages. The first one opens with the part. admins: a reader does not have it. What a new page shows and does gets a tool in lib/mcp.ts in the same pull request, see README.md. */
 const PARTS: Part[] = [
-  { key: 'players', name: 'Παίκτες', pages: [['/admin/players', 'Ποιοι έρχονται'], ['/admin/players/top', 'Οι πρώτοι'], ['/admin/players/friends', 'Φέρτε φίλους'], ['/admin/players/road', 'Τι κάνουν στον δρόμο'], ['/admin/players/economy', 'Οικονομία'], ['/admin/players/devices', 'Συσκευές και εικόνα'], ['/admin/players/barred', 'Αποκλεισμένοι']] },
+  { key: 'players', name: 'Παίκτες', pages: [['/admin/players', 'Ποιοι έρχονται'], ['/admin/players/first', 'Πρώτη φορά'], ['/admin/players/top', 'Οι πρώτοι'], ['/admin/players/friends', 'Φέρτε φίλους'], ['/admin/players/road', 'Τι κάνουν στον δρόμο'], ['/admin/players/economy', 'Οικονομία'], ['/admin/players/devices', 'Συσκευές και εικόνα'], ['/admin/players/barred', 'Αποκλεισμένοι']] },
   { key: 'money', name: 'Χρήματα', pages: [['/admin/money', 'Έσοδα και κέρδος'], ['/admin/money/sales', 'Όλες οι αγορές'], ['/admin/codes', 'Πάσα και κωδικοί'], ['/admin/money/prices', 'Τιμές']] },
   { key: 'talk', name: 'Κουβέντες', pages: [['/admin/stories', 'Ιστορίες'], ['/admin/questions', 'Ερωτήσεις']] },
   { key: 'wireless', name: 'Ασύρματος', pages: [['/admin/wireless', 'Κοινότητα'], ['/admin/wireless/said', 'Τι ειπώθηκε'], ['/admin/wireless/strikes', 'Προειδοποιήσεις'], ['/admin/wireless/held', 'Φυλαγμένα', true], ['/admin/wireless/settings', 'Ρυθμίσεις']] },
@@ -49,8 +49,7 @@ function To({ to, on, className, onClick, children }: { to: string; on?: boolean
   return <Link href={to} className={className} aria-current={on ? 'page' : undefined} prefetch={near && !on ? true : null} onClick={onClick} onPointerEnter={() => (t.current = setTimeout(() => come(true), PAUSE))} onPointerDown={() => come(true)} onFocus={() => come(true)} onPointerLeave={away} onBlur={away}>{children}</Link>;
 }
 
-/** The sun is up for half of the day there. */
-const night = (hour: number) => hour < 6 || hour >= 18;
+const night = (hour: number) => sunAt(hour).up < 0;
 /** The time in the game, running by itself. It is the same in every city, and src/game/clock.js says how long a day there takes. off: how many milliseconds the server's clock is ahead of this computer's. */
 function Hour({ off }: { off: number }) {
   const [minute, tick] = useState<number | null>(null); // of the day there. Nothing until it runs in the browser: what the server knew is old by then

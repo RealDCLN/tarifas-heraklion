@@ -101,6 +101,12 @@ test('a page that starts over for other graphics is still the same visit and the
   await next.start({ touch: true }, car, true);
   assert.deepEqual([next.session, await next.ready, asked()], ['x', true, n], 'nobody is told of another one');
   assert.ok(next.log.every(([at]) => at >= Math.floor(now)), 'and its clock goes on');
+  r.tutorial = 'on', r.goesOn();
+  const { Record: Idle } = await import('./record.js?idle');
+  new Idle({ ms: 30 }).goesOn(); // they choose again before they have pressed start
+  const { Record: Third } = await import('./record.js?third'), third = new Third({ ms: 30 });
+  await third.start({ touch: true }, car, true);
+  assert.deepEqual([third.session, third.tutorial], ['x', 'on'], 'their first passenger is still who it was');
   const { Record: Later } = await import('./record.js?later'), later = new Later({ ms: 30 });
   assert.notEqual(later.visit, r.visit, 'once');
   r.goesOn();
@@ -131,4 +137,17 @@ test('only a report whose answer somebody waits for asks what has become of thei
   Object.assign(r, { session: 'y', car: { x: 1, z: 2, v: 0 } }), r.tick(1, 0), sent.splice(0);
   r.beat(), r.tick(1, 0), r.beat(true);
   assert.deepEqual(sent.filter((b) => b.session === 'y').map((b) => b.hear), [true, undefined]);
+});
+
+test('a bump says where it was, and how far the cab had turned away from its street', () => {
+  allow(true);
+  const r = new Record({ ms: 30 }), east = { e: { len: 100 }, s: 5 }, nav = { under: () => east, at: () => [0, 0, 1, 0] }, says = (car) => {
+    r.hitAt = -10;
+    r.hit({ force: 3, kind: 'car', way: [1, 0], was: 9, them: { v: 5, h: 0 } }, { v: 8, x: 12.4, z: -7.6, nav, ...car }, { steer: 0 });
+    return r.log.findLast(([, what]) => what === 'hit')[2].on;
+  };
+  assert.deepEqual(says({ h: 0.2 }), [12, -8, 11], 'to the right');
+  assert.deepEqual(says({ h: -0.2 }), [12, -8, -11]);
+  assert.deepEqual(says({ h: Math.PI + 0.2 }), [12, -8, 11], 'the other way along a street is along it too');
+  assert.deepEqual(says({ h: 0, nav: { under: () => null } }), [12, -8], 'no street near by');
 });

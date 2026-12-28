@@ -93,16 +93,19 @@ test('every page has the same hour and the same weather, and it rains now and th
   assert.equal(hourAt(Date.UTC(2026, 11, 22, 17)), 17); // seven in the evening in Athens
   assert.equal(hourAt(Date.UTC(2026, 11, 22, 17, 5)), 23); // five minutes later it is night
   assert.equal(hourAt(Date.UTC(2026, 11, 22, 17, 20)), 17);
-  assert.equal(hourAt(Date.UTC(2027, 0, 1, 18, 30)), 18); // since 27 December a day takes twice as long: ten minutes later it is midnight
-  assert.equal(hourAt(Date.UTC(2027, 0, 1, 18, 40)), 0);
+  assert.equal(hourAt(Date.UTC(2027, 0, 1, 18, 45)), 18); // since 27 December a day takes three times as long: a quarter of an hour later it is midnight
+  assert.equal(hourAt(Date.UTC(2027, 0, 1, 19)), 0);
   let wet = 0, n = 0, dry = 0, longest = 0, showers = 0;
+  const days = Array(7).fill(0);
   for (let t = 0; t < 7 * 86400; t += 10, n++) {
     const { cover, rain } = skyAt(Date.UTC(2026, 11, 22) + t * 1000);
     assert.ok(cover >= 0 && cover <= 1 && rain >= 0 && rain <= 1);
     if (rain && dry) showers++;
+    if (rain) days[Math.floor(t / 86400)] += 10 / 86400;
     rain ? (wet++, (dry = 0)) : (longest = Math.max(longest, (dry += 10)));
   }
-  assert.ok(wet / n > 0.05 && wet / n < 0.09, `rains ${wet / n}`);
+  assert.ok(wet / n > 0.04 && wet / n < 0.052, `rains ${wet / n}`);
+  assert.ok(days.every((d) => d > 0.04 && d < 0.052), `rains ${days}`); // as much on one day as on another
   assert.ok(longest < 70 * 60, `${longest / 60} minutes dry`);
   assert.ok((wet * 10) / showers > 2 * 60, `${(wet * 10) / showers} seconds of rain at a time`); // seldom, but not just a few drops
 });

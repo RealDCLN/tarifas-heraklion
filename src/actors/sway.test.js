@@ -43,9 +43,11 @@ test('the wheels turn the way the car drives, and never by so much that they see
     let at = wheels(car, dt);
     for (let k = 0; k < 90; k++) {
       const next = wheels(car, dt), go = Math.atan2(Math.sin(next - at), Math.cos(next - at));
-      assert.ok(Math.abs(go) < 0.6 && (v ? Math.sign(go) === Math.sign(v) : go === 0) && next >= 0 && next < 2 * Math.PI, `${go} at ${v} m/s`);
+      assert.ok(Math.abs(go) < 0.6 && (v ? Math.sign(go) === Math.sign(v) : go === 0) && next >= 0 && next < 16 * 2 * Math.PI, `${go} at ${v} m/s`);
       at = next;
     }
   }
-  assert.ok(wheels({ kind: 0, v: 9, fine: true }, 1 / 60) > 50 && wheels({ kind: 0, fine: false }, 1 / 60) === 0);
+  // whole turns more: how blurred they are, none while one could still count the spokes, and sixteen for the finer cab
+  const turns = (v, fine) => { const car = { kind: 0, v, fine }; let z; for (let k = 0; k < 90; k++) z = Math.fround(wheels(car, 1 / 30)); return Math.floor(z / 6.2831853); };
+  assert.deepEqual([turns(0), turns(1), turns(20), turns(0, true), turns(20, true)], [0, 0, 14, 16, 30]);
 });

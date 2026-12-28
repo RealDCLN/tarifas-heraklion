@@ -1,8 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { allow, allowed, onAllow } from '@/src/allow.js';
-import { SIGNS } from '@/src/cities/signs.js';
-import { kept } from '@/src/game/kept.js';
+import { wipe } from '@/src/game/save.js';
 
 /** The switch for the notes on the machine and on how they play (src/allow.js). */
 export function Choice() {
@@ -44,10 +43,8 @@ export function Copy() {
 
 export function Forget() {
   const [state, set] = useState<State>('');
-  // what was said is on this device as well: in the last ride in each city and in the best stories. And who has sent them, until they drive (src/ui/where.js)
-  const forget = () => ask('forget', set, () => {
-    for (const key of [...Object.keys(SIGNS).map((id) => kept('tarifas-last', id)), 'tarifas-tales', 'tarifas-friend']) localStorage.removeItem(key);
-  });
+  // the browser has a copy of what they have, and what was said in the last ride. And who has sent them, until they drive (src/ui/where.js)
+  const forget = () => ask('forget', set, () => (wipe(), localStorage.removeItem('tarifas-friend')));
   return (
     <>
       <p><button onClick={forget} disabled={state === 'busy' || state === 'done'}>Σβήστε ό,τι έχετε από εμένα</button></p>

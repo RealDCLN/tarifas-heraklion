@@ -4,15 +4,15 @@ import { createHash, randomBytes } from 'node:crypto';
 import { before, beforeEach, test } from 'node:test';
 import { Client, StreamableHTTPClientTransport, auth, type OAuthClientProvider } from '@modelcontextprotocol/client';
 import { sql } from 'drizzle-orm';
+import { fresh } from './fresh';
 
 const OLD = 'ένας κωδικός', HOME = 'https://game.example';
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40), ADMIN_PASSWORD: OLD, SITE_URL: HOME });
-const { db, rows } = await import('./db'), { ADD, RESOURCE, agree, allowed, asked, authorize, connected, disconnect, holder, refuse, tidy } = await import('./connect'), { serve } = await import('./mcp'), { lock, onward } = await import('./admin'), { NAME } = await import('../src/links.js');
+const { rows } = await import('./db'), { ADD, RESOURCE, agree, allowed, asked, authorize, connected, disconnect, holder, refuse, tidy } = await import('./connect'), { serve } = await import('./mcp'), { lock, onward } = await import('./admin'), { NAME } = await import('../src/links.js');
 const known = await import('../app/.well-known/[...what]/route'), oauth = await import('../app/oauth/[what]/route');
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 beforeEach(async () => void (process.env.ADMIN_PASSWORD = OLD, await rows(sql`delete from usage returning n`), await rows(sql`delete from connections returning id`)));
 

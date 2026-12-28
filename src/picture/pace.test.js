@@ -111,6 +111,16 @@ test('a level that somebody has chosen is drawn with all that belongs to it, and
   between(fine.scale, 1.33, 1.34, 'and with more if there is time'), assert.deepEqual(fine.said, []);
   assert.equal(drive({ q: PHONE, most: 1, beat: 16.67, needs: card(5, 5, 5), hot: 2.2, held: true }).every, 2, 'a phone still gets its rest');
 });
+test('a phone that is slow with a level that somebody has chosen gives up pixels for it, and nothing else', () => {
+  const how = { q: PHONE, most: 1, beat: 16.67, held: true };
+  for (const meant of [false, true]) {
+    const r = drive({ ...how, meant, needs: card(12, 10, 70) }), all = drive({ ...how, meant, needs: card(12, 8, 16) });
+    between(r.scale, 0.5, 0.75, 'scale'), between(r.fps, 22, 40, 'fps'), assert.deepEqual([r.thinned, r.lowered, r.said], [0, false, []]);
+    assert.ok(r.kept.at(-1) < 0.8, 'and the next visit begins there');
+    between(all.scale, 1, 1, 'scale, where 24 pictures a second are left with every pixel');
+  }
+  between(drive({ ...how, scale: 0.6, needs: card(8, 6, 6) }).scale, 0.85, 1, 'and takes them back');
+});
 test('with less than 15 pictures a second it is given up after half a minute, once', () => {
   const how = { q: { least: 0.5 }, most: 1, beat: 16.67, held: true, minutes: 4 }, gone = (more) => drive({ ...how, ...more }).said.map((s) => s.split(' '))[0];
   for (const [ms, from, to] of [[75, 26, 38], [110, 17, 28], [230, 14, 24]]) {
@@ -189,6 +199,23 @@ test('whoever does not get near 30 has less to draw, and then less again, and no
     assert.ok(often(card(50, 10, 8)) > 1), assert.equal(often(card(20, 8, 8)), 0);
   }
 });
+/** At which second it goes down a level, and the next visit with it, on a phone that takes so long for each picture. */
+function falls(takes, q = PHONE) {
+  const at = [];
+  let t = 0, lower = 0;
+  const pace = new Pace(q, 1, { rescale() {}, keep() {}, lower: () => lower++, thin: () => at.push(Math.round(t / 1000)) });
+  while (t < 30e3) { const ms = takes(t, at.length); t += ms, pace.adapt(ms, 20); }
+  return { at, lower };
+}
+test('a phone on which nobody can drive is on the lowest level within seconds, and begins there the next time', () => {
+  const worst = falls((t, down) => (down < 2 ? 220 : 36)), bad = falls((t, down) => [110, 90, 36][Math.min(2, down)]);
+  assert.equal(worst.at.length, 2), assert.ok(worst.at[1] <= 9, `${worst.at}`), assert.equal(worst.lower, 2);
+  assert.ok(bad.at[0] <= 8 && bad.at[1] <= 13, `${bad.at}`), assert.ok(bad.lower >= 2);
+  assert.ok(falls(() => 60).at[0] >= 10, 'one that is only slow has its ten seconds');
+  assert.deepEqual(falls((t) => (t < 3500 ? 150 : 33)), { at: [], lower: 0 }, 'the first seconds are slow on any phone');
+  assert.deepEqual(falls((t) => (t % 6000 < 1200 ? 150 : 33)), { at: [], lower: 0 }, 'nor does a second now and then say anything');
+  assert.equal(falls(() => 100, PLAIN).lower, 0, 'a computer has other ways');
+});
 test('nor is one left alone that makes 30 a second only every other time, as some laptops did for whole shifts', () => {
   for (const q of [PHONE, PLAIN, HIGH]) for (const seed of [1, 2, 3]) {
     const often = (needs) => drive({ q, most: 1, beat: 16.67, needs, jumpy: 1.3, seed }).thinned;
@@ -243,6 +270,13 @@ test('and where they are what takes long after all, it stays with few', () => {
   for (const page of [8, 21]) {
     const r = drive({ q, most: 1, scale: 0.5, beat: 16.67, page, needs: card24 });
     between(r.scale, 0.5, 0.66, 'scale'), between(r.fps, 27, 31, 'fps');
+  }
+});
+
+test('wherever its pixels begin, a slow phone goes on down as long as that helps', () => {
+  for (const scale of [1, 0.95, 0.815, 0.811, 0.808, 0.806, 0.801, 0.8, 0.7]) {
+    const r = drive({ q: PHONE, scale, most: 1, beat: 16.7, page: 24, needs: card(12, 20, 40) });
+    assert.ok(r.scale < 0.7, `from ${scale} to ${r.scale.toFixed(2)}`);
   }
 });
 

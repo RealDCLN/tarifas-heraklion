@@ -1,15 +1,21 @@
 /**
  * Resolver for src/ui/hud.js.
  *
- * Starts from upstream (`theirs`) so its new receipt/swap and map-rank changes stay,
- * then ports the Heraklion fork's HUD work:
+ * Starts from upstream (`theirs`) so its new receipt/swap, map-circle and map-rank
+ * changes stay, then ports the Heraklion fork's HUD work:
  *   - removes the Instagram/Follow line and its PAGE import;
+ *   - keeps the fork's keybind labels on the receipt and fixed HUD buttons;
  *   - adds the "you are here" location card and its hidden teleport panel;
  *   - draws the player's own cab/edge marker on the map;
- *   - keeps the map centered on the cab when it opens.
+ *   - keeps the map centered on the cab when it opens;
+ *   - removes the map's note about where it does or does not show the driver
+ *     (upstream's GPS/where-exactly note is not printed either: the fork draws
+ *     the cab itself, so telling the driver only the GPS shows it exactly is false).
  *
- * Large fork-only blocks are taken verbatim from `ours`, so they stay in sync with
- * the fork without being duplicated here. Returns the merged file or null.
+ * Large fork-only blocks are taken verbatim from `ours` (with the receipt's
+ * send-button query adapted to upstream's `.send` button), so they stay in sync
+ * with the fork without being duplicated here. Returns the merged file or null
+ * when an expected anchor is missing.
  */
 export default function resolve({ path, base, ours, theirs }) {
   if (typeof theirs !== 'string' || typeof ours !== 'string') return null;
@@ -84,7 +90,8 @@ export default function resolve({ path, base, ours, theirs }) {
   // --- PaperMap.toggle: close transient UI, keep the cab in sight on open ---
   {
     const oldHereLine = "    if (!on && this.here) (this.here = null), this.spot.classList.remove('on');";
-    if (out.includes(oldHereLine) && !out.includes('this.shutGate?.();')) {
+    if (!out.includes('this.shutGate?.();')) {
+      if (!out.includes(oldHereLine)) return null;
       const replacement =
         `    if (!on) {${nl}` +
         `      this.shutGate?.(); // a passphrase half typed is not left over the street${nl}` +
@@ -94,40 +101,56 @@ export default function resolve({ path, base, ours, theirs }) {
         oldHereLine;
       out = out.replace(oldHereLine, () => replacement);
     }
+    if (!out.includes(oldHereLine) || !out.includes("this.hereCard?.classList.remove('on');")) return null;
 
     const oldViewLine =
       '    this.view ??= this.mark ? this.both() : { ...this.part, k: Math.min(innerWidth, innerHeight) / 6200 };';
-    if (out.includes(oldViewLine) && !out.includes('const home = () =>')) {
+    const homeLine = '    const home = () => ({ ...this.part, k: Math.min(innerWidth, innerHeight) / 6200 });';
+    if (!out.includes('const home = () =>')) {
+      if (!out.includes(oldViewLine)) return null;
       const replacement =
-        `    const home = () => ({ ...this.part, k: Math.min(innerWidth, innerHeight) / 6200 });${nl}` +
+        `${homeLine}${nl}` +
         `    this.view ??= this.mark ? this.both() : home();${nl}` +
         `    if (this.car && !this.here && !this.mark && !this.inSight()) this.view = home(); // the cab is always in sight when its map opens${nl}` +
         `    this.hereCard?.classList.add('on');${nl}` +
         `    this.sayHere();`;
       out = out.replace(oldViewLine, () => replacement);
     }
+    if (
+      !out.includes(homeLine) ||
+      !out.includes('    this.view ??= this.mark ? this.both() : home();') ||
+      !out.includes("    this.hereCard?.classList.add('on');") ||
+      !out.includes('    this.sayHere();')
+    ) return null;
   }
 
   // --- over(): own cab marker and edge pointer ---
   {
     const oldGuideLine =
       '    if (this.guide && !this.here) cab(g, (this.car.x - x) * k + W / 2, (this.car.z - z) * k + H / 2, this.car.h, 0.7); // it knows where it is';
-    if (out.includes(oldGuideLine)) {
+    if (!out.includes('this.markHere(g, W, H)')) {
+      if (!out.includes(oldGuideLine)) return null;
       const replacement =
         `    if (this.car && !this.here) this.markHere(g, W, H); // where the driver is, turned the way the cab faces${nl}` +
         `    if (this.open) this.sayHere();`;
       out = out.replace(oldGuideLine, () => replacement);
     }
+    if (!out.includes('this.markHere(g, W, H)')) return null;
   }
 
-  // --- draw/way(): fork no longer shows the "map does not show where you are" note ---
+  // --- draw: fork no longer shows the "map does not show where you are" note, nor
+  //     upstream's GPS/where-exactly note, because it draws the cab itself ---
   out = out.replace(
-    /\r?\n[ \t]*\/\/ many wait for themselves[^\r\n]*\r?\n[ \t]*if \(this\.car && !this\.guide && !this\.here\) say\([^\r\n]*\r?\n/,
-    nl,
+    /(?:^[ \t]*\/\/[^\r\n]*\r?\n)+^[ \t]*if \(this\.car && !this\.guide && !this\.here\) say\([^\r\n]*\r?\n/gm,
+    '',
   );
+  // where() legitimately keeps the same condition for upstream's rough-location circle;
+  // only the note that draw() used to print under it must be gone.
+  if (out.includes('if (this.car && !this.guide && !this.here) say(')) return null;
 
   // --- keybind labels on the fixed HUD buttons ---
-  out = out.replace(/cap\('up', 'T'\)/g, "cap('up', keyLabel('arrow'))");
+  if (out.includes("cap('up', 'T')")) out = out.replace(/cap\('up', 'T'\)/g, "cap('up', keyLabel('arrow'))");
+  if (out.includes("cap('up', 'T')") || !out.includes("cap('up', keyLabel('arrow'))")) return null;
   {
     const startAnchor = '    this.jb.append(this.note, this.kick, this.new);';
     const endAnchor = '  /** under: the same in the player\'s language. */';
@@ -137,14 +160,36 @@ export default function resolve({ path, base, ours, theirs }) {
       out = out.slice(0, ti + startAnchor.length) + norm(ours.slice(oi + startAnchor.length, oj)) + out.slice(tj);
     }
   }
+  // Upstream moved the receipt's send button inside a section and gave it a class.
+  {
+    const oldSendQuery = "set(this.rc?.querySelector(':scope > button'), 'send');";
+    const newSendQuery = "set(this.rc?.querySelector('.send'), 'send');";
+    if (out.includes(oldSendQuery)) {
+      if (!out.includes('<button class="send">')) return null;
+      out = out.replace(oldSendQuery, () => newSendQuery);
+    }
+    if (!out.includes(newSendQuery)) return null;
+  }
   if (!out.includes("if (key === 'Space') key = keyLabel('talk');")) {
     const anchor = "    if (key === 'Tap' && this.pad?.on) key = 'Space'; // with a controller at a phone the button is held";
     if (!out.includes(anchor)) return null;
     out = out.replace(anchor, () => `${anchor}${nl}    if (key === 'Space') key = keyLabel('talk'); // keybinds.js`);
   }
-  out = out.replace('<kbd class="for-keys">0</kbd>', "<kbd class=\"for-keys\">${esc(keyLabel('silence'))}</kbd>");
-  out = out.replace(/<kbd>O<\/kbd>/g, "<kbd>${esc(keyLabel('visit'))}</kbd>");
-  out = out.replace('<kbd>P</kbd>', "<kbd>${esc(keyLabel('send'))}</kbd>");
+  const shutKey = "<kbd class=\"for-keys\">${esc(keyLabel('silence'))}</kbd>";
+  if (!out.includes(shutKey)) {
+    const old = '<kbd class="for-keys">0</kbd>';
+    if (!out.includes(old)) return null;
+    out = out.replace(old, () => shutKey);
+  }
+  if (!out.includes(shutKey)) return null;
+  if (out.includes('<kbd>O</kbd>')) out = out.replace(/<kbd>O<\/kbd>/g, "<kbd>${esc(keyLabel('visit'))}</kbd>");
+  if (out.includes('<kbd>O</kbd>') || !out.includes("<kbd>${esc(keyLabel('visit'))}</kbd>")) return null;
+  const sendKey = "<kbd>${esc(keyLabel('send'))}</kbd>";
+  if (!out.includes(sendKey)) {
+    if (!out.includes('<kbd>P</kbd>')) return null;
+    out = out.replace('<kbd>P</kbd>', () => sendKey);
+  }
+  if (out.includes('<kbd>P</kbd>') || !out.includes(sendKey)) return null;
 
   // --- markHere / markEdge methods ---
   {
@@ -161,19 +206,33 @@ export default function resolve({ path, base, ours, theirs }) {
     }
   }
 
-  // Sanity: fork wiring is present, social Follow and conflicts are not.
+  // Sanity: fork wiring and upstream's new shapes are present, social Follow and conflicts are not.
   if (
     !out.includes('this.buildHere(root)') ||
-    !out.includes('markHere(g, W, H)') ||
+    !out.includes('this.markHere(g, W, H)') ||
+    !out.includes('const home = () =>') ||
+    !out.includes("this.hereCard?.classList.add('on');") ||
     !out.includes("import { keyLabel, keybinds } from './keybinds.js';") ||
     !out.includes('keybinds.onChange(() => this.labels())') ||
+    !out.includes("cap('up', keyLabel('arrow'))") ||
     !out.includes("keyLabel('talk')") ||
-    !out.includes("keyLabel('silence')") ||
-    !out.includes("keyLabel('visit')") ||
-    !out.includes("keyLabel('send')") ||
+    !out.includes(shutKey) ||
+    !out.includes("<kbd>${esc(keyLabel('visit'))}</kbd>") ||
+    !out.includes(sendKey) ||
+    !out.includes("set(this.rc?.querySelector('.send'), 'send');") ||
+    !out.includes('<button class="send">') ||
+    !out.includes('class="onward"') ||
+    !out.includes('r.tasted') ||
+    !out.includes('return this.car && !this.guide && !this.here ? (this.ring = around') ||
+    out.includes('<kbd>P</kbd>') ||
+    out.includes('<kbd>O</kbd>') ||
+    out.includes('<kbd class="for-keys">0</kbd>') ||
+    out.includes('href="${PAGE}"') ||
     /from '\.\.\/game\/follow\.js'/.test(out) ||
     /^[ \t]*follow\(on\) \{/m.test(out) ||
-    out.includes('this.car && !this.guide && !this.here')
+    out.includes('if (this.car && !this.guide && !this.here) say(') ||
+    out.includes('Ο χάρτης δεν δείχνει') ||
+    out.includes('Πού ακριβώς')
   ) {
     return null;
   }

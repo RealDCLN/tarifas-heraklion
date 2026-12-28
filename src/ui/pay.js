@@ -4,6 +4,7 @@ import { lasts } from '../game/lasts.js';
 import { CREST, esc } from './bits.js';
 
 const WRONG = {
+  try: 'Εδώ μόνο δοκιμάζετε, δεν πληρώνει κανείς.', // src/trying.js
   full: 'Αυτή τη στιγμή δεν χωράει κανέναν άλλο η πόλη, ούτε όποιον πληρώνει. Δοκιμάστε σε λίγο.',
   enough: 'Πολλές προσπάθειες για σήμερα. Ξαναδοκιμάστε αύριο.',
   gone: 'Αυτό το πάσο δεν πουλιέται πια.', // taken out of sale while the page was open
@@ -22,6 +23,8 @@ const CODE = {
   unknown: 'Δεν υπάρχει τέτοιος κωδικός. Δείτε τον ξανά, γράμμα γράμμα.',
   own: 'Αυτός είναι ο δικός σας κωδικός. Τον δίνετε σε φίλους.', // of somebody who brings friends (lib/friends.ts)
   old: 'Αυτός ο κωδικός είναι για όποιον παίζει πρώτη φορά.',
+  often: 'Σήμερα αυτό το πάσο άλλαξε ήδη 3 φορές συσκευή. Ξαναδοκιμάστε μετά τα μεσάνυχτα.', // OFTEN in lib/pay.ts
+  move: 'Αυτός φέρνει την πρόοδό σας από άλλη συσκευή. Γράψτε τον στην αρχική σελίδα.', // lib/moves.ts
   enough: WRONG.enough,
   failed: 'Δεν μπορέσαμε να δούμε τον κωδικό. Δοκιμάστε ξανά σε λίγο.',
 };
@@ -33,6 +36,8 @@ export async function fetchPass(what, code) {
 }
 
 export const euros = (cents) => `${cents % 100 ? (cents / 100).toFixed(2).replace('.', ',') : cents / 100}\u00a0€`;
+/** Beside the price of the finer pass: the game has euros of its own, and drivers asked which of the two these were. */
+export const REAL = 'αληθινά λεφτά';
 /** Why the month costs somebody less: so many hours at the wheel, which the server has counted. */
 export const because = (hours) => `Έχετε έκπτωση, γιατί παίξατε ${hours} ώρες.`;
 /** The plain pass as it stands on the first page and in the menu of the street. The page behind it has the other one too. Whoever has driven for two hours gets the month for less. */
@@ -41,7 +46,7 @@ export function plainOne({ passes, plain, drove }) {
   return { kind: 'talk', name: plain ? 'Με κουβέντα' : 'Χωρίς ουρά', says: drove ? because(drove) : plain ? 'Τους μιλάτε, σας απαντούν.' : 'Μπαίνετε αμέσως.', price: shown.cents, was: shown.was, hours: lasts(shown.hours) };
 }
 /** What one can buy, as a ticket: one press opens the page about it. */
-export const ticket = (t) => `<button class="tick ${t.kind}"><span><b>${t.kind === 'fine' ? CREST : ''}${esc(t.name)}</b><i>${esc(t.says)}</i></span><em><strong>${euros(t.price)}</strong><small>${t.was ? `<s>${euros(t.was)}</s>` : ''}${t.hours}</small></em></button>`;
+export const ticket = (t) => `<button class="tick ${t.kind}"><span><b>${t.kind === 'fine' ? CREST : ''}${esc(t.name)}</b><i>${esc(t.says)}</i></span><em><strong>${euros(t.price)}</strong><small>${t.was ? `<s>${euros(t.was)}</s>` : ''}${t.hours}${t.kind === 'fine' ? `<br>${REAL}` : ''}</small></em></button>`;
 /** «σήμερα στις 23:10», «αύριο στις 9:05», «μεθαύριο στη 1:20». Further away than that: the date. */
 export function till(at, now = Date.now()) {
   const t = new Date(at), midnight = (d) => new Date(d).setHours(0, 0, 0, 0), days = Math.round((midnight(at) - midnight(now)) / 86400e3);

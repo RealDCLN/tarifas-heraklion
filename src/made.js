@@ -6,6 +6,8 @@ export function called({ cacheKey = '', name, type }) {
   const own = cacheKey.slice(cacheKey.lastIndexOf(',') + 1);
   return /^[a-z][\w-]{1,20}$/i.test(own) ? own : (name || type || '?').replace(/^Mesh|Material$/g, '');
 }
+/** What the log says about a shader that the card has refused: its name, and what the card has to say to it, which may be nothing at all. */
+export const refusal = (gl, own, program, shaders) => ['shader: ' + called(own ?? {}), gl.getProgramInfoLog(program), ...shaders.map((s) => gl.getShaderInfoLog(s))].map((s) => s?.replace(/\0/g, '').trim()).filter(Boolean).join(' / ');
 export const longest = (list) => [...list].sort((a, b) => b[1] - a[1]).slice(0, MOST);
 
 /** Where the browser says when a shader is ready (KHR_parallel_shader_compile): how long after it was asked for that was. Several are made at a time, so this tells which are waited for in the end. */

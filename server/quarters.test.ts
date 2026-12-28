@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { BLACK } from '../src/game/flow.js';
+import { BLACK, MOTO } from '../src/game/flow.js';
+import { ready } from '../src/game/ready.js';
 import { unpack } from '../src/game/wire.js';
 import { Part } from './quarter';
 import { Quarters, quarters, threads, together } from './quarters';
 import { type Driver, Streets, streets } from './traffic';
 
 const START = Date.UTC(2026, 0, 1, 19), json = <T>(o: T): T => JSON.parse(JSON.stringify(o));
-const nav = streets(), navs = [streets(), streets(), streets()]; // each quarter has a map of its own, as each thread has
+const nav = ready(streets()), navs = [streets(), streets(), streets()].map(ready); // each quarter has a map of its own, as each thread has
 const at = (x: number, z: number) => { const { x: a, z: b } = nav.nearest(x, z, 400, (e: { main: boolean; cls: number }) => e.main && e.cls < 4)!; return { x: a, z: b }; };
 const driver = (id: string, x: number, z: number): Driver => ({ id, ...at(x, z), h: 0, v: 0, here: true });
 const town = [[73, 40], [-610, -984], [150, 2050], [600, -300], [1160, -1387]].map(([x, z], i) => driver('abcde'[i], x, z));
@@ -32,7 +33,10 @@ function city(many: number, drivers: Driver[]) {
   return { s, all, said, pages, go, cars: () => all.flatMap((q, at) => (q.flow.cars as any[]).map((c) => Object.assign(c, { at }))) };
 }
 
-test('as many quarters as there are processors to spare, and one where there are only two', () => assert.deepEqual([1, 2, 3, 4, 6, 16].map((n) => quarters(n)), [1, 1, 1, 2, 4, 4]));
+test('as many quarters as there are processors to spare, and one where there are only two', () => {
+  assert.deepEqual([1, 2, 3, 4, 6, 8, 16].map((n) => quarters(n, true)), [1, 1, 1, 2, 4, 4, 4]);
+  assert.deepEqual([1, 2, 3, 4, 6, 8, 16].map((n) => quarters(n, false)), [1, 1, 1, 1, 1, 2, 2], 'a further city');
+});
 
 test('three quarters: every car is there once, goes over the borders without a jump and without waiting, and the pages notice nothing', { timeout: 180_000 }, async () => {
   const { s, all, go, cars, pages } = city(3, town), was = new Map<number, any>(), whose = new Map<number, number>(), waited = new Map<number, number>();
@@ -48,7 +52,7 @@ test('three quarters: every car is there once, goes over the borders without a j
       assert.ok(((all[c.at].flow as any).part as Part).mine(e as never, dir) || c.boxes?.length, 'it is in the wrong quarter');
       if (w && whose.get(c.n) !== c.at) over++, assert.ok(Math.hypot(w.x - t.x, w.z - t.z) < Math.max(w.v, t.v, 1) * 0.45 + 2.5, `it has jumped from ${w.x}, ${w.z} to ${t.x}, ${t.z}`);
       const n = c.v < 0.5 && !c.halt && c.why === 'junction border' ? (waited.get(c.n) || 0) + 1 : 0; // a bus at its stop keeps the reason that it had before
-      waited.set(c.n, n), whose.set(c.n, c.at), assert.ok(n < 50, 'nobody lets it over the border');
+      waited.set(c.n, n), whose.set(c.n, c.at), assert.ok(n < 50, `nobody lets it over the border at ${s.borders.map(Math.round)}: ${JSON.stringify({ x: c.x, z: c.z, s: c.s, len: c.len, kind: c.kind, turn: !P.lane, street: P.len, boxes: c.boxes?.map(([b]: [number]) => b), node: c.route[c.i + (P.lane ? 1 : 0)]?.node, quarter: c.at })}`); // seen once, on 27 December, and not again in 140 tries
     }
     many.push(now.length), was.clear();
     for (const { n, x, z, v } of told) was.set(n, { x, z, v });
@@ -100,7 +104,7 @@ test('whoever runs into a car stops it, whichever quarter it is in', async () =>
   const { s, go, cars } = city(3, town);
   await go(10);
   for (const at of [0, 1, 2]) {
-    const near = () => town.map((d) => ({ d, c: cars().find((c) => c.at === at && c.v > 3 && Math.hypot(c.x - d.x, c.z - d.z) < 90) })).find((o) => o.c); // one that is further from everybody may be taken away in the meantime
+    const near = () => town.map((d) => ({ d, c: cars().find((c) => c.at === at && c.kind !== MOTO && c.v > 3 && Math.hypot(c.x - d.x, c.z - d.z) < 90) })).find((o) => o.c); // one that is further from everybody may be taken away in the meantime
     for (let k = 0; k < 60 && !near(); k++) await go(0.5);
     const d = near()!, { x, z } = d.d;
     Object.assign(s.pages.get(d.d.id)!, { x: d.c.x + 3, z: d.c.z });

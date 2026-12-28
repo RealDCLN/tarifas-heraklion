@@ -20,14 +20,14 @@ test('what tools/avenues.mjs wrote belongs to the streets as they are: if not, r
 const PIECES = [...new Set(ARROWS.map(([x, z]) => `${Math.floor((x / 10 - X0) / CHUNK)} ${Math.floor((z / 10 - Z0) / CHUNK)}`))].map((k) => k.split(' ').map((n, m) => [X0, Z0][m] + n * CHUNK));
 test('arrows lie on a street, point along it, and stay in the piece of the map that they are drawn with', () => {
   let n = 0;
+  const off = []; // where two streets meet at a narrow angle the nearest one is not always the one they belong to
   for (const [ox, oz] of PIECES) for (const [x, z, u, v, kind] of arrowsIn(ox, oz)) {
     n++;
     assert.ok(x >= ox && x < ox + CHUNK && z >= oz && z < oz + CHUNK && KINDS[kind].length, `${x} ${z}`);
-    if (n % 9) continue;
     const { e, s } = nav.nearest(x, z, 20, (e) => { const [, , a, b] = nav.at(e, nav.nearest(x, z, 20, (q) => q === e)?.s ?? 0, 1); return Math.abs(a * u + b * v) > 0.95; }), [a, b] = nav.at(e, s, 1);
-    assert.ok(Math.hypot(a - x, b - z) < e.hw - 0.5, `${x} ${z}`);
+    if (Math.hypot(a - x, b - z) > e.hw - 0.5) off.push(`${x} ${z}`);
   }
-  assert.ok(n > 4000 && n < 6000, `${n}`);
+  assert.ok(n > 4000 && n < 6000 && off.length < n / 200, `${n}, and ${off.length} beside their street: ${off.slice(0, 5)}`);
 });
 test('they join the markings of their piece, and nothing is lost', () => {
   const [ox, oz] = PIECES[0], c = { s: { mark: Int16Array.from([1, 2, 3, 4, 12, 1]) } };
@@ -47,10 +47,12 @@ test('where an avenue leaves the map a board says so in time, at the kerb and fo
     });
     assert.ok(n, `${x} ${z}`);
     const further = (m) => [CENTRE, SOUTH].every((s) => x + u * m < s.x0 + 200 || x + u * m > s.x0 + (s.ni * CHUNK) - 200 || z + v * m < s.z0 + 200 || z + v * m > s.z0 + (s.nj * CHUNK) - 200);
-    assert.ok([90, 110, 130, 160, 200, 300, 400].some((m) => further(m) || !nav.nearest(x + u * m, z + v * m, 25, (e) => e.cls <= 2)), `the road goes on behind ${x} ${z}`);
+    assert.ok([90, 110, 130, 160, 200, 300, 400, 500].some((m) => further(m) || !nav.nearest(x + u * m, z + v * m, 25, (e) => e.cls <= 2)), `the road goes on behind ${x} ${z}`);
   }
   // north on Κηφισού, where most of those who left the map did (26 Dec 2026)
   assert.ok(ENDS.some(([x, z]) => Math.hypot(x / 10 + 5012, z / 10 - 843) < 30));
+  // and where it ends up on a bridge, half a kilometre later: they are told at the foot of the ramp, for up there it is a wall
+  assert.equal(ENDS.filter(([x, z]) => Math.hypot(x / 10 + 4006, z / 10 + 1805) < 10).length, 2);
 });
 test('it joins the traffic signs of its piece of the map, also where there are none', () => {
   const [X, Z, a] = ENDS[0], ox = X0 + Math.floor((X / 10 - X0) / CHUNK) * CHUNK, oz = Z0 + Math.floor((Z / 10 - Z0) / CHUNK) * CHUNK, c = {}, had = { traffic: [[1, 2, 3, [[4]]]] };

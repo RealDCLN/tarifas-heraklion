@@ -30,7 +30,7 @@ export const STILL = [
 export const OFFERS = [
   { extra: 3, el: 'Ελάτε τώρα. Τρία ευρώ παραπάνω σας δίνω.', en: "Oh, come on. I'll give you three euros extra." },
   { extra: 3, el: 'Μη μου το κάνετε αυτό. Βάζω τρία ευρώ παραπάνω.', en: "Don't do this to me. I'll add three euros." },
-  { extra: 5, el: 'Βιάζομαι πολύ. Με πέντε ευρώ παραπάνω;', en: "I'm in a real hurry. For five euros extra?" },
+  { extra: 5, hurry: true, el: 'Βιάζομαι πολύ. Με πέντε ευρώ παραπάνω;', en: "I'm in a real hurry. For five euros extra?" },
   { extra: 5, when: 'rain', el: 'Με τέτοια βροχή; Πέντε ευρώ παραπάνω σας δίνω.', en: "In this rain? I'll give you five euros extra." },
   { extra: 5, when: 'night', el: 'Τέτοια ώρα δεν περνάει άλλο ταξί. Πέντε ευρώ παραπάνω σας δίνω.', en: "There's no other cab at this hour. I'll give you five euros extra." },
   { extra: 10, when: 'far', el: 'Το ξέρω ότι είναι μακριά. Δέκα ευρώ παραπάνω σας δίνω.', en: "I know it's far. I'll give you ten euros extra." },
@@ -131,6 +131,7 @@ export class Refusal {
     record.note('refuse', { by: this.by, no: this.nos, ...(more && { extra: more.extra }) });
     if (!more) return this.end(), (R.thrown = this.gone()), f.quit(pick(offer ? STILL : LEAVE), 'refused', R.thrown && 'Ο πελάτης σάς έβαλε ένα αστέρι');
     this.offer = more.extra;
+    if (more.hurry) R.hurry = true;
     f.say(more.el, more.en);
     hud.promise(more.extra);
     this.ask();

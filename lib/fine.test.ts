@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { eq } from 'drizzle-orm';
 import type Stripe from 'stripe';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40), STRIPE_SECRET_KEY: 'sk_test_none', STRIPE_WEBHOOK_SECRET: 'whsec_none' });
 const { db } = await import('./db'), { passes } = await import('../db/schema'), { checkout, claim, grant, hear, revoke, sales, seat } = await import('./pay'), { held } = await import('./hours'), { everyCode, give, link, shown } = await import('./codes'), { signed } = await import('./guard');
 const { DEFAULTS, settle, settled } = await import('./settings'), { default: S } = await import('stripe'), { CENTS, NAME } = await import('../src/game/fine.js'), { DEAR, PLAIN: LENGTHS } = await import('./passes'), PLAIN = LENGTHS[1].cents;
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 let who = 0, n = 0;
 const player = () => `00000000-0000-4000-8000-${String(++who).padStart(12, '0')}`, HOUR = 3600e3;

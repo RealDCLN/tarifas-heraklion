@@ -37,6 +37,10 @@
     "tools/brand.mjs",
     "tools/icon.svg",
     "src/ui/keybinds*.js",
+    "src/here/node.js",
+    "src/here/ground-node.js",
+    "src/here/look-node.js",
+    "src/here/talk-node.js",
     "tools/fork/**"
   ],
   "keepDeleted": [
@@ -68,6 +72,26 @@
     "src/game/shut.test.js": "tools/fork/resolve/shut-test.mjs",
     "src/street/closed.test.js": "tools/fork/resolve/closed-test.mjs",
     "lib/moderate.ts": "tools/fork/resolve/moderate.mjs",
-    "src/game/rare.test.js": "tools/fork/resolve/rare-test.mjs"
+    "src/game/rare.test.js": "tools/fork/resolve/rare-test.mjs",
+    "app/talk/[what]/route.ts": "tools/fork/resolve/talk-route.mjs",
+    "docs/multiplayer.md": "tools/fork/resolve/multiplayer-doc.mjs",
+    "lib/mail.test.ts": "tools/fork/resolve/mail-test.mjs",
+    "lib/ranks.ts": "tools/fork/resolve/ranks.mjs",
+    "lib/sofar.test.ts": "tools/fork/resolve/sofar-test.mjs",
+    "package.json": "tools/fork/resolve/package-json.mjs",
+    "server/handover.test.ts": "tools/fork/resolve/handover-test.mjs",
+    "src/clip/paint.js": "tools/fork/resolve/paint.mjs",
+    "src/game/fine.js": "tools/fork/resolve/fine.mjs",
+    "src/game/pieces.js": "tools/fork/resolve/pieces.mjs",
+    "src/street/souvlaki.test.js": "tools/fork/resolve/souvlaki-test.mjs",
+    "src/ui/bits.test.js": "tools/fork/resolve/bits-test.mjs",
+    "src/ui/door.js": "tools/fork/resolve/door.mjs",
+    "src/ui/finer.js": "tools/fork/resolve/finer.mjs",
+    "src/ui/sale.js": "tools/fork/resolve/sale.mjs",
+    "src/world/chunk.worker.js": "tools/fork/resolve/chunk-worker.mjs",
+    "tools/gentle.mjs": "tools/fork/resolve/gentle.mjs",
+    "tools/pieces.mjs": "tools/fork/resolve/pieces-tool.mjs",
+    "tools/small-map.mjs": "tools/fork/resolve/small-map.mjs",
+    "src/ui/overview.test.js": "tools/fork/resolve/overview-test.mjs"
   }
 }

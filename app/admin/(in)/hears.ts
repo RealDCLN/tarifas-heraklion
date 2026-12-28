@@ -1,15 +1,20 @@
-// Which city's wireless the bar at the foot plays (listen.tsx), for buttons elsewhere on the page that switch it on or off.
+// Which channel of which city's wireless the bar at the foot plays (listen.tsx), for buttons elsewhere on the page that switch it on or off.
 import { useSyncExternalStore } from 'react';
 
-const ASK = 'hear';
-let now = ''; // the city, or nothing while it is off
+export type N = 1 | 2;
+const ASK = 'hear', key = (city: string, n: N) => (city ? `${city} ${n}` : '');
+let now = ''; // the city and the channel, or nothing while it is off
 const all = new Set<() => void>(), join = (f: () => void) => (all.add(f), () => void all.delete(f));
-export const plays = (city: string) => { if (city !== now) (now = city), all.forEach((f) => f()); };
-export const useHears = () => useSyncExternalStore(join, () => now, () => '');
-/** Plays that city, or with nothing no city. */
-export const hear = (city: string) => void dispatchEvent(new CustomEvent(ASK, { detail: city }));
-export function onAsked(f: (city: string) => void) {
-  const asked = (e: Event) => f((e as CustomEvent<string>).detail);
+export const plays = (city: string, n: N) => { if (key(city, n) !== now) (now = key(city, n)), all.forEach((f) => f()); };
+/** Says whether it is on this one. */
+export function useHears() {
+  const it = useSyncExternalStore(join, () => now, () => '');
+  return (city: string, n: N) => it === key(city, n);
+}
+/** Plays that one, or without a city none. */
+export const hear = (city: string, n: N = 1) => void dispatchEvent(new CustomEvent(ASK, { detail: [city, n] }));
+export function onAsked(f: (city: string, n: N) => void) {
+  const asked = (e: Event) => f(...(e as CustomEvent<[string, N]>).detail);
   addEventListener(ASK, asked);
   return () => removeEventListener(ASK, asked);
 }

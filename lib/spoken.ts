@@ -49,7 +49,7 @@ export async function sound(id: string) {
 
 /** One line, as the voice service sends it. */
 async function read({ who, text, aloud, english }: Way): Promise<Buffer> {
-  const parts: Buffer[] = [], voice = services(key, (what, n) => void count({ ['used:' + what]: n }).catch(() => {})).voice(who, english, FORMAT);
+  const parts: Buffer[] = [], voice = services(key, (what, n) => void count({ ['used:' + what]: n }).catch(() => {})).voice(who, english, { format: FORMAT, what: 'recorded' });
   voice.onaudio = (a) => parts.push(Buffer.from(a, 'base64'));
   await voice.write(aloud ?? text);
   await voice.end();

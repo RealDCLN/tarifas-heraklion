@@ -2,15 +2,15 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import type { Note } from '../db/schema';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
-const { db } = await import('./db'), { logs, players, sessions } = await import('../db/schema'), { smooth } = await import('./smooth');
+const { logs, players, sessions } = await import('../db/schema'), { smooth } = await import('./smooth');
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, ago = (minutes: number) => new Date(Date.now() - minutes * 6e4);
 const speed = (...ms: unknown[]): Note[] => ms.map((v, i) => [30 * (i + 1), 'speed', { ms: v }] as Note);
 
 before(async () => {
-  const d = await db(), { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate(d as never, { migrationsFolder: 'db/migrations' });
+  const d = await fresh();
   await d.insert(players).values([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ id: id(n) })));
   let n = 100;
   const visit = async (player: number, minutes: number, system: string, build: string, seconds: number, ...notes: Note[][]) => {
@@ -23,7 +23,7 @@ before(async () => {
   await visit(3, 20, 'iPhone', 'bbb', 40, speed(90)), await visit(3, 10, 'iPhone', 'bbb', 400, speed(30, 30, 30), [[2, 'killed', { after: 9 }]] as Note[]); // 45 over both
   await visit(4, 20, 'Windows', 'bbb', 500, speed(17, 1000, 'x', null, -4, 19)); // a covered page, and what is no number
   await visit(5, 20, 'iPhone', 'bbb', 5), await visit(6, 700, 'Android', 'old', 60, speed(80));
-  await visit(7, 20, 'Android', 'aaa', 300, [[1, 'picture', { level: 'phone', chosen: true }]] as Note[], speed(363)); // their own wish
+  await visit(7, 20, 'Android', 'aaa', 300, [[1, 'picture', { level: 'phone', chosen: true }]] as Note[], speed(363)), await visit(7, 21, 'iPhone', 'aaa', 60, [[1, 'picture', { level: 'phone', chosen: true }]] as Note[], speed(33)); // their own wish
   const card = (name: string): Note[] => [[1, 'picture', { level: 'light', card: name }]];
   await visit(8, 2000, 'Android', 'new', 600, card('ANGLE (ARM, Mali-G57 MC2, OpenGL ES 3.2)'), [[70, 'back', null], [90, 'lost', { seen: 80 }]] as Note[], [[50, 'away', {}], [91, 'away', {}]] as Note[]); // back again by then, though the notes came in another order
   await visit(9, 2000, 'Android', 'new', 300, card('ANGLE (Qualcomm, Adreno (TM) 610, OpenGL ES 3.2)'), [[50, 'away', {}], [55, 'lost', { seen: 40 }], [60, 'back', null]] as Note[]);
@@ -36,6 +36,10 @@ test('slow is who has it slow on average, not for a moment', async () => {
   assert.deepEqual(of('iPhone'), [2, 1, 0, 45, 0, 1, 7, 1, 0, 0]);
   assert.deepEqual(of('phones'), [4, 3, 1, 45, 1, 1, 13, 2, 0, 1]);
   assert.deepEqual(of('computers'), [1, 1, 0, 18, 0, 0, 8, 0, 0, 0]);
+});
+test('who has chosen the graphics is counted apart', async () => {
+  const list = await smooth(60, 'span');
+  assert.deepEqual(['phones', 'iPhone', 'Android', 'computers'].map((d) => { const r = list.find((l) => l.device === d)!; return [r.hand, r.handSlow]; }), [[1, 1], [1, 0], [1, 1], [0, 0]]);
 });
 test('and how finely it was drawn', async () => {
   const list = await smooth(60, 'span');

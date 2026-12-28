@@ -45,7 +45,7 @@ export default async function Page({ params, searchParams }: PageProps<'/admin/c
     const h = has.get(d.id), now = h?.now;
     return { ...d, rides: rode.get(d.id) || { all: 0, today: 0 }, bought: h?.bought || 0, pass: now ? { paid: now.kind === 'paid', kind: KINDS[now.kind], name: now.name, fine: now.fine, until: now.until } : null };
   });
-  const is = doors(id, { open, members }), usual = cabs.filter((d) => !d.paid).length, extra = cabs.length - usual, gives = city?.licences ?? licences, [pill, says] = city ? STATE[is] : ['pill bad', 'Ο διακομιστής της δεν απαντάει'];
+  const is = doors(id, { open, members }), usual = cabs.filter((d) => !d.paid).length, extra = cabs.length - usual, spare = licences - cabs.length - (city?.offered || 0), [pill, says] = city ? STATE[is] : ['pill bad', 'Ο διακομιστής της δεν απαντάει'];
   const when = (m: { from: number; to: number }) => `${back > 1 ? at(m.from, DAY) + ', ' : ''}${at(m.from, CLOCK)}–${at(m.to, CLOCK)}`, ticks = [0, 1, 2, 3, 4].map((i) => at(crowd.list[Math.round((i * (crowd.list.length - 1)) / 4)].from, back > 1 ? DAY : CLOCK));
   const most = fullest(crowd.list), rings = away.all.rings, top = Math.max(...rings, 0.01), to = (b: Range) => (b === 1 ? `/admin/city/${id}` : `/admin/city/${id}?back=${b}`);
   const rows = (list: [string, React.ReactNode, boolean?][]) => <dl className="rows">{list.filter(([, , show = true]) => show).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
@@ -57,10 +57,9 @@ export default async function Page({ params, searchParams }: PageProps<'/admin/c
       </div>
       <div className="board">
         <section className="cap">
-          <div><span>Οδηγούν</span><b>{city ? n1(cabs.length) : '–'}</b><div className="split" aria-hidden="true"><i style={{ flex: usual }} /><i style={{ flex: extra }} /></div><small>{!city ? 'δεν ξέρουμε, όσο ο διακομιστής δεν απαντάει' : cabs.length ? `${n1(usual)} με δωρεάν άδεια · ${n1(extra)} με πάσο` : 'κανείς αυτή τη στιγμή'}</small></div>
-          <div><span>Δωρεάν άδειες</span><Licences city={id} now={licences} most={MOST} says={members ? 'δεν δίνει καμία, όσο είναι μόνο με πάσο' : !city ? '\u00a0' : (gives < licences ? `δίνει ${n1(gives)} τώρα, γιατί είναι πολλοί με πάσο · ` : '') + (usual >= gives ? 'όλες πιασμένες' : `${n1(gives - usual)} ελεύθερες`)} /></div>
-          <div><span>Στην ουρά</span><b>{city ? n1(city.waiting) : '–'}</b><small>{today.wait !== null ? `σήμερα περίμεναν γύρω στα ${long(today.wait * 60)}` : members ? 'όποιος έχει πάσο μπαίνει αμέσως' : 'κανείς δεν περίμενε σήμερα'}</small></div>
-          <div><span>Μπαίνουν τώρα</span><b>{city ? n1(city.offered) : '–'}</b></div>
+          <div><span>Οδηγούν</span><b>{city ? n1(cabs.length) : '–'}{city && !members && <small> από {n1(licences)}</small>}</b><div className="split" aria-hidden="true"><i style={{ flex: usual }} /><i style={{ flex: extra }} /><i style={{ flex: members ? 0 : Math.max(0, spare) }} /></div><small>{!city ? 'δεν ξέρουμε, όσο ο διακομιστής δεν απαντάει' : [`${n1(usual)} δωρεάν`, `${n1(extra)} με πάσο`, !members && (spare > 0 ? `${n1(spare)} ${spare === 1 ? 'ελεύθερη' : 'ελεύθερες'}` : 'όλες πιασμένες')].filter(Boolean).join(' · ')}</small></div>
+          <div><span>Άδειες συνολικά</span><Licences city={id} now={licences} most={MOST} says={members ? 'δεν μετράει τώρα που μπαίνουν μόνο με πάσο' : 'μαζί με όσους έχουν πάσο, που μπαίνουν πάντα'} /></div>
+          <div><span>Στην ουρά</span><b>{city ? n1(city.waiting) : '–'}</b><small>{city && city.offered > 0 && `${city.offered === 1 ? '1 παίρνει' : `${n1(city.offered)} παίρνουν`} άδεια τώρα · `}{today.wait !== null ? `σήμερα περίμεναν γύρω στα ${long(today.wait * 60)}` : members ? 'όποιος έχει πάσο μπαίνει αμέσως' : city?.waiting ? 'κανείς δεν έχει μπει από εκεί σήμερα' : 'κανείς δεν περίμενε σήμερα'}</small></div>
           {id === FIRST
             ? <div><span>Σήμερα</span><b>{n1(today.players)} <small>{today.players === 1 ? 'παίκτης' : 'παίκτες'}</small></b><small>{n1(today.rides)} κούρσες · {n1(Math.round(today.hours))} ώρες παιχνιδιού</small></div>
             : <div><span>Ποιος μπαίνει</span><Opening id={id} name={name} doors={is} members={members} /></div>}
@@ -69,8 +68,8 @@ export default async function Page({ params, searchParams }: PageProps<'/admin/c
         <section className="c8">
           <header><h2>{back === 1 ? 'Το τελευταίο 24ωρο' : `Οι τελευταίες ${back} μέρες`}</h2><span className="soft">στο πιο γεμάτο λεπτό κάθε {back === 1 ? 'τετάρτου' : back === 7 ? 'δίωρου' : 'εξάωρου'}</span><nav className="pick right" aria-label="Διάστημα">{BACK.map(([b, says]) => <Link key={b} href={to(b)} scroll={false} aria-current={b === back ? 'true' : undefined}>{says}</Link>)}</nav></header>
           <p className="lead">{most ? <>Οι πιο πολλοί μαζί, στον δρόμο και στην ουρά, ήταν <b>{n1(most.all)}, {when(most)}</b>.</> : 'Κανείς σε αυτό το διάστημα.'}</p>
-          <Key of={[...NAMES.map((n, i): [string, string] => [n, CROWD[i]]), ...(members ? [] : [['Δωρεάν άδειες τώρα', '', 'dash'] as [string, string, 'dash']])]} />
-          <Crowd list={crowd.list} when={when} ends={ticks} licences={members ? undefined : gives} />
+          <Key of={[...NAMES.map((n, i): [string, string] => [n, CROWD[i]]), ...(members ? [] : [['Άδειες συνολικά, τώρα', '', 'dash'] as [string, string, 'dash']])]} />
+          <Crowd list={crowd.list} when={when} ends={ticks} licences={members ? undefined : licences} />
           {(crowd.since === null || crowd.since > crowd.list[0].from) && <p className="under">Η πόλη μετράει την ουρά κάθε λεπτό {crowd.since === null ? 'μόλις πάρει αυτή την έκδοση' : `από ${at(crowd.since, { ...DAY, ...CLOCK })}`}. Για πριν φαίνονται μόνο όσοι τελικά μπήκαν, όχι όσοι βαρέθηκαν και έφυγαν.</p>}
         </section>
         <section className="c4">

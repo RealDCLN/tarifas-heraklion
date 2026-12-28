@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
+import { fresh } from '../lib/fresh';
 
 // a database of its own, in memory
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
@@ -19,8 +20,7 @@ async function driver(list: ({ ago: number } & Partial<typeof rides.$inferInsert
 }
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 
 test('the leaderboard gets what somebody was paid since six in the morning, and their last thirty rides', async () => {

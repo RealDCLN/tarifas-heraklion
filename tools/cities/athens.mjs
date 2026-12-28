@@ -1,5 +1,7 @@
 // Athens, for the tools that make its map: what no map data says, and what this city has that others do not. See index.mjs.
 import { SITE, inside } from '../../src/cities/athens/airfield-plan.js';
+import ground from './athens-ground.json' with { type: 'json' };
+import { AVENUES } from './athens-avenues.mjs';
 import * as G from '../geo.mjs';
 import { KOLONAKI, PLAKA, quarter } from '../../src/world/quarters.js';
 
@@ -77,15 +79,32 @@ export default {
   ],
   /** Streets known for their tall trees. */
   tall: /^(Αθηνάς|Σταδίου|Πανεπιστημίου|Ακαδημίας|Πατησίων|Βασιλίσσης (Σοφίας|Αμαλίας|Όλγας)|Βασιλέως Κωνσταντίνου|Αλεξάνδρας)$/,
-  /** Avenues with a guard rail down the middle (tools/dividers.mjs), by what the map calls them, and what stands there: red and white with palms (1), plain steel (0), or a hedge (16), where OpenStreetMap has one nearly all the way. */
+  /** Roads whose two ways go up on the same bridge, with room between them on the map (tools/bridges.mjs). */
+  joined: ['Περιφερειακή Δραπετσώνας'],
+  /** Streets of the south that are bridges from one end to the other, though nothing passes under most of them (tools/viaducts.mjs), by the place halfway along each: Ηετιώνεια Ακτή above the port of Piraeus, with its slip roads. Photographs show it. */
+  viaducts: [[-9500.6, 3489.3], [-9501.1, 3482], [-9863.4, 3578.1], [-9913.4, 3585], [-9847.8, 3584.4], [-9917.4, 3610.2], [-9912.8, 3592.6], [-9841.7, 3558.4]],
+  /** Tunnels that go through a hill (tools/tunnels.mjs), each way by itself: the places halfway along its streets, in the order in which one drives, and between which two places the road runs straight. Those of Κερατσίνι and Δραπετσώνα,
+      550 and 400 m long: Περιφέρεια Αττικής, technical data of its tunnels, 2020. */
+  tunnels: [
+    { streets: [[-10557.4, 2048.5], [-10729.5, 2432.1]], from: [-10606, 2083], to: [-10841, 2544] },
+    { streets: [[-10720.6, 2446.9], [-10636.7, 2135.6]], from: [-10842, 2560], to: [-10618, 2110] },
+    { streets: [[-10051.2, 3289], [-10091, 3088.4]], from: [-10048, 3341], to: [-10070, 3119] },
+    { streets: [[-10100.8, 3095], [-10063.8, 3292.1]], from: [-10081, 3119], to: [-10060, 3339] },
+  ],
+  /** Avenues with a guard rail down the middle (tools/dividers.mjs), by what the map calls them, and what stands there: red and white with palms (1), plain steel (0), a hedge (16), where OpenStreetMap or photographs have one nearly all the way, or a wall of concrete (32).
+      fits: only where the island is wide enough, so that the lanes stay where they are. bare: where on it nothing stands. */
   divided: [
     { name: /^Ανδρέα Συγγρού$/, kind: 1 },
     { name: /^(Λεωφόρος |Ακτή |Παλαιά |Παλαιά Λεωφόρος )?Ποσειδώνος$/, kind: 0 },
     { name: /^Βουλιαγμένης$/, kind: 0 },
     { name: /^Πειραιώς$/, kind: 0 },
+    { name: /^Περιφερειακή Δραπετσώνας$/, kind: 0 },
+    { name: /^Ηετιώνεια Ακτή$/, kind: 32, bare: (x) => x > -8800 }, // on the bridge and through the underpass, and steel from there to the church, as photographs show
+    { name: /^Ηετιώνεια Ακτή$/, kind: 0, bare: (x) => x < -8800 },
     { name: /^Αλίμου$/, kind: 16 },
     { name: /^Αμφιθέας$/, kind: 16 },
     { name: /^Ελευθερίας$/, kind: 16 },
+    { name: /^Αλεξάνδρας$/, kind: 16, fits: true, bare: (x) => x > 850 && x < 1000 }, // tiles and lamps there, as photographs show
     { name: /^$/, kind: 0, ramps: true }, // those where Συγγρού meets Ποσειδώνος (tools/delta.mjs)
   ],
   /** Cinemas under the open sky: they play in summer only. The map does not say which ones these are. */
@@ -100,6 +119,9 @@ export default {
   },
   /** What is painted in the bus lanes. */
   buses: 'ΟΑΣΑ',
+  /** How streets are marked and paved, for tools/lines.mjs. ground: what photographs of measured corners show of each arm: [street, x and z of the corner, { paving, guide: the strip for the blind, middle: the middle line, wear from 0 to 2,
+      kerb: the side with a yellow line, island: a middle strip with a yellow kerb, edge: what stands along the kerb }], only what could be told for certain. avenues: what holds for a whole one. */
+  ground, avenues: AVENUES,
   metro: {
     /** Lines of every station, for the coloured stripe on its sign. Those not named are on line 2. */
     lines: {
@@ -171,6 +193,19 @@ export default {
     [2067, 10638, 'Ανδρέα Παπανδρέου'], [-5762, 3407, 'Εθνάρχου Μακαρίου'], [826, 4542, 'Βουλιαγμένης'], [-1394, 1577, 'Ν. Π. Δημητρακοπούλου'], [-2113, 4742, 'Λέσβου'],
     [-2284, -4819, 'Αγίου Φανουρίου'], [-2270, -4850, 'Αγίου Φανουρίου'], [-152, 7574, 'Αλίμου'], [-1778, -972, 'Κωνσταντινουπόλεως'], [3410, -2983, 'Κηφισίας'],
     [854, 6712, 'Βουλιαγμένης'], [-117, 944, 'Βουλιαγμένης'], [-7680, 3039, 'Αλιπέδου'],
+    [-953, 7591, 'Αλίμου'], [-367, -5889, 'Στρατηγού Μακρυγιάννη'], // found later in the same way: waits of over a minute 406 -> 117 in ten evenings and mornings, 15 % more cars
+    [854, 5337, 'Βουλιαγμένης'], [-6455, 3490, 'Τζαβέλλα'], [-1467, 2865, 'Εφέσου'], [-1448, 2880, 'Ελευθερίου Βενιζέλου'], [-1434, 2880, 'Εφέσου'], [-1443, 2856, 'Ελευθερίου Βενιζέλου'],
+    [4542, -2768, 'Μεσογείων'], [-8438, 1201, 'Τζαβέλλα'], [-327, -5608, ''], // six more junctions of 40, checked in the same way: 1086 -> 477, and waits of over two minutes 188 -> 3
+    [-312, -1743, 'Πατησίων'], [-288, -1767, ''], [-7380, 3012, 'Δημοσθένους Ομηρίδου Σκυλίτση'], [-708, -1533, 'Αχαρνών'], [1088, 1092, 'Αλκέτου'], // where drivers of the game stood for minutes on 27 Dec 2026: 1259 -> 508, over two minutes 243 -> 51, and 13 % more cars
+    [867, 6685, 'Ανεξαρτησίας'], // the junction of Βουλιαγμένης that was still the worst of all: 431 -> 303, over two minutes 68 -> 40, 8 % more cars
+    [976, -60, 'Βασιλίσσης Σοφίας'], [971, -35, 'Ριζάρη'], [937, -44, 'Βασιλίσσης Σοφίας'], [-25, -2794, 'Φωκίωνος Νέγρη'], [-741, 2109, 'Ρουμπέση'], // where drivers stood on the evening of 27 Dec: 570 -> 299 in ten hours of the day, over two minutes 70 -> 11
+  ],
+  /** Where the real lanes of OpenStreetMap have been looked at one by one (x, z, how far around): tools/lanes.mjs. Without this: everywhere. */
+  lanes: [[-124, 926, 60]],
+  /** Junctions where some turn off by an arrow of their own: seconds of a whole round, and all their streets: name, where its first car waits, when it is green, and when those who turn left are.
+      OpenStreetMap knows the lanes and not the seconds: these are those of the traffic model with the fewest waits. */
+  turns: [
+    { round: 74, streets: [['Αρδηττού', -107, 917, [0, 39], [0, 12]], ['Καλλιρόης', -139, 932, [17, 39]], ['Αθανάσιου Διάκου', -132, 901, [44, 69]], ['Βουλιαγμένης', -117, 944, [44, 69]]] },
   ],
   wild: {
     suburbs: -4800, // west of this are Piraeus and its workshops, where a small empty place is a yard

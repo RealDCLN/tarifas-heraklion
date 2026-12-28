@@ -1,10 +1,12 @@
 // The menu of the game. In the street one button opens it, and Esc, and the cab stands meanwhile. On the first page it is behind «Ρυθμίσεις», with less in it.
 // Whatever one sets once and then forgets belongs here and not over the street: there stands only what one needs while driving.
+import { hand } from '../cab/gears.js';
 import { driver } from '../game/driver.js';
 import { el, keyList } from './bits.js';
 import { keybinds } from './keybinds.js';
 import { keybindsPanel } from './keybinds-panel.js';
 import { plainOne, ticket } from './pay.js';
+import { HOW, wheel } from './wheel.js';
 import { CAN, turn, whole } from './whole.js';
 
 const BEAT = 500; // milliseconds between two looks at what may have changed: the pictures a second, or a switch that has a key as well
@@ -42,6 +44,14 @@ function who(hud) {
   return e;
 }
 
+/** Whether they change gears by hand (cab/gears.js), with a line that says how, as soon as it is on. */
+function gears(hud, tell) {
+  const e = el('div', 'gears-part'), b = toggle({ name: 'Χειροκίνητες ταχύτητες', now: () => hand.on, turn: () => hud.onGears?.((hand.on = !hand.on)) }, tell), how = el('div', '', HOW), was = b.tell;
+  b.tell = () => (was(), (how.hidden = !hand.on));
+  e.append(b, how);
+  return [e, b];
+}
+
 export class Options {
   constructor(hud) {
     this.hud = hud;
@@ -50,20 +60,27 @@ export class Options {
   switches() {
     return [];
   }
-  /** sheets: where it opens (sheet.js), out of the button `from`. street: what there is only at the wheel (game/shop.js), or nothing on the first page: can: what the server says to whoever could have a pass, shop(from): the page about it, news(from): what is new, unread: and they have not read it, top(from): the leaderboard, once the city has said who is on it, home(): back to the first page. */
-  show(sheets, from, street) {
+  /** sheets: where it opens (sheet.js), out of the button `from`. street: what there is only at the wheel (game/shop.js), or nothing on the first page: can: what the server says to whoever could have a pass, shop(from): the page about it, career(from): what they have done so far, news(from): what is new, unread: and they have not read it, top(from): the leaderboard, once the city has said who is on it, home(): back to the first page. */
+  show(sheets, from, street, move = street?.move) {
     const { hud } = this, e = sheets.show('options', from, `<div class="page"><h2>${street ? 'Μενού' : 'Ρυθμίσεις'}</h2></div>`), page = e.querySelector('.page');
     const full = CAN && { name: 'Πλήρης οθόνη', key: () => keybinds.label('fullscreen'), now: whole, turn: () => (hud.onUse?.('full screen'), void turn()) };
     const tell = () => (graphics.isConnected && hud.graphics.tell(graphics), all.forEach((b) => b.tell()));
-    const graphics = hud.graphics.part(!!street, () => sheets.back()), all = [full, ...(street ? this.switches() : [])].filter(Boolean).map((s) => toggle(s, tell));
+    const graphics = hud.graphics.part(!!street, () => sheets.back()), all = [full, ...(street ? this.switches() : [])].filter(Boolean).map((s) => toggle(s, tell)), [shift, by] = gears(hud, tell), { pad } = hud;
     const keys = keybindsPanel();
-    page.append(graphics, ...all, ...(street?.top ? [leads('Κατάταξη', street.top)] : []), ...(street ? [this.news(street)] : []), who(hud), keys);
+    page.append(graphics, ...all, shift, ...(pad?.any ? [leads('Κουμπιά και πεντάλ της τιμονιέρας', (b) => this.wheel(sheets, b, pad, street))] : []), ...(street?.career ? [leads('Η καριέρα σας', street.career)] : []), ...(street?.top ? [leads('Κατάταξη', street.top)] : []), ...(street ? [this.news(street)] : []), leads('Συνέχεια σε άλλη συσκευή', move), who(hud), keys);
     if (street) this.road(e, page, street);
+    all.push(by);
     tell();
     const beat = setInterval(tell, BEAT), stop = new AbortController();
     document.addEventListener('fullscreenchange', tell, { signal: stop.signal });
     sheets.gone = () => (clearInterval(beat), stop.abort(), keys.close());
     return e;
+  }
+  /** Which pedal and which button is which, for whoever has a steering wheel, or wants something else on a controller. */
+  wheel(sheets, from, pad, street) {
+    const e = wheel(sheets, from, pad, (is) => this.hud.onWheel?.(is));
+    if (street) e.querySelector('.back').lastChild.textContent = 'Πίσω στο ταξί';
+    e.tabIndex = -1, (e.style.outline = 'none'), e.focus({ preventScroll: true }); // as in game/shop.js: the space bar is not for «Πίσω»
   }
   /** One line for what is new in the game, with a mark as long as they have not read it. */
   news({ news, unread }) {
@@ -79,6 +96,6 @@ export class Options {
     }
     const b = el('button', 'home', 'Αρχική σελίδα');
     b.onclick = home;
-    page.append(b, el('p', 'small', 'Η βάρδια σας μένει. Αν αργήσετε, ίσως βρείτε ουρά.'));
+    page.append(b, el('p', 'small', 'Η βάρδια, τα λεφτά και τα αστέρια σας μένουν. Αν αργήσετε, ίσως βρείτε ουρά.'));
   }
 }

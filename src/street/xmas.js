@@ -208,7 +208,7 @@ export class Xmas {
     const { nav, city } = this, o = c.group.position;
     for (const m of d.group.children) {
       if (!m.isInstancedMesh || m.geometry !== city.lamp.metal) continue;
-      const M = m.instanceMatrix.array;
+      const M = m.userData.src ?? m.instanceMatrix.array;
       for (let k = 0, n = 0; k < M.length; k += 16) {
         yield;
         if (bag.gone) return;

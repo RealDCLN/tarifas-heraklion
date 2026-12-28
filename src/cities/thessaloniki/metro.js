@@ -10,6 +10,7 @@ export default {
   sea: [0, 118, 44, 128, 74, 168, 78, 212, 104, 256, 0, 256],
   map: [[2, 24, 66, 62, 90, 92, 104, 122, 118, 142, 140, 138, 172, 128, 206, 146, 240], [1, 24, 60, 62, 84, 92, 98, 124, 112, 146, 134, 172, 152]],
   ends: [],
+  strike: ['48ΩΡΗ ΑΠΕΡΓΙΑ', 'ΧΩΡΙΣ ΟΔΗΓΟ, ΜΕ ΑΙΤΗΜΑΤΑ'], // the trains drive themselves
   build: 'glass', glass: [], stars: [],
   /** A tall sign in place of the round one, a glass roof over the stairs, and where the signs stand: at the kerb, where drivers see them. */
   sign, roof, posts,

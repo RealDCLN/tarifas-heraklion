@@ -322,6 +322,7 @@ export async function addMetro(scene, city, mats, nav) {
   const works = new Works(scene, mat, glass);
   place(works, S, rail, H, nav, { rocks: city.rocks, glows: city.dressing.glows });
   works.trains = new Trains(scene, buildMaterial(mats, S.map, true), S.cell, rail.open, H);
+  const middle = (works.stations = rail.stations); // for the strike (src/street/walkout.js)
   let south = null;
   /** The southern suburbs are here (../south.js), and the tracks of the tram there: their stations. */
   works.join = (rail) => {
@@ -330,6 +331,7 @@ export async function addMetro(scene, city, mats, nav) {
       place((south = new Works(scene, buildMaterial(mats, S.map), glass)), S, rail, H, nav, city.south);
       city.version++;
     }
+    works.stations = [...middle, ...rail.stations];
     city.lods.push(south);
   };
   /** And they are gone. */
@@ -337,6 +339,7 @@ export async function addMetro(scene, city, mats, nav) {
     if (!city.lods.includes(south)) return;
     city.lods.splice(city.lods.indexOf(south), 1);
     south.clear();
+    works.stations = middle;
   };
   return works;
 }

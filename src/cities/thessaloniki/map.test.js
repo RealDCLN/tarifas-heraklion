@@ -27,6 +27,12 @@ test('guard rails, arrows and forbidden turns belong to the streets as they are'
   assert.deepEqual(OVER, over(nav).out);
   for (const [st, at] of MARKS) assert.equal(mark(nav, st), at, 'CITY_ID=thessaloniki node tools/bans.mjs');
 });
+test('no cable goes through a bridge, where it would lie on the road up there', only, async () => {
+  const [{ bridged }, { read: cables }] = await Promise.all([import('../../../tools/poles.mjs'), import('../../world/poles.js')]), nav = everything(), { buffer } = Uint8Array.from(readFileSync(new URL('./poles.bin', import.meta.url)));
+  const all = [...cables(buffer).values()].flat().filter((p) => p.next);
+  assert.ok(all.length > 9000, `${all.length}`);
+  assert.deepEqual(all.filter((p) => bridged(nav, [p.x, p.z], p.next)).map((p) => [p.x, p.z]), [], 'CITY_ID=thessaloniki node tools/poles.mjs');
+});
 test('nobody waits for a light that is not there', only, async () => {
   const { lit } = await import('../../../tools/whole.mjs'), groups = new Set(everything().stops.map((s) => s.cl));
   assert.ok(groups.size > 300, `${groups.size}`), assert.deepEqual([...groups.difference(lit())], [], 'CITY_ID=thessaloniki node tools/relight.mjs');

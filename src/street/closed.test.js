@@ -83,6 +83,7 @@ test('a market comes and goes in its time and leaves nothing behind', () => {
   for (let t = o.set; t < o.full + 2000; t += 100) at(t);
   assert.ok(n(/stall|fine/) > 30 && n(/barrier/) >= 2);
   for (let t = o.pack; t < o.open; t += 100) at(t);
+  (car.h += Math.PI), at(o.open - 50); // whoever was still in sight goes when nobody looks
   assert.equal(n(/stall|fine|van|barrier|trolley/), 0, 'stalls among the cars');
   assert.ok(n(/leaves/) > 5);
   for (let t = o.open; t < o.clean + 1000; t += 100) at(t);

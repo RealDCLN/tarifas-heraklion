@@ -12,6 +12,10 @@ export const CLOCK = { hour: '2-digit', minute: '2-digit', hour12: false } as co
 /** How far back the pages of numbers can go, in days. 1 is the last 24 hours up to this minute, by the hour (lib/period.ts). */
 export const SPANS = [1, 7, 14, 30, 90];
 export const span = (days: number) => (days === 1 ? '24 ώρες' : `${days} μέρες`);
+/** Until this time of day. Never torn apart at the end of a line. */
+export const upTo = () => `ως\u00a0τις\u00a0${at(Date.now(), CLOCK)}`;
+/** A number of the days before these. They end at this time of day too (lib/period.ts), as 24 hours do anyway. */
+export const prior = (days: number, n: string) => `πριν ${n}${days === 1 ? '' : `, ${upTo()}`}`;
 /** What a chart of these days, or of the last 24 hours, says of each column (at) and writes under them (ends). */
 export function along(list: { day: string }[]): { at: string[]; ends: string[] } {
   if (!list[0]?.day.includes(' ')) return { at: list.map((d) => dayName(d.day)), ends: list.map((d) => dayName(d.day).split(' ').slice(0, 2).join(' ')) };
@@ -30,3 +34,5 @@ export function long(seconds: number): string {
 export const ago = (ms: number) => (ms < 60_000 ? 'λίγα δευτερόλεπτα' : long(ms / 1000));
 /** Who may speak on the drivers' wireless in a city (lib/settings.ts), as its switch says it, from everybody to nobody. */
 export const MODE: Record<Mode, string> = { open: 'Ανοιχτός', paid: 'Μόνο όσοι πλήρωσαν', closed: 'Κλειστός' };
+/** What each channel of the wireless is for, in a word, as the drivers read it when they point at the switch (src/game/wireless.js). */
+export const CHANNEL = { 1: 'Δουλειά', 2: 'Κουβέντα' } as const;

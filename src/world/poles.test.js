@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { packed, rows, squares, standing, DOOR, NEXT, REACH } from '../../tools/poles.mjs';
+import { bridged, packed, rows, squares, standing, DOOR, NEXT, REACH } from '../../tools/poles.mjs';
 import { everything } from '../../tools/dividers.mjs';
 import { pointInRing } from '../../tools/geo.mjs';
 import { onStreet } from '../game/decks.js';
@@ -13,7 +13,7 @@ const file = fs.readFileSync(new URL('../cities/athens/poles.bin', import.meta.u
 
 test('the poles belong to the map as it is: if not, run tools/poles.mjs again', () => {
   const list = new Int16Array(buf);
-  assert.ok(Buffer.from(Int16Array.from(rows(nav, standing(nav)).flatMap(packed)).buffer).equals(file), 'run node tools/poles.mjs');
+  assert.ok(Buffer.from(Int16Array.from(rows(nav, stand).flatMap(packed)).buffer).equals(file), 'run node tools/poles.mjs');
   assert.ok(wood.length > 40000 && wood.length < 60000, `${wood.length}`);
   assert.equal(wood.filter(({ x, z }) => Math.hypot(x, z) < 1000 || [KOLONAKI, PLAKA].includes(quarter(x, z))).length, 0, 'none where the cables lie under the street');
   const own = [...squares(list)].flatMap(([k, row]) => [...read(Int16Array.from(row).buffer).values()].flat().filter((p) => p.r && block(p.x, p.z) === k));
@@ -30,6 +30,10 @@ test('they stand at the kerb, look at their street, and no cable is too long', (
     if (next) { const l = Math.hypot(next[0] - x, next[1] - z); assert.ok(l > NEXT && l <= REACH + 0.2, `${l} m`); }
   }
   assert.ok(away < 9, `${away} look away`);
+});
+
+test('no cable goes through a bridge, where it would lie on the road up there', () => {
+  assert.deepEqual(all.filter((p) => p.next && bridged(nav, [p.x, p.z], p.next)).map((p) => [p.x, p.z]), []);
 });
 
 test('none stands before a front door, in a house or through a balcony', () => {
@@ -58,6 +62,10 @@ test('cables hang clear of lorries, go to a few houses, and a piece without its 
   }
   assert.ok(few.W.length < phone.W.length / 2 && phone.W.length < fine.W.length, `${few.W.length} ${phone.W.length} ${fine.W.length}`);
   assert.ok(few.n <= 6 && few.n <= phone.n && phone.n < fine.n, `${few.n} ${phone.n} ${fine.n}`);
+  // where a pole was taken away, the cables of its row go on
+  again.fell(0, 0, (x) => x === 43);
+  const less = draw(false, true);
+  assert.equal(again.polesIn(0, 0).length, 2), assert.ok(less.n < few.n), assert.equal(less.W.length, few.W.length);
 });
 
 test('on roofs that wait the columns stand within the walls, seldom in the centre, and phones have few', () => {

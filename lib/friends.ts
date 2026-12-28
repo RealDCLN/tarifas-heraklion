@@ -9,6 +9,7 @@ import { link, make, read, shown } from './codes';
 import { db, rows } from './db';
 import { count, sign, today } from './guard';
 import { alone } from './hours';
+import { went } from './moves';
 import { counted, period } from './period';
 import { current, settled } from './settings';
 import { SITE } from './site';
@@ -31,7 +32,7 @@ export async function invite(player: string, h?: Headers): Promise<Mine | null> 
   const d = await db(), had = async () => (await d.select().from(invites).where(eq(invites.playerId, player)))[0], mark = h ? device(h) : null;
   let mine = await had();
   if (!mine) {
-    if ((await current()).friends !== 'on') return null;
+    if ((await current()).friends !== 'on' || (await went(player))) return null; // theirs is on the device to which they have gone, and there is one pass for each
     for (let i = 0; i < 5 && !mine; i++) mine = (await d.insert(invites).values({ code: make(SIGNS), playerId: player, key: randomBytes(15).toString('base64url'), device: mark }).onConflictDoNothing().returning())[0] ?? (await had()); // somebody may have that code, or they asked twice in the same moment
     if (!mine) throw new Error('no code');
     await count({ 'friends:link': 1 });

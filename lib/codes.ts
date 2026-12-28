@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { and, desc, eq, getTableColumns, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { passes } from '../db/schema';
 import { db, rows } from './db';
-import { FINER, alone, lay, own, put, row } from './hours';
+import { FINER, MOVED, alone, lay, own, put, row } from './hours';
 import { KINDS, SPANS, type Kind } from './kinds';
 import { answer, kept } from './money';
 import { SITE } from './site';
@@ -45,8 +45,8 @@ export async function allow(id: string, to: boolean): Promise<boolean> {
 /** For good. Only one that nobody has typed in, or whose time is over: until then a browser may hold it, and the city asks us which are taken back. */
 export const drop = async (id: string) => (await (await db()).delete(passes).where(and(eq(passes.id, id), ne(passes.kind, 'paid'), or(isNull(passes.until), lt(passes.until, sql`now()`)))).returning({ id: passes.id })).length > 0;
 
-export type Code = { id: string; code: string | null; kind: Kind; fine: boolean; name: string | null; hours: number; cents: number; player: string | null; at: Date; until: Date | null; said: number; cost: number; profit: number; is: 'new' | 'good' | 'over' | 'gone' };
-/** All that are good or could still be, and of the others the last ones. The newest first. said: answers of passengers so far. cost: what these answers took, in euros, at what an answer costs these days (lib/money.ts). profit: what is kept of the price after VAT and Stripe, without that cost; one that nobody paid for, or whose money went back, keeps nothing. Both are estimates. only: those of one kind alone, so that the last ones are the last of that kind, not what is left of the last of all. */
+export type Code = { id: string; code: string | null; kind: Kind; fine: boolean; name: string | null; hours: number; cents: number; player: string | null; at: Date; until: Date | null; moved: number; most: number; said: number; cost: number; profit: number; is: 'new' | 'good' | 'over' | 'gone' };
+/** All that are good or could still be, and of the others the last ones. The newest first. moved: how often it has gone to another browser by its code, since 27 December 2026, and most: on one day. said: answers of passengers so far. cost: what these answers took, in euros, at what an answer costs these days (lib/money.ts). profit: what is kept of the price after VAT and Stripe, without that cost; one that nobody paid for, or whose money went back, keeps nothing. Both are estimates. only: those of one kind alone, so that the last ones are the last of that kind, not what is left of the last of all. */
 export async function everyCode(most = 500, only?: Kind): Promise<Code[]> {
   const d = await db(), order = [desc(passes.createdAt), desc(passes.id)], those = only && eq(passes.kind, only), last = d.select({ id: passes.id }).from(passes).where(those).orderBy(...order).limit(most);
   return priced(await d.select({ ...getTableColumns(passes), fine: FINER }).from(passes).where(and(those, or(isNull(passes.until), gt(passes.until, sql`now()`), inArray(passes.id, last)))).orderBy(...order), answer());
@@ -57,11 +57,15 @@ export const owned = async (player: string, each: Promise<number | null> = answe
 /** With the answers that each had, what these cost and what is left of its price. */
 async function priced(list: (Omit<typeof passes.$inferSelect, 'fine'> & { fine: boolean })[], price: Promise<number | null>): Promise<Code[]> {
   const pots = list.flatMap((p) => [`paid:${p.id}:turn`, `friend:${p.id}:turn`]);
-  const [used, each] = await Promise.all([pots.length ? rows<{ key: string; n: number }>(sql`select key, sum(n)::int as n from usage where ${inArray(sql`key`, pots)} group by key`) : [], price]), said = new Map(used.map((u) => [u.key.split(':')[1], u.n]));
+  const [went, used, each] = await Promise.all([
+    pots.length ? rows<{ key: string; n: number; most: number }>(sql`select key, sum(n)::int as n, max(n)::int as most from usage where ${inArray(sql`key`, list.map((p) => MOVED + p.id))} group by key`) : [],
+    pots.length ? rows<{ key: string; n: number }>(sql`select key, sum(n)::int as n from usage where ${inArray(sql`key`, pots)} group by key`) : [],
+    price,
+  ]), moves = new Map(went.map((u) => [u.key.slice(MOVED.length), u])), said = new Map(used.map((u) => [u.key.split(':')[1], u.n]));
   return list.map((p) => {
     const n = said.get(p.id) || 0, cost = n * (each || 0);
     return {
-      id: p.id, code: p.code, kind: p.kind as Kind, fine: p.fine, name: p.name, hours: p.hours, cents: p.cents, player: p.playerId, at: p.createdAt, until: p.until, said: n, cost, profit: (p.kind === 'paid' && !p.refundedAt ? kept(p.cents) : 0) - cost,
+      id: p.id, code: p.code, kind: p.kind as Kind, fine: p.fine, name: p.name, hours: p.hours, cents: p.cents, player: p.playerId, at: p.createdAt, until: p.until, moved: moves.get(p.id)?.n || 0, most: moves.get(p.id)?.most || 0, said: n, cost, profit: (p.kind === 'paid' && !p.refundedAt ? kept(p.cents) : 0) - cost,
       is: p.refundedAt ? 'gone' : !p.until ? 'new' : +p.until > Date.now() ? 'good' : 'over',
     };
   });

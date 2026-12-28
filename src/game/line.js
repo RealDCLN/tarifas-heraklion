@@ -30,9 +30,10 @@ export function identify() {
 }
 
 export class Line {
-  /** hear(m): everything the city says, and { t: 'up' } and { t: 'down' }. bytes(b): what it sends that is not words. what: 'join', or 'listen' for somebody who stays outside. city: that of the page, and the first one on a page that is in none, like /admin. */
-  constructor(hear, bytes, what = 'join', city = CITY.id) {
+  /** hear(m): everything the city says, and { t: 'up' } and { t: 'down' }. bytes(b): what it sends that is not words. what: 'join', or 'listen' for somebody who stays outside. city: that of the page, and the first one on a page that is in none, like /admin. n: which channel of the wireless, for whoever stays outside. */
+  constructor(hear, bytes, what = 'join', city = CITY.id, n = 1) {
     this.what = what;
+    this.n = n;
     this.city = city;
     this.hear = hear;
     this.bytes = bytes;
@@ -130,7 +131,7 @@ export class Line {
       this.heard = performance.now();
       this.tries = 0;
       this.shown = !!(this.paid || this.first);
-      this.say({ t: this.what, ticket: this.ticket, paid: this.paid, first: this.first, near: true, stands: true, top: true }); // near: we know that a list of cabs may be only those nearby. stands: and what to do at a taxi rank. top: and with the leaderboard
+      this.say({ t: this.what, ...(this.n > 1 && { n: this.n }), ticket: this.ticket, paid: this.paid, first: this.first, near: true, stands: true, top: true }); // near: we know that a list of cabs may be only those nearby. stands: and what to do at a taxi rank. top: and with the leaderboard
       const { kept } = this;
       this.kept = null;
       this.hear({ t: 'up' });

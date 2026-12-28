@@ -216,6 +216,7 @@ const causes = ['για το τέταρτο πόδι της Χαλκιδικής
 
 /** The one at the grill, and what passengers say to the smell, where they differ from src/game/souvlaki.js. */
 const snack = {
+  bougatsa: true, // here there is one with cheese as well, and nobody calls that a cheese pie (src/game/bougatsa.js)
   say: {
     souvlaki: ['Σάντουιτς γύρο, απ’ όλα; Τέσσερα ευρώ.'],
     souvlaki_sold: ['Μουστάρδα, κέτσαπ, πατάτα. Τζατζίκι θα βρείτε στην Αθήνα.'],
@@ -256,10 +257,10 @@ const shops = {
   // Άνω Πόλη
   upper: [['ΚΑΦΕΝΕΙΟ|ΤΑΒΕΡΝΑ|ΟΥΖΕΡΙ', 'με θέα, αν ανεβήκατε'], ['ΠΑΝΤΟΠΩΛΕΙΟ|ΨΙΛΙΚΑ', 'φέρνουμε και σπίτι, αργά'], ['ΦΟΥΡΝΟΣ|ΑΡΤΟΠΟΙΕΙΟ', '']],
   // everywhere
-  all: [['ΜΠΟΥΓΑΤΣΑ|ΜΠΟΥΓΑΤΣΑΤΖΙΔΙΚΟ', 'κρέμα · τυρί · κιμάς'], ['ΤΡΙΓΩΝΑ|ΣΙΡΟΠΙΑΣΤΑ|ΖΑΧΑΡΟΠΛΑΣΤΕΙΟ', 'και τετράγωνα, δεν τα ζητάει κανείς'], ['ΚΟΥΛΟΥΡΙΑ|ΚΟΥΛΟΥΡΟΠΩΛΕΙΟ', 'σκέτο κουλούρι'], ['ΣΑΝΤΟΥΪΤΣ|ΓΥΡΟΣ|ΣΟΥΒΛΑΚΙΑ', 'καλαμάκι δίνουμε με τον καφέ']],
+  all: [['ΤΡΙΓΩΝΑ|ΣΙΡΟΠΙΑΣΤΑ|ΖΑΧΑΡΟΠΛΑΣΤΕΙΟ', 'και τετράγωνα, δεν τα ζητάει κανείς'], ['ΚΟΥΛΟΥΡΙΑ|ΚΟΥΛΟΥΡΟΠΩΛΕΙΟ', 'σκέτο κουλούρι'], ['ΣΑΝΤΟΥΪΤΣ|ΓΥΡΟΣ|ΣΟΥΒΛΑΚΙΑ', 'καλαμάκι δίνουμε με τον καφέ']],
 };
 
-/** For the shelters, as in src/world/posters.js: what they would say. The pictures are still to be drawn. */
+/** For the shelters: what they say. All but the tunnel are drawn, in posters.js. */
 const posters = [
   { id: 'th-olympus', big: 'ΟΛΥΜΠΟΣ', text: 'Σήμερα: φαίνεται', small: 'Δελτίο ορατότητας. Για τους θεούς δεν δεσμευόμαστε.' },
   { id: 'th-leg', big: 'ΤΟ ΤΕΤΑΡΤΟ ΠΟΔΙ', text: 'Οικόπεδα στη Χαλκιδική, εκεί που δεν ψάξατε', small: 'Το ακριβές σημείο μετά την προκαταβολή.' },
@@ -277,7 +278,7 @@ const radio = [
   { name: 'ROCK RADIO', fm: '104.7', url: 'https://s9.yesstreaming.net:2199/proxy/anyhowmo/stream' },
   { name: 'IMAGINE', fm: '89.7', url: 'https://imagine897.radioca.st/stream' },
   { name: 'LIBERO', fm: '107.4', url: 'https://radio.libero.fm:10750/live' },
-  'ΔΕΥΤΕΡΟ', 'KOSMOS', 'ΤΡΙΤΟ', 'ZEPPELIN', 'ΕΡΑ ΣΠΟΡ', 'ΚΑΣΕΤΑ',
+  'ΔΕΥΤΕΡΟ', 'KOSMOS', 'ΤΡΙΤΟ', 'ZEPPELIN', 'ΕΡΑ ΣΠΟΡ', 'ME GUSTA', 'LAKKA SOULI', 'MUST X', 'ΚΑΣΕΤΑ',
 ];
 
 /** Where passengers want to go: [as they say it, in English, the street where a cab stops, how it is found on the map if not by its name]. Where that is in metres, the map says (tools/known.mjs does it for Athens).

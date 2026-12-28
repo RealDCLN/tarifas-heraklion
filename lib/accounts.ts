@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { asc, eq, lt, sql } from 'drizzle-orm';
 import { accounts, links } from '../db/schema';
-import { type Me, type Role, SLOWLY, closed, eager, lock, quarterly } from './admin';
+import { type Me, type Role, SLOWLY, closed, eager, lock, opens, quarterly } from './admin';
 import { db, rows } from './db';
 import { count, enough, tally } from './guard';
 import { FAINT, type Letter, button, carry, mails, mute, para, sheet } from './letters';
@@ -70,7 +70,7 @@ export const able = () => mails() || process.env.NODE_ENV !== 'production';
 /** Somebody at the login page wants a link. Says only what is true for everybody: whether there is such an account they find out in their mail. known: the account that was in from this browser before (known() in lib/admin.ts). later: the letter goes once they have their answer, so not even the time it takes says anything. */
 export async function ask(text: string, known: string | null, from: Headers, later: (work: () => Promise<unknown>) => void): Promise<Told> {
   const email = address(text);
-  if (closed() || !able()) return { error: 'Από εδώ δεν φεύγουν email. Μπείτε με τον κωδικό.' };
+  if (closed() || !able()) return { error: `Από εδώ δεν φεύγουν email.${(await opens()) ? ' Μπείτε με τον κωδικό.' : ''}` };
   if (!email) return { error: 'Αυτή δεν είναι διεύθυνση email.' };
   if (await eager(from)) return { error: SLOWLY };
   later(async () => {

@@ -22,12 +22,13 @@ export function Look({ look, kinds }: { look: Asked; kinds: [key: string, name: 
   );
 }
 
-/** The hours that are kept, as high as so much was said: a press goes there. since: when the first piece of it began, each is so many milliseconds long. look: what is shown now, and so what these are counts of. */
-export function Tape({ since, each, lines, look }: { since: number; each: number; lines: number[]; look: Asked }) {
+/** The hours that are kept, as high as so much was said: a press goes there. since: when the first piece of it began, each is so many milliseconds long. two: how many of the lines were said on the second channel, which stand on top of the others. look: what is shown now, and so what these are counts of. */
+export function Tape({ since, each, lines, two, look }: { since: number; each: number; lines: number[]; two: number[]; look: Asked }) {
   const router = useRouter(), [over, point] = useState<number | null>(null), [busy, go] = useTransition(), n = lines.length, top = Math.max(...lines, 1), then = +look.at ? Math.floor((+look.at - since) / each) : -1;
   const spot = (e: React.PointerEvent) => { const r = e.currentTarget.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width) * n))); };
   const open = (i: number) => go(() => router.push(to({ ...look, at: i === n - 1 ? 0 : since + i * each }), { scroll: false })), from = (i: number) => since + i * each, hour = (i: number) => say(from(i), CLOCK);
-  const says = (i: number) => (i === n - 1 ? 'Τώρα' : `${say(from(i), { weekday: 'long', ...CLOCK })} · ${lines[i] === 1 ? '1 γραμμή' : `${n1(lines[i])} γραμμές`}`), shape = (list: [number, number][]) => list.map(([v, i]) => (v ? `M${i + 0.12} 40v-${(2 + (v / top) * 38).toFixed(1)}h.76V40z` : '')).join('');
+  const says = (i: number) => (i === n - 1 ? 'Τώρα' : `${say(from(i), { weekday: 'long', ...CLOCK })} · ${lines[i] === 1 ? '1 γραμμή' : `${n1(lines[i])} γραμμές`}${two[i] && two[i] < lines[i] ? `, ${n1(two[i])} στο 2` : ''}`), shape = (list: [number, number][]) => list.map(([v, i]) => (v ? `M${i + 0.12} 40v-${(2 + (v / top) * 38).toFixed(1)}h.76V40z` : '')).join('');
+  const above = two.map((v, i) => (v ? `M${i + 0.12} ${(38 - (lines[i] / top) * 38).toFixed(1)}h.76v${((v / top) * 38 + (v === lines[i] ? 2 : 0)).toFixed(1)}h-.76z` : '')).join('');
   const at = over ?? (then >= 0 ? then : n - 1), ends = lines.flatMap((_, i) => (/^(00|06|12|18):00$/.test(hour(i)) ? [i] : []));
   return (
     <div
@@ -35,7 +36,7 @@ export function Tape({ since, each, lines, look }: { since: number; each: number
       onPointerMove={(e) => point(spot(e))} onPointerDown={(e) => point(spot(e))} onPointerLeave={() => point(null)} onPointerCancel={() => point(null)} onClick={(e) => open(spot(e as unknown as React.PointerEvent))} onBlur={() => point(null)}
       onKeyDown={(e) => { const step = { ArrowLeft: -1, ArrowRight: 1, PageDown: -4, PageUp: 4 }[e.key]; if (step) e.preventDefault(), point(Math.max(0, Math.min(n - 1, at + step))); else if (e.key === 'Enter') open(at); }}
     >
-      <svg viewBox={`0 0 ${n} 40`} preserveAspectRatio="none" aria-hidden="true"><path d={shape(lines.map((v, i) => [v, i]))} />{over !== null && <path className="over" d={shape([[Math.max(lines[over], 0.01), over]])} />}</svg>
+      <svg viewBox={`0 0 ${n} 40`} preserveAspectRatio="none" aria-hidden="true"><path d={shape(lines.map((v, i) => [v, i]))} /><path className="two" d={above} />{over !== null && <path className="over" d={shape([[Math.max(lines[over], 0.01), over]])} />}</svg>
       {then >= 0 && <i className="then" style={{ left: `${((then + 0.5) / n) * 100}%` }} />}
       {over !== null && <b style={{ '--at': (over + 0.5) / n } as React.CSSProperties}>{says(over)}</b>}
       <div aria-hidden="true">{ends.map((i) => <span key={i} data-day={hour(i) === '00:00' ? '' : undefined} style={{ left: `${(i / n) * 100}%` }}>{hour(i) === '00:00' ? say(from(i), { weekday: 'long' }) : hour(i)}</span>)}</div>

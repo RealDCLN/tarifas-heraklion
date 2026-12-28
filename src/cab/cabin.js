@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { LOOK } from '#look';
 import { LIGHT, SMALL } from '../level.js';
+import { coins } from '../world/letters.js';
 import { spent } from '../world/photo.js';
 import { thrifty } from '../world/rings.js';
 import { U } from '../world/materials.js';
@@ -12,11 +13,14 @@ import { driver } from '../game/driver.js';
 import { BOTH } from '../game/flow.js';
 import { drink } from './cup.js';
 import { Dirt } from './dirt.js';
+import { Drops } from './drops.js';
 import * as clay from './clay/index.js';
 import { buildHands, clothe, Fingers } from './fingers.js';
 import { FOREARM, WRIST } from './hands.js';
-import { BARE, canvas, curve, felt, frame, hide, lerp, oval, pane, panel, puff, rbox, sheer, skin, sm, sown, stuff, sweep, textured, tube, V, weave } from './kit.js';
-import { packing } from './pack.js';
+import { BARE, canvas, compiled, curve, frame, grains, lerp, oval, pane, panel, PARTS, plain, puff, rbox, sheer, skin, sm, sown, stuff, sweep, textured, tube, V } from './kit.js';
+import { COAT, furs, SHIRT } from './fur.js';
+import { joins } from './joined.js';
+import { again, packing } from './pack.js';
 import { paintMaterial } from './paint.js';
 import { MERCEDES, SKODA, badge } from '../actors/makes.js';
 import { Sleeve, Watch } from './sleeve.js';
@@ -118,38 +122,40 @@ export class Cabin {
     this.camera.rotation.order = 'YXZ';
     view.cabin = S;
     view.cabinCamera = this.camera;
+    this.eaters = []; // what the driver eats, once there is any (own.js)
     this.hideRear = []; // glass and mirrors: not drawn in the mirror's own picture
 
-    const T = { hide: yield* hide(), weave: yield* weave(), felt: yield* felt() };
-    const std = (o, tx) => textured(new THREE.MeshStandardMaterial(o), { tex: T.hide, joins: true, ...tx });
-    const phys = (o, tx) => textured(new THREE.MeshPhysicalMaterial({ clearcoat: BARE, ...o }), { tex: T.felt, size: 0.03, amount: 0, ...tx });
-    const smooth = (o) => std(o, { tex: T.felt, amount: 0, smudge: 0 }); // no grain: a small part that costs no call of its own
+    PARTS.on = SMALL;
+    yield* grains();
+    const std = (o, tx) => textured(new THREE.MeshStandardMaterial(o), { joins: true, ...tx });
+    const phys = (o, tx) => textured(new THREE.MeshPhysicalMaterial({ clearcoat: BARE, ...o }), { grain: 'felt', size: 0.03, amount: 0, joins: true, ...tx });
+    const smooth = (o) => std(o, { grain: 'felt', amount: 0, smudge: 0 }); // no grain: a small part that costs no call of its own
     const M = (this.mat = {
       dash: std({ color: 0x2b2a29, roughness: 0.7 }, { size: 0.045, amount: 0.34, dust: 0.03 }),
       lower: std({ color: 0x4b4842, roughness: 0.7 }, { size: 0.045, amount: 0.3 }),
-      plastic: std({ color: 0x242527, roughness: 0.5 }, { tex: T.felt, size: 0.02, amount: 0.1 }),
-      rubber: std({ color: 0x141414, roughness: 0.85 }, { tex: T.felt, size: 0.03, amount: 0.12 }),
+      plastic: std({ color: 0x242527, roughness: 0.5 }, { grain: 'felt', size: 0.02, amount: 0.1 }),
+      rubber: std({ color: 0x141414, roughness: 0.85 }, { grain: 'felt', size: 0.03, amount: 0.12 }),
       void: smooth({ color: 0x050505, roughness: 1 }),
       gloss: phys({ color: 0x08090a, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05 }, { smudge: 0.18 }),
-      satin: std({ color: 0x9a9da0, roughness: 0.34, metalness: 0.92 }, { tex: T.felt, size: 0.012, amount: 0.05, smudge: 0.1 }),
+      satin: std({ color: 0x9a9da0, roughness: 0.34, metalness: 0.92 }, { grain: 'felt', size: 0.012, amount: 0.05, smudge: 0.1 }),
       chrome: phys({ color: 0xd4d7da, roughness: 0.12, metalness: 1 }, { smudge: 0.08 }),
       wood: phys({ color: 0x43301f, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 }, { smudge: 0, figure: 1 }),
       leather: std({ color: 0x232222, roughness: 0.56 }, { size: 0.034, amount: 0.42, smudge: 0.4 }),
-      pillar: std({ color: 0x9c988f, roughness: 0.95 }, { tex: T.felt, size: 0.03, amount: 0.3, joins: false }), // these two follow the light, see refreshEnv
-      roof: std({ color: 0xaea89d, roughness: 1 }, { tex: T.felt, size: 0.03, amount: 0.34, joins: false }),
-      carpet: std({ color: 0x201f1e, roughness: 1 }, { tex: T.felt, size: 0.06, amount: 0.9 }),
-      cloth: std({ color: 0x5a564f, roughness: 0.96 }, { tex: T.weave, size: 0.075, amount: 0.5 }),
-      seat: std({ color: 0x403f3e, roughness: 0.96 }, { tex: T.weave, size: 0.075, amount: 0.5 }),
+      pillar: std({ color: 0x9c988f, roughness: 0.95 }, { grain: 'felt', size: 0.03, amount: 0.3, joins: false }), // these two follow the light, see refreshEnv
+      roof: std({ color: 0xaea89d, roughness: 1 }, { grain: 'felt', size: 0.03, amount: 0.34, joins: false }),
+      carpet: std({ color: 0x201f1e, roughness: 1 }, { grain: 'felt', size: 0.06, amount: 0.9 }),
+      cloth: std({ color: 0x5a564f, roughness: 0.96 }, { grain: 'weave', size: 0.075, amount: 0.5 }),
+      seat: std({ color: 0x403f3e, roughness: 0.96 }, { grain: 'weave', size: 0.075, amount: 0.5 }),
       seatSide: std({ color: 0x262524, roughness: 0.62 }, { size: 0.04, amount: 0.4 }),
-      thread: stuff({ color: 0x9b9488, roughness: 0.9 }),
-      belt: std({ color: 0x1a1b1d, roughness: 0.7 }, { tex: T.weave, size: 0.028, amount: 0.4 }),
-      sleeve: std({ color: 0x5e6670, roughness: 0.96 }, { tex: T.weave, size: 0.03, amount: 0.5 }),
-      jeans: std({ color: 0x262e3b, roughness: 0.98 }, { tex: T.weave, size: 0.03, amount: 0.6 }),
+      thread: plain({ color: 0x9b9488, roughness: 0.9 }),
+      belt: std({ color: 0x1a1b1d, roughness: 0.7 }, { grain: 'weave', size: 0.028, amount: 0.4 }),
+      sleeve: std({ color: SHIRT, roughness: 0.96 }, { grain: 'weave', size: 0.03, amount: 0.5 }),
+      jeans: std({ color: 0x262e3b, roughness: 0.98 }, { grain: 'weave', size: 0.03, amount: 0.6 }),
       paint: paintMaterial(view, this.camera),
-      cowl: std({ color: 0x1b1c1e, roughness: 0.72 }, { tex: T.felt, size: 0.03, amount: 0.2 }),
+      cowl: std({ color: 0x1b1c1e, roughness: 0.72 }, { grain: 'felt', size: 0.03, amount: 0.2 }),
       grille: sheer({ map: slats(), roughness: 0.75 }),
-      wiper: std({ color: 0x0c0c0d, roughness: 0.5 }, { tex: T.felt, size: 0.03, amount: 0.06 }),
-      glassSeal: std({ color: 0x101011, roughness: 0.8 }, { tex: T.felt, size: 0.03, amount: 0.1 }),
+      wiper: std({ color: 0x0c0c0d, roughness: 0.5 }, { grain: 'felt', size: 0.03, amount: 0.06 }),
+      glassSeal: std({ color: 0x101011, roughness: 0.8 }, { grain: 'felt', size: 0.03, amount: 0.1 }),
     });
     const add = (geo, mat, x = 0, y = 0, z = 0, parent = S) => {
       const m = new THREE.Mesh(geo, mat);
@@ -331,7 +337,7 @@ export class Cabin {
       q0.setFromEuler(new THREE.Euler(s ? 0.95 : -0.95, 0, a, 'ZYX')).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), 0));
       stitches.push(new THREE.Matrix4().compose(V(Math.cos(a) * r, Math.sin(a) * r, s ? 0.0016 : -0.0016), q0, V(1, 1, 1)));
     }
-    wheel.add(new THREE.Mesh(sown(stitch(0.00055, 0.0042), stitches), M.thread));
+    add(sown(stitch(0.00055, 0.0042), stitches), M.thread, 0, 0, 0, wheel);
     // spokes: a broad pair at the sides and a split one below
     const spoke = (a, w0, w1, r0 = 0.055, r1 = RIM - 0.008) => skin(Array.from({ length: 22 }, (_, i) => {
       const t = i / 21, r = lerp(r0, r1, t), w = lerp(w0, w1, sm(0, 1, t)) + 0.012 * sm(0.75, 1, t), dip = Math.sin(t * Math.PI) * 0.007;
@@ -356,13 +362,14 @@ export class Cabin {
     pod.g.textAlign = 'center';
     pod.g.fillText('+', 128, 90);
     pod.g.fillText('–', 128, 214);
+    const keys = stuff({ map: pod.t, emissive: 0xffffff, emissiveMap: pod.t, emissiveIntensity: 0.15, roughness: 0.3, clearcoat: 0.6 });
     for (const s of [-1, 1]) {
       const g = new THREE.Group();
       g.position.set(s * 0.108, -0.006, 0.0005);
       g.rotation.set(0, s * -0.1, s * -0.06);
       wheel.add(g);
       add(rbox(0.044, 0.044, 0.008, 0.01, 4), M.satin, 0, 0, -0.0015, g);
-      add(panel(0.038, 0.038, 0.008), stuff({ map: pod.t, emissive: 0xffffff, emissiveMap: pod.t, emissiveIntensity: 0.15, roughness: 0.3, clearcoat: 0.6 }), 0, 0, 0.0029, g);
+      add(panel(0.038, 0.038, 0.008), keys, 0, 0, 0.0029, g);
     }
     add(puff(0.079, 0.06, 0.026, 0.55, 0.62, 64, 36), M.dash, 0, -0.004, -0.004, wheel);
     const crease = (a, b, z, r) => {
@@ -393,7 +400,7 @@ export class Cabin {
     // ---------------------------------------------------------------- hands, sleeves, watch
     const grip = (this.grip = new THREE.Group());
     col.add(grip);
-    this.hands = (yield* buildHands(hand, T.hide)).map((g, i) => {
+    this.hands = (yield* buildHands(hand)).map((g, i) => {
       const s = i ? 1 : -1, a = s > 0 ? 0.36 : Math.PI - 0.36;
       g.position.set(Math.cos(a) * RIM, Math.sin(a) * RIM, 0);
       g.rotation.z = s > 0 ? a : a - Math.PI;
@@ -451,8 +458,7 @@ export class Cabin {
     this.tuner = knob(0.099, 0.054, 0.0115, 0.013);
     for (let i = 0; i < 6; i++) add(rbox(0.0205, 0.0125, 0.006, 0.0022), M.plastic, -0.0615 + i * 0.0246, 0.0195, 0.0008, stack);
     for (const x of [-0.078, 0, 0.078]) knob(x, -0.041, 0.0195, 0.017);
-    const hz = add(rbox(0.019, 0.015, 0.006, 0.003), stuff({ color: 0x8c0f0a, roughness: 0.35, clearcoat: 0.6 }), 0.0985, 0.0195, 0.0008, stack);
-    void hz;
+    add(rbox(0.019, 0.015, 0.006, 0.003), plain({ color: 0x8c0f0a, roughness: 0.35, clearcoat: 0.6 }), 0.0985, 0.0195, 0.0008, stack);
 
     yield;
     // ---------------------------------------------------------------- tunnel, gear lever, coffee
@@ -573,19 +579,23 @@ export class Cabin {
     eye.position.y = -0.142;
     eye.rotation.y = -Math.PI / 2 - 0.3;
     this.charm.add(eye);
-    add(puff(0.0165, 0.0165, 0.0042, 0.9, 1), stuff({ color: 0x0c2a9c, roughness: 0.05, clearcoat: 1 }), 0, 0, 0, eye);
+    const glaze = LIGHT ? smooth : (o) => stuff({ clearcoat: 1, ...o }); // one call for all four of it, or two layers of gloss
+    const [fine, rough] = LIGHT ? [[24, 6], [18, 8]] : [[48, 28], [32, 12]], disc = (...a) => Object.assign(puff(...a), { userData: { whole: LIGHT } }); // world/lean.js is to leave them alone: its rings lie closer together than what it may move
+    add(disc(0.0165, 0.0165, 0.0042, 0.9, 1, ...fine), glaze({ color: 0x0c2a9c, roughness: 0.05 }), 0, 0, 0, eye);
     [[0.0108, 0xf4f6f8, 0.0032], [0.0074, 0x58aee6, 0.0038], [0.0038, 0x05060a, 0.0043]].forEach(([r, c0, z]) =>
-      add(puff(r, r, 0.0012, 0.9, 1, 32, 12), stuff({ color: c0, roughness: 0.06, clearcoat: 1 }), 0, 0, z, eye));
+      add(disc(r, r, 0.0012, 0.9, 1, ...rough), glaze({ color: c0, roughness: 0.06 }), 0, 0, z, eye));
     this.swing = { a: 0, va: 0, b: 0, vb: 0 };
 
     this.sew(M);
-    yield* packing([S, col, wheel, grip, cup, ...this.hands, ...this.needles, mir, this.charm, ...this.hideRear.filter((o) => o.isGroup && o !== mir && o !== this.charm)]);
     S.traverse((m) => (m.material === M.chrome || m.material === M.thread) && (m.castShadow = false)); // too thin for a shadow anyone sees
+    yield* packing([S, col, wheel, grip, cup, ...this.hands, ...this.needles, mir, this.charm, ...this.hideRear.filter((o) => o.isGroup && o !== mir && o !== this.charm)], LIGHT);
+    if (SMALL) joins(S);
     // half of the dashboard's corners were worked out for the mirror, which looks the other way
     const room = new THREE.Box3();
     for (const m of S.children) if (m.isMesh && !this.hideRear.includes(m) && room.setFromObject(m).min.x > -0.04) this.hideRear.push(m);
     this.dress(driver.woman);
-    this.wipePhase = 0;
+    this.wipePhase = this.first = 0; // first: for how long it had rained when they began, until their first stroke is over
+    this.drops = new Drops();
     this.lightLevel = 1;
     this.tmp = { v: V(), q: new THREE.Quaternion(), c: new THREE.Color() };
   }
@@ -593,6 +603,21 @@ export class Cabin {
   /** Whose hands are on the wheel. */
   dress(woman) {
     void this.hold.clothe(this.hands, woman);
+    this.mat.sleeve.color.set(woman ? COAT : SHIRT), again(this.mat.sleeve);
+    void this.trim(woman);
+  }
+
+  /** Fur on her coat. It has a shader of its own, so a man's cab never makes any, and those who go without the new hands (HANDS in level.js) without this too. */
+  async trim(woman) {
+    if (this.hold !== FLESH) return;
+    this.woman = woman;
+    if (woman && !this.furs) {
+      this.furs = furs();
+      await compiled(this.view, this, this.furs);
+      this.furs.forEach((f, k) => ((this.sleeves[k].fur = f), this.scene.add(f)));
+      this.poseArms();
+    }
+    for (const f of this.furs ?? []) f.visible = this.woman;
   }
 
   /** A line of short thread stitches lying on a surface; sewn all together at the end. */
@@ -812,7 +837,7 @@ export class Cabin {
     g.fillRect(40, 186, 88, 52);
     g.fillStyle = '#26241f';
     g.font = '600 25px Arial';
-    ['ΣΗΜΑΙΑ  1,80 €', 'ΤΑΡΙΦΑ 1  0,90 €/χλμ', 'ΤΑΡΙΦΑ 2  1,25 €/χλμ', 'ΕΛΑΧΙΣΤΟ  4,00 €'].forEach((t, i) => g.fillText(t, 168, 116 + i * 40));
+    ['ΣΗΜΑΙΑ  1,80 €', 'ΤΑΡΙΦΑ 1  0,90 €/χλμ', 'ΤΑΡΙΦΑ 2  1,25 €/χλμ', 'ΕΛΑΧΙΣΤΟ  4,00 €'].forEach((t, i) => coins(g, t, 168, 116 + i * 40));
     g.fillStyle = '#8b8472';
     g.font = '500 20px Arial';
     g.fillText(LOOK.town, 24, 292);
@@ -861,7 +886,7 @@ export class Cabin {
       digits(g, fare.toFixed(2), 930, 96, 196, '#ff4320');
       g.fillStyle = '#ff6a45';
       g.font = '700 38px Arial';
-      g.fillText('€', 945, 130);
+      coins(g, '€', 945, 130);
       g.fillText('ΤΑΡΙΦΑ', 40, 62);
       digits(g, String(tariff), 100, 100, 82, '#ff4320');
     } else {
@@ -877,7 +902,7 @@ export class Cabin {
     t.needsUpdate = true;
   }
 
-  /** st: { name, fm }, for the cassette { name, by }, or null; state 'tuning' while the stream is on its way, 'ad' during an advert. volume: from 0 to 10, on the display and on its knob. */
+  /** st: { name, fm }, for the cassette and what has no frequency { name, by }, or null; state 'tuning' while the stream is on its way, 'ad' during an advert. volume: from 0 to 10, on the display and on its knob. */
   drawRadio(st, state, volume = 7) {
     this.volume.rotation.z = 2.4 - volume * 0.48;
     const { g, t } = this.radio;
@@ -904,11 +929,12 @@ export class Cabin {
   }
 
   /** The needles move every frame; the printed face is redrawn only when its text changes. */
-  drawDials(speed, rpm, fuel, flags) {
+  drawDials(speed, rpm, tank, flags) {
     const a0 = Math.PI * 0.75, span = Math.PI * 1.5;
     this.needles[0].rotation.z = -(a0 + span * Math.min(rpm / 7, 1));
     this.needles[1].rotation.z = -(a0 + span * Math.min(speed / 200, 1));
-    if (flags.gear + flags.clock !== this.infoKey) (this.infoKey = flags.gear + flags.clock), this.drawInfo(flags), this.watch.set(flags.clock);
+    const { shown, low, finer } = tank, info = [flags.gear, flags.clock, Math.round(shown * 40), low, finer].join();
+    if (info !== this.infoKey) (this.infoKey = info), this.drawInfo(flags, shown, low, finer), this.watch.set(flags.clock);
     const key = '' + flags.lights + flags.brake;
     if (key === this.dialKey) return;
     this.dialKey = key;
@@ -970,12 +996,12 @@ export class Cabin {
       g.font = '700 32px Arial';
       g.fillText('P', W / 2 + 43, 132);
     }
-    void fuel;
     t.needsUpdate = true;
   }
 
-  drawInfo({ gear, clock }) {
-    const { g, t } = this.info;
+  /** The gear, the clock, and how much petrol there is, from 0 to 1: a bar beside a pump, which is the lamp as well. low: that is on. finer: there is some of the finer sort in it. */
+  drawInfo({ gear, clock }, fuel, low, finer) {
+    const { g, t } = this.info, text = (s, x, y, font, colour) => ((g.font = `${font} "Helvetica Neue", Arial`), (g.fillStyle = colour), g.fillText(s, x, y));
     g.clearRect(0, 0, 172, 268);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -983,20 +1009,26 @@ export class Cabin {
     g.beginPath();
     g.roundRect(0, 0, 172, 268, 12);
     g.fill();
-    g.fillStyle = '#e9f1f5';
-    g.font = '600 88px "Helvetica Neue", Arial';
-    g.fillText(gear, 86, 72);
-    g.font = '500 44px "Helvetica Neue", Arial';
-    g.fillText(clock, 86, 164);
-    g.fillStyle = '#87939a';
-    g.font = '500 26px "Helvetica Neue", Arial';
-    g.fillText(`${(LOOK.degrees?.[new Date().getMonth()] ?? 21.5).toFixed(1).replace('.', ',')} °C`, 86, 228);
+    const n = /^\d/.test(gear) ? gear[0] : gear, up = gear.at(-1) === '▲'; // changed by hand: larger, and with an arrow when it is time to
+    text(n, n === gear ? 86 : 66, 54, `600 ${n.length < 2 ? 92 : 76}px`, '#e9f1f5');
+    if (n !== gear) (g.fillStyle = '#ffb000'), g.beginPath(), g.moveTo(108, up ? 66 : 42), g.lineTo(148, up ? 66 : 42), g.lineTo(128, up ? 34 : 74), g.fill();
+    text(clock, 86, 120, '500 44px', '#e9f1f5');
+    text(`${(LOOK.degrees?.[new Date().getMonth()] ?? 21.5).toFixed(1).replace('.', ',')} °C`, 86, 160, '500 24px', '#87939a');
+    const ink = low ? '#ffb000' : finer ? '#4fd08a' : '#c3ccd1';
+    g.fillStyle = g.strokeStyle = ink;
+    g.fillRect(14, 196, 26, 42), g.fillRect(9, 240, 36, 6);
+    g.fillStyle = '#0b1116', g.fillRect(19, 202, 16, 12);
+    g.lineWidth = 4, g.beginPath(), g.moveTo(40, 220), g.lineTo(46, 220), g.lineTo(46, 234), g.lineTo(53, 234), g.lineTo(53, 208), g.lineTo(44, 199), g.stroke();
+    g.fillStyle = '#263138', g.fillRect(64, 204, 98, 32);
+    g.fillStyle = ink, g.fillRect(64, 204, 98 * fuel, 32);
+    g.fillStyle = '#0b1116';
+    for (const k of [1, 2, 3]) g.fillRect(64 + k * 24.5 - 1.5, 204, 3, 32);
     t.needsUpdate = true;
   }
 
   /** The right hand is off the wheel. */
   get rightBusy() {
-    return !!(this.crosser?.on || this.drinker?.on || this.eater?.on || this.tuning?.on || this.palms?.[1].on);
+    return !!(this.crosser?.on || this.drinker?.on || this.eaters.some((e) => e.on) || this.tuning?.on || this.palms?.[1].on);
   }
   get leftBusy() {
     return !!(this.smoker?.on || this.palms?.[0].on);
@@ -1026,17 +1058,18 @@ export class Cabin {
     this.nod(dt, s);
 
     // wipers: phase in seconds of a cosine sweep
-    const foam = this.soap.update(dt, this.swung || 0, s.speed, !s.film), period = s.rain > 0.55 || foam ? 1.15 : 1.9, want = s.rain > 0.04 || foam;
+    const foam = this.soap.update(dt, this.swung || 0, s.speed, !s.film), period = s.rain > 0.55 || foam ? 1.15 : 1.9, drops = this.drops.update(dt, s.rain), want = drops.enough || foam;
     const rest = s.rain > 0.3 || foam ? 0 : 2.4; // pause between strokes in light rain
+    if (want && !this.wipePhase) this.first = drops.age;
     if (want || this.wipePhase > 0) {
       this.wipePhase += dt;
-      if (this.wipePhase >= period + rest) this.wipePhase = want ? this.wipePhase - period - rest : 0;
+      if (this.wipePhase >= period + rest) (this.wipePhase = want ? this.wipePhase - period - rest : 0), (this.first = 0);
     }
     this.dirt.update(s.film ? 0 : dt, { speed: s.speed, rain: s.rain, foam: this.soap.left > 0 && !this.soap.done });
     const ph = Math.min(this.wipePhase, period);
     if (this.wipePhase > 0 && this.wipePhase - dt <= 0) s.onWipe?.();
     this.wipers.pose((this.swung = (WIPE.sweep * (1 - Math.cos((ph / period) * Math.PI * 2))) / 2));
-    this.glass.wiper.value.set(ph, period, Math.max(0, this.wipePhase - period) + (want ? 0 : 60 * (1 - s.rain * 25)), 0);
+    this.glass.wiper.value.set(ph, period, Math.max(0, this.wipePhase - period) + (want ? 0 : drops.age), ph < period ? this.first : 0);
 
     // light: direction in car space, dimmed when a building shades the car
     const dir = T.v.copy(this.view.csm.lightDirection).negate().applyQuaternion(T.q.copy(s.quat).invert());

@@ -13,6 +13,7 @@ import { db, rows } from './db';
 import { count } from './guard';
 import { key } from './keys';
 import { current } from './settings';
+import { bill } from './talk/prices';
 import { MODEL } from './talk/services';
 
 /** From left to right, and the state's own: what most of them write about is what people talk about. */
@@ -111,7 +112,7 @@ async function write(list: Headline[], { before, gone }: { before: string[]; gon
     messages: [{ role: 'user', content: `<headlines>\n${list.map((h, i) => `${i + 1}. [${h.outlet}] ${h.title}`).join('\n')}\n</headlines>\n\nWrite up to ${LINES} lines, the biggest event first.${before.length ? `\n\nThese were written a few hours ago. An event that is still among the biggest may come again, with a new line about something else in it:\n${quote(before)}` : ''}${gone.length ? `\n\nWhoever runs the game has taken these out. Leave their stories alone:\n${quote(gone)}` : ''}` }],
   }).finalMessage();
   const u = r.usage;
-  await count({ 'used:claude-in': u.input_tokens, 'used:claude-write': u.cache_creation_input_tokens || 0, 'used:claude-read': u.cache_read_input_tokens || 0, 'used:claude-out': u.output_tokens });
+  await count(Object.fromEntries(Object.entries(bill(u, 'claude', 'news')).map(([k, n]) => ['used:' + k, n])));
   if (r.stop_reason !== 'end_turn') throw new Error('stopped: ' + r.stop_reason);
   return Written.parse(JSON.parse(r.content.find((b) => b.type === 'text')!.text)).lines;
 }

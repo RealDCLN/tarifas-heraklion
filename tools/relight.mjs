@@ -18,9 +18,9 @@ for (const folder of FOLDERS) for (const name of fs.readdirSync(inPublic(`${fold
     const [mine] = (groups.get(b.readInt16LE(at + 6)) || []).map((stop) => { const [sx, sz, dx, dz] = nav.at(stop.e, stop.s, stop.dir); return { stop, d: Math.hypot(sx - x, sz - z), off: turned(a, Math.atan2(-dz, -dx)) }; }).filter((o) => o.d < 60 && o.off < 0.8).sort((p, q) => p.d + p.off * 30 - q.d - q.off * 30);
     seen++;
     if (!mine) { lost++; continue; }
-    if (!mine.stop.swapped || (what & 3) !== 1 - mine.stop.ph) continue;
-    b.writeInt16LE((what & ~3) | mine.stop.ph, at + 8), (touched = true), changed++;
-    if (process.env.V) console.log(folder, name, x.toFixed(0), z.toFixed(0), 'group', mine.stop.cl, 'of', nav.names[mine.stop.e.name][0], `${mine.d.toFixed(0)} m`, what & 3, '>', mine.stop.ph);
+    if (!mine.stop.swapped || (what & 3) !== 1 - mine.stop.two) continue;
+    b.writeInt16LE((what & ~3) | mine.stop.two, at + 8), (touched = true), changed++;
+    if (process.env.V) console.log(folder, name, x.toFixed(0), z.toFixed(0), 'group', mine.stop.cl, 'of', nav.names[mine.stop.e.name][0], `${mine.d.toFixed(0)} m`, what & 3, '>', mine.stop.two);
   }
   if (touched && !process.env.DRY) fs.writeFileSync(file, b);
 }

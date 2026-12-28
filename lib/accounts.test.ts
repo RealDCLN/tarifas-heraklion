@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { globSync, readFileSync } from 'node:fs';
 import { before, beforeEach, test } from 'node:test';
 import { eq, sql } from 'drizzle-orm';
+import { fresh } from './fresh';
 
 // a database of its own, in memory, and a Resend that says what it is told to
 const OLD = 'ο κωδικός μου εδώ', SITE = 'https://game.example';
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40), ADMIN_PASSWORD: OLD, SITE_URL: SITE, RESEND_API_KEY: 're_none' });
-const { db, rows } = await import('./db'), { accounts, links, usage } = await import('../db/schema'), { add, address, ask, drop, everybody, setRole, use } = await import('./accounts'), { bearer, lock, pass, whose } = await import('./admin'), { counts } = await import('./log'), { sweep } = await import('./guard'), { scouts } = await import('./cities');
+const { db, rows } = await import('./db'), { accounts, links, usage } = await import('../db/schema'), { add, address, ask, drop, everybody, setRole, use } = await import('./accounts'), { bearer, lock, opens, pass, signIn, whose } = await import('./admin'), { counts } = await import('./log'), { sweep } = await import('./guard'), { scouts } = await import('./cities');
 
 type Letter = { to: string; subject: string; text: string; html: string };
 let sent: Letter[] = [], answers: (() => Response)[] = [], said: string[] = [], n = 0;
@@ -31,8 +32,7 @@ const one = async (email = MAIL) => (await everybody()).find((a) => a.email === 
 const later = async (hours: number, work: () => Promise<unknown>) => { await rows(sql`update links set until = until - ${hours} * interval '1 hour' returning hash`); await work(); };
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 beforeEach(async () => {
   (sent = []), (answers = []), (said = []);
@@ -147,10 +147,9 @@ test('nobody locks themselves out, and an address has one account', async () => 
   assert.ok((await add('you@home.example', 'boss', me))!.error);
   assert.deepEqual((await everybody()).map((a) => [a.email, a.role]), [[MAIL, 'admin']]);
 });
-test('the password still opens, a cookie cannot be made up, and a new password signs everybody out', async () => {
+test('a cookie cannot be made up, and a new password signs everybody out', async () => {
   await add(MAIL, 'reader', BOSS);
   const { id } = await one(), mine = pass(id), token = tokenOf(take()[0]);
-  assert.deepEqual(await whose(pass()), BOSS);
   const [value, sign] = mine.split('.');
   for (const bad of [undefined, '', mine.slice(0, -1), `${value.split('-')[0]}.${sign}`, `${value}x.${sign}`, pass(id, { days: -1 }), pass(id, { what: 'another cookie' }), pass('nobody'), pass(' ')]) assert.equal(await whose(bad), null, bad);
   process.env.ADMIN_PASSWORD = 'ένας άλλος κωδικός';
@@ -159,6 +158,20 @@ test('the password still opens, a cookie cannot be made up, and a new password s
   assert.deepEqual([await whose(mine), await use(token), !!(await asks(MAIL))!.error], [null, null, true]);
   process.env.ADMIN_PASSWORD = OLD;
   assert.ok(await whose(mine));
+});
+test('the password opens until an admin has come in with a link, and then lets nobody in, nor whoever was in with it', async () => {
+  const what = 'any other cookie', cookies = [pass(), pass(null, { what })], look = () => Promise.all([whose(cookies[0]), bearer(cookies[1], what)]);
+  assert.deepEqual([await opens(), await look()], [true, [BOSS, BOSS]]);
+  await add('reader@home.example', 'reader', BOSS), await add(MAIL, 'admin', BOSS);
+  const [reader, admin] = take().map(tokenOf);
+  await use(reader);
+  assert.deepEqual([await opens(), await look()], [true, [BOSS, BOSS]]); // an admin whose letter has not arrived would be locked out
+  const id = await use(admin);
+  assert.deepEqual([await opens(), await look()], [false, [null, null]]);
+  for (const password of [OLD, 'x']) assert.match((await signIn(password))!, /δεν μπαίνει πια κανείς/);
+  assert.equal((await whose(pass(id)))!.role, 'admin');
+  await rows(sql`update accounts set seen_at = null returning id`); // the way back for whoever has the server: docs/multiplayer.md
+  assert.deepEqual([await opens(), await look()], [true, [BOSS, BOSS]]);
 });
 test('nothing that opens anything is in the database', async () => {
   await add(MAIL, 'reader', BOSS);

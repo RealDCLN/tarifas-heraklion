@@ -33,7 +33,7 @@ test('rings go around the first bone of a finger', () => {
 });
 
 test('both hands on the wheel get slimmer, and full again', () => {
-  const made = buildHands(null, (o) => new THREE.MeshPhysicalMaterial(o));
+  const made = buildHands((o) => new THREE.MeshPhysicalMaterial(o));
   let step;
   while (!(step = made.next()).done);
   const flesh = step.value.map((h) => h.children[0].geometry.attributes.position), was = flesh.map((p) => p.array.slice());

@@ -18,6 +18,12 @@ export const young = (at: SQL) => sql`${at} > now() - make_interval(hours => ${K
 const FULL = 0.7, FAINT = 0.02; // how loud the loudest moment is made, and the faintest that is taken for a voice
 /** As a file that anybody can read. */
 export const wav = (pieces: Uint8Array[]) => sheet(pieces.filter((p) => p.length > 4).map((p) => decode(p) as Float32Array), pieces.some(isFine) ? FINE : RATE);
+const FLAT = 3, NEAR = 0.1; // a voice, a tune or a beat is louder than the quietest of itself by more than so many times, and whoever hums one note without a breath is at least so loud
+/** Whether there is nothing in it but the noise of a room. Not by loudness alone: the browser gives us the microphone as it is, and the voice in one is fainter than the fan in another. But a room is as loud all the time. In the thin copy a quiet microphone has been made louder already, so there a room counts as something: better that than to stop whoever hums. */
+export function silent(pieces: Uint8Array[]) {
+  const loud = pieces.filter((p) => p.length > 4).map((p) => (decode(p) as Float32Array).reduce((most, x) => Math.max(most, Math.abs(x)), 0)).sort((a, b) => a - b), at = (share: number) => loud[Math.floor(share * (loud.length - 1))] ?? 0;
+  return at(0.95) < NEAR && at(0.95) <= Math.max(FLAT * at(0.05), 0.001);
+}
 /** The same from samples between -1 and 1. Some microphones are very quiet: all of it is made louder at once, so that nothing jumps in the middle of a word. */
 export function sheet(sound: Float32Array[], rate: number) {
   let peak = FAINT;
@@ -77,7 +83,7 @@ export async function hold(city: string, since: number, till: number, why: strin
   const none = await d.transaction(async (t) => {
     await t.insert(held).values({ id, city, since: new Date(since), till: new Date(till), why: reason });
     const said = await rows(sql`
-      insert into held_lines (held_id, talk_id, player_id, licence, at, secs, text, strike, sound) select ${id}, t.id, t.player_id, t.licence, t.at, t.secs, t.text, t.strike, p.sound from talks t left join tapes p on p.talk_id = t.id
+      insert into held_lines (held_id, talk_id, player_id, licence, at, secs, text, strike, channel, sound) select ${id}, t.id, t.player_id, t.licence, t.at, t.secs, t.text, t.strike, t.channel, p.sound from talks t left join tapes p on p.talk_id = t.id
       where t.city = ${city} and t.at between ${new Date(since).toISOString()}::timestamptz and ${new Date(till).toISOString()}::timestamptz and ${young(sql`t.at`)} returning talk_id`, t);
     if (!said.length) await t.delete(held).where(eq(held.id, id));
     return !said.length;
@@ -87,8 +93,8 @@ export async function hold(city: string, since: number, till: number, why: strin
 /** Deletes such a stretch for good. False: there is none. */
 export const release = async (id: string) => !!(await (await db()).delete(held).where(eq(held.id, id)).returning({ id: held.id })).length;
 
-export type HeldLine = { id: string; player: string | null; licence: number | null; at: number; secs: number; text: string; strike: string | null; taped: boolean };
-export const heldWords = (id: string) => rows<HeldLine>(sql`select talk_id as id, player_id as player, licence, ${ms(sql`at`)} as at, secs, text, strike, sound is not null as taped from held_lines where held_id = ${id} order by held_lines.at, talk_id`);
+export type HeldLine = { id: string; player: string | null; licence: number | null; at: number; secs: number; text: string; strike: string | null; channel: number; taped: boolean };
+export const heldWords = (id: string) => rows<HeldLine>(sql`select talk_id as id, player_id as player, licence, ${ms(sql`at`)} as at, secs, text, strike, channel, sound is not null as taped from held_lines where held_id = ${id} order by held_lines.at, talk_id`);
 const GAP = 0.6; // seconds of silence between two lines, where all of them are one file
 const BYTES = 2 * FINE; // of a second in it
 const size = (secs: number) => Math.round(secs * FINE) * 2;
@@ -124,7 +130,7 @@ export async function script(id: string) {
   const lines = await heldWords(id), { starts } = await reel(id), who = [...new Set(lines.flatMap((l) => l.player ?? []))];
   return [
     `Ασύρματος, ${SIGNS[h.city as keyof typeof SIGNS]?.is ?? h.city}, ${clock(h.since)} ως ${clock(h.till)} (ώρα Ελλάδας)`, `Λόγος: ${h.why}`, 'Το κείμενο το έγραψε αναγνώριση ομιλίας και μπορεί να έχει λάθη. Μπροστά είναι το σημείο στο αρχείο ήχου, αν υπάρχει ήχος.', '',
-    ...lines.map((l) => [(starts.has(l.id) ? short(starts.get(l.id)!) : '-').padStart(6), clock(l.at), l.player ? `ταξί ${l.licence} (παίκτης ${l.player.slice(0, 8)})` : BASE, l.text || '(χωρίς λόγια)'].join('  ')),
+    ...lines.map((l) => [(starts.has(l.id) ? short(starts.get(l.id)!) : '-').padStart(6), clock(l.at), `${l.player ? `ταξί ${l.licence} (παίκτης ${l.player.slice(0, 8)})` : BASE}${l.channel === 2 ? ', κανάλι 2' : ''}`, l.text || '(χωρίς λόγια)'].join('  ')),
     '', 'Παίκτες:', ...who.map((p) => `${p.slice(0, 8)} = ${p}`), '',
   ].join('\n');
 }

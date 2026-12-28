@@ -28,18 +28,28 @@ async function until(back: 0 | 1): Promise<SoFar> {
   return r;
 }
 
-/** at: hours since midnight. then: yesterday until this time of day; of a shift that went on past it only what fits before it. came: in each hour of the day, how many started their first shift of that day, today and yesterday. */
-export type Today = { at: number; now: SoFar; then: SoFar; came: [now: number[], then: number[]] };
+/** How many were driving and waiting yesterday in this very minute, in all cities together. Where a city was just being replaced by a new version, the last minute that it noted before. Null: none of them noted anything. */
+export type Then = { driving: number; waiting: number };
+async function minute(): Promise<Then | null> {
+  const then = sql`(at <= now() - interval '1 day' and at > now() - interval '1 day 5 minutes')`;
+  const [r] = await rows<{ [k in keyof Then]: number | null }>(sql`
+    select sum(free + paid)::int as driving, sum(waiting)::int as waiting from (
+      select distinct on (town) free, paid, waiting from (select ${FIRST}::text as town, at, free, paid, waiting from crowd where ${then} union all select town, at, free, paid, waiting from towns where ${then}) c order by town, at desc) m`);
+  return r.driving === null ? null : { driving: r.driving, waiting: r.waiting || 0 };
+}
+
+/** at: hours since midnight. then: yesterday until this time of day; of a shift that went on past it only what fits before it. minute: yesterday at this moment. came: in each hour of the day, how many started their first shift of that day, today and yesterday. */
+export type Today = { at: number; now: SoFar; then: SoFar; minute: Then | null; came: [now: number[], then: number[]] };
 export async function sofar(): Promise<Today> {
-  const [now, then, first, [{ at }]] = await Promise.all([
-    until(0), until(1),
+  const [now, then, was, first, [{ at }]] = await Promise.all([
+    until(0), until(1), minute(),
     rows<{ now: boolean; hour: number; n: number }>(sql`
       with f as (select min(started_at) at time zone 'Europe/Athens' as t from sessions where started_at >= ${START} - interval '1 day' group by player_id, (started_at at time zone 'Europe/Athens')::date)
       select t::date = ${today} as now, extract(hour from t)::int as hour, count(*)::int as n from f group by 1, 2`),
     rows<{ at: number }>(sql`select (extract(epoch from now() - ${START}) / 3600)::float8 as at`),
   ]);
   const by = (is: boolean) => Array.from({ length: 24 }, (_, h) => first.find((r) => r.now === is && r.hour === h)?.n || 0);
-  return { at, now, then, came: [by(true), by(false)] };
+  return { at, now, then, minute: was, came: [by(true), by(false)] };
 }
 
 export const QUEUE = 10; // waiting: from here on a queue is news

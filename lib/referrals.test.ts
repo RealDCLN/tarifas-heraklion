@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
+import { fresh } from './fresh';
 
 // a database of its own, in memory
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'for the tests' });
@@ -21,8 +22,7 @@ async function came(code: string, hours: number, { secs = [700], rode = 1, paid 
   return who;
 }
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 
 test('a code says how many came by it and what they did, and each friend has a line', async () => {
@@ -37,14 +37,30 @@ test('a code says how many came by it and what they did, and each friend has a l
   assert.deepEqual({ ...r, last: Math.round((Date.now() - r.last) / H) }, { code: s.code, player: s.who, opened: 5, came: 3, counted: 1, home: 1, network: 0, back: 1, bought: 1, seconds: 5790, rides: 3, cents: 390, last: 40, pass: null, cost: 0 });
   const friends = await broughtBy(s.code);
   assert.deepEqual(friends.map((f) => [f.player, f.how, f.city, f.touch, f.seconds, f.rides, f.days, f.cents, f.counted, f.why]), [
-    [c, 'link', 'athens', true, 90, 0, 1, 0, false, null],
-    [b, 'typed', 'thessaloniki', true, 4000, 1, 1, 0, false, 'home'], // paid before anybody had sent them
-    [a, 'link', 'athens', true, 1700, 2, 2, 390, true, null],
+    [c, 'link', 'athens', true, 90, 0, 0, 0, false, null],
+    [b, 'typed', 'thessaloniki', true, 4000, 1, 0, 0, false, 'home'], // paid before anybody had sent them
+    [a, 'link', 'athens', true, 1700, 2, 1, 390, true, null],
   ]);
   assert.deepEqual([await circle(s.who), await circle(a), await circle(quiet.who)], [{ brought: { code: s.code, came: 3, counted: 1 }, by: null }, { brought: null, by: { player: s.who, code: s.code } }, { brought: null, by: null }]);
   await forget(a); // has counted all the same, and nobody knows who it was
   const [gone] = (await broughtBy(s.code)).slice(-1);
   assert.deepEqual([gone.player, gone.counted, gone.seconds, (await referrals()).list[0].counted], [null, true, 0, 1]);
+});
+test('what a friend did before they came stands apart, and only a later day is coming back', async () => {
+  const d = await db(), s = await sender(), at = new Date('2026-01-10T20:39:00Z'); // 22:39 in Athens
+  const friend = async (...shifts: [start: string, seconds: number, city?: string][]) => {
+    const who = id();
+    await d.insert(players).values({ id: who }), await d.insert(invited).values({ playerId: who, code: s.code, how: 'link', at });
+    for (const [start, seconds, city = 'athens'] of shifts) await d.insert(sessions).values({ playerId: who, city, touch: city === 'athens', seconds, startedAt: new Date(start), seenAt: new Date(+new Date(start) + seconds * 1e3) } as never);
+    return who;
+  };
+  const looked = await friend(['2026-01-09T17:57:00Z', 480, 'thessaloniki'], ['2026-01-10T20:38:59.990Z', 0], ['2026-01-10T20:41:00Z', 300], ['2026-01-10T22:30:00Z', 60]); // the day before; as they came, a moment before that was written down; and the same night, after midnight
+  const twice = await friend(['2026-01-10T20:30:00Z', 700], ['2026-01-11T18:00:00Z', 60], ['2026-01-11T19:00:00Z', 60], ['2026-01-13T08:00:00Z', 60]); // typed the code in the middle of the first
+  await friend(['2026-01-10T18:00:00Z', 900]); // came by it, and has not driven since
+  assert.deepEqual(new Map((await broughtBy(s.code)).map((f) => [f.player, [f.seconds, f.before, f.days, f.city, f.touch]])), new Map([[looked, [360, 480, 0, 'athens', true]], [twice, [880, 0, 2, 'athens', true]]]));
+  const [r] = (await referrals({ code: s.code })).list;
+  assert.deepEqual([r.came, r.back, r.seconds], [2, 1, 1240]);
+  await rows(sql`delete from invites where code = ${s.code}`);
 });
 test('they stand in the order that one asks for, a page at a time, and one can be asked for alone', async () => {
   const x = await sender(), y = await sender();

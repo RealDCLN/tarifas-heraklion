@@ -5,6 +5,7 @@ import { NARROW } from './narrow.js';
 import { STROLL } from './seafront-plan.js';
 import { DOORS, EXTRA, GUARDED, HAUNTS, PLACES, SIGHTS, SOUTHERN, TOWARDS } from './doors.js';
 import { STANDS } from './stands-map.js';
+import { FUEL } from './fuel-map.js';
 
 /** Where a shift may start. As in Athens each has a main road right there and well-known places close by. */
 export const SPAWNS = [
@@ -59,6 +60,7 @@ export default {
   markets: MARKETS, week: WEEK, marches: MARCHES, causes: CAUSES,
   checks: SPOTS,
   stands: STANDS,
+  fuel: FUEL,
   doors: DOORS, places: PLACES, haunts: HAUNTS, southern: SOUTHERN, guarded: GUARDED, towns: {}, sights: SIGHTS, extra: EXTRA, towards: TOWARDS,
   middle: 1800,
   south: null,

@@ -2,9 +2,12 @@
 //
 // The fork (ours) turned the menu into the Heraklion edition: branded title and
 // lead, no road signs to other cities, no social/advertiser links, no Instagram
-// tow, solo/talkless handling, fork links in the foot, and the "how" page made
-// talk-aware. Upstream (theirs) adds the news module, keeps the friend code
-// around when the server says they are new (`stay`), and tweaks the how-to text.
+// tow, solo/talkless handling, fork links in the foot, key labels in the how-to,
+// and the "how" page made talk-aware. Upstream (theirs) adds the news module,
+// keeps the friend code around when the server says they are new (`stay`), the
+// `anew` old-shift text (it still counts the other cities via `onwards`), the
+// news and move pages, the `move`/`comes` flow with `handed()`, and tweaks the
+// how-to text.
 //
 // Start from theirs (so upstream new features, imports, and text survive) and
 // apply the fork-only changes semantically. If an anchor is missing, return
@@ -58,7 +61,9 @@ export default function resolve({ path, base, ours, theirs } = {}) {
     dropImport('../game/follow.js');
     dropImport('../street/onward.js');
     dropImport('./touch.js');
-    editImport('../cities/signs.js', { remove: ['depart', 'onwards'] });
+    // `depart` only served the removed city links; `onwards` still counts the
+    // cities for upstream's `anew` old-shift text.
+    editImport('../cities/signs.js', { remove: ['depart'] });
     editImport('./bits.js', { add: ['passName', 'talkless'] });
 
     // links.js does not exist upstream; the fork owns it.
@@ -219,9 +224,13 @@ export default function resolve({ path, base, ours, theirs } = {}) {
     );
 
     // ---- letter / pass / offer: keep passName + talkless guard
+    // Upstream now handles both the pass code from the letter and a move code
+    // from another device (`handed()`). Without talk a pass code cannot be used,
+    // but moving progress between devices does not depend on talk, so only the
+    // code path is gated by `talkless`.
     must(
-      /if \(!code \|\| DEAF\) return; \/\/ there the way to Chrome takes it along/,
-      'if (!code || DEAF || this.talkless) return; // there the way to Chrome takes it along, and without talk no code can be used',
+      /if \(!\(code \|\| move\) \|\| DEAF\) return; \/\/ there the way to Chrome takes it along/,
+      'if (!(code || move) || DEAF || (!move && this.talkless)) return; // there the way to Chrome takes it along, and without talk no code can be used',
       'letter guard'
     );
     must(/name \? CREST \+ esc\(name\)/, 'name ? CREST + esc(passName(name))', 'pass name');

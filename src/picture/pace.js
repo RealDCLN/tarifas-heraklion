@@ -37,6 +37,14 @@ const OWN = 0.55;
 const OURS = 0.5, SURE = 0.7;
 /** A level that somebody has chosen is too much from here on, in ms for a picture, so under 15 a second: for so many ms more than of anything better. */
 const STUCK = 67, ENOUGH = 30e3;
+/** ms for a picture above which a phone gives up pixels for a level that somebody has chosen. On 27 Dec 2026 a quarter of the phones had one, and six of these eight took 50 to 121 ms for a picture, some for ten minutes, with every pixel of it. */
+const HELD = 44;
+/** A phone that takes so many ms for a picture is not to wait for its turn, and from TWO on it goes down two levels at once. On 26 Dec 2026 every phone with the commonest cheap card (Mali-G52) began at 150 to 300 ms, was on the
+    lowest level, where it takes half of that, after 35 to 60 seconds, and began at the top again the next time. Half of these players were gone within two minutes. */
+const LAME = 80, TWO = 130;
+
+/** ms from one picture to the next for a phone that is held to an even 30 a second, a hair more than two turns of its screen: where both would do it is the screen that begins. */
+export const EVEN = 33.4;
 
 export class Pace {
   /** q: the level, see level.js. scale: how fine to begin with; 1 is what the level says. on: rescale() after the scale has changed,
@@ -57,13 +65,14 @@ export class Pace {
     Object.assign(this, { calm: 3, trial: 0, miss: 0 }); // the same for every picture the screen could show, instead of every second
     Object.assign(this, { last: [], ours: [], least: q.least || 0.67 }); // up to eight judgements at this scale, how much of each was our own code, and how far down it may go
     Object.assign(this, { doubt: 0, doubts: 40, proved: false }); // judgements during which it is not our own code after all, see OWN, and how many the last time. And a computer that has shown that it is
-    Object.assign(this, { tired: -4, heavy: 0 }); // slow ones in a row: for a phone, see cools(), and for less in the picture. The first seconds are slow for other reasons
+    Object.assign(this, { tired: -4, heavy: 0, lame: -5 }); // slow ones in a row: for a phone, see cools(), for less in the picture, and for that at once. The first seconds are slow for other reasons
   }
 
-  /** Somebody has chosen this level, and gets all that belongs to it: neither fewer pixels nor less in the picture. on: false when it is ours to find again. meant: however slowly, as they know that already. */
+  /** Somebody has chosen this level, and gets all that belongs to it: not less in the picture, and on a computer not fewer pixels either. A phone gives up some where it is slow. on: false when it is ours to find again. meant: however slowly, as they know that already. */
   hold(on, meant = false) {
     Object.assign(this, { held: on, meant, stuck: 0, hard: 0, from: null, check: null, tried: 0 });
-    if (on && this.scale < 1) this.rescale(1);
+    if (on && this.q.slow) this.least = Math.min(this.least, 0.5);
+    else if (on && this.scale < 1) this.rescale(1);
   }
   /** Whether what somebody has chosen is to be given up. The slower it is the sooner, down to half of the time: at five pictures a second half a minute is long. */
   yields(mean, ms) {
@@ -79,13 +88,16 @@ export class Pace {
     this.most = Math.max(1, most);
     this.scale = Math.min(this.scale, this.most);
   }
-  /** For each picture that the screen could show: is this one drawn? */
-  due(now) {
-    const gap = now - this.seen;
-    this.seen = now;
-    if (gap > 0 && gap < 1000 && this.gaps.push(gap) > 500) this.gaps.shift();
+  /** For each picture that the screen could show: is this one drawn? asked: when the screen did so, or nothing if it has not (soon.js). busy: a phone whose own code takes long. There a picture that comes late is followed by one that comes sooner,
+      so that it has its 30 a second and not 30 less all that were late; but no more than one picture is ever made up for. */
+  due(now, asked = now, busy = false) {
+    if (asked !== null) {
+      const gap = asked - this.seen;
+      this.seen = asked;
+      if (gap > 0 && gap < 1000 && this.gaps.push(gap) > 500) this.gaps.shift();
+    }
     if (this.every > 1 && now - this.drawn < (this.every - 0.5) * this.screen) return false;
-    this.drawn = now;
+    this.drawn = busy && this.every > 1 ? Math.max(this.drawn + EVEN, now - EVEN) : now;
     return true;
   }
 
@@ -110,6 +122,8 @@ export class Pace {
     this.heavy += this.held ? -this.heavy : mean > 38 ? 1 : this.heavy > 0 ? -1 : 0;
     // and half the width and height is better than ten pictures a second, see coarser()
     if (this.heavy === 15) this.on.thin?.(), (this.heavy = -15), (this.least = Math.min(this.least, 0.5)), this.gives();
+    this.lame = this.q.slow && !this.held && (mean > LAME || this.lame < 0) ? this.lame + 1 : 0;
+    if (this.lame === 3) this.falls(mean > TWO ? 2 : 1);
     if (this.check) this.recheck(mean, page);
     if (this.rest-- > 0 || this.yields(mean, span)) return;
     if (this.last.push(mean) > 8) this.last.shift();
@@ -154,6 +168,11 @@ export class Pace {
     const quick = (this.q.slow && this.every > 1 ? mean < this.screen * this.every * 1.07 : mean <= usual) && late < 0.07 && page < 12, more = scale >= this.most - 0.01 || (scale ** 1.5 * 16.7) / mean > 1.4;
     this.spare = Math.max(0, this.spare + (quick && more ? 1 : -2));
     if (this.spare === (this.q.slow ? 340 : 170)) this.on.higher?.(), (this.spare = NaN);
+  }
+  /** So many levels down, now and for the next visit too. */
+  falls(n) {
+    for (; n > 0; n--) this.on.thin?.(), this.on.lower();
+    Object.assign(this, { lame: -2, heavy: -15, least: Math.min(this.least, 0.5), proves: false, spare: NaN });
   }
   /** Too much after all: back to the level before, and no more trying today. */
   gives() {
@@ -204,7 +223,7 @@ export class Pace {
       the screen can show; below that, 54. */
   goal(scale) {
     const beat = this.screen * this.every * 1.12;
-    if (this.q.slow) return Math.max(this.q.slow, this.every > 1 ? beat : 0);
+    if (this.q.slow) return Math.max(this.held ? HELD : this.q.slow, this.every > 1 ? beat : 0);
     return this.choice ? beat : Math.max(beat, scale > 0.8 ? 14.5 : 18.6);
   }
   rescale(scale) {
@@ -213,7 +232,7 @@ export class Pace {
   }
   coarser(mean) {
     this.good = 0;
-    if (this.held && this.scale <= 1) return;
+    if (this.held && !this.q.slow && this.scale <= 1) return;
     if (++this.bad < 2) return;
     const back = this.tried || (this.scale > 1 && Math.max(1, this.scale / 1.16));
     if (back) {
@@ -237,8 +256,8 @@ export class Pace {
         return;
       }
     }
-    // less than two thirds only where that is still far too slow
-    const goal = this.goal(this.scale), least = this.scale > 0.8 || this.own ? Math.min(this.scale, 0.8) : mean > goal * 1.4 ? this.least : this.q.least || 0.67, step = Math.min(0.95, Math.max(0.8, Math.sqrt(goal / mean)));
+    // Less than two thirds only where that is still far too slow. From 0.806 it is no step to 0.8, so that has to count as 0.8: on 27 Dec 2026 two phones sat there, at 60 and 80 ms for a picture, one of them for more than an hour.
+    const goal = this.goal(this.scale), least = this.scale > 0.811 || this.own ? Math.min(this.scale, 0.8) : mean > (this.held ? this.q.slow : goal) * 1.4 ? this.least : this.q.least || 0.67, step = Math.min(0.95, Math.max(0.8, Math.sqrt(goal / mean)));
     const next = Math.max(least, this.scale * step);
     if (next < this.scale - 0.01) this.rescale(next);
   }
@@ -263,7 +282,7 @@ export class Pace {
       if (this.q.slow && this.tried) this.wait = Math.max(6, this.wait / 2); // that went well
       this.tried = 0;
       this.from = null;
-      if (!this.held) this.on.keep(this.scale); // the next visit starts from here
+      if (!this.held || this.q.slow) this.on.keep(this.scale); // the next visit starts from here
     }
     if (this.every > 1 && !this.q.slow && this.scale >= 1 && this.good >= this.calm) return (this.every = 1), (this.trial = 2);
     const was = this.scale, sharp = this.q.sharp;

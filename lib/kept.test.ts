@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40) });
-const { db, rows } = await import('./db'), { GONE, NOTES, copy, prune } = await import('./kept'), { Beat, Start, beat, board, finish, start, unlog } = await import('./play'), { keep } = await import('./log'), { seen } = await import('./bans');
+const { rows } = await import('./db'), { GONE, NOTES, copy, prune } = await import('./kept'), { Beat, Start, beat, board, finish, start, unlog } = await import('./play'), { keep } = await import('./log'), { seen } = await import('./bans');
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 const VISIT = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const shift = (visit: string, more = {}) => Start.parse({ touch: true, quality: 'phone', hour: 12, weather: 'dry', loadMs: 9000.4, visit, ...more });

@@ -11,7 +11,7 @@ import { inPublic, sheet, whole } from './whole.mjs';
 export function swaps({ graph, places }, list) {
   const nav = new Nav().read({ ...graph, swap: [] }, places), far = (s, x, z) => { const [u, v] = nav.at(s.e, s.s, s.dir); return Math.hypot(u - x, v - z); };
   return list.map(([x, z, name]) => {
-    const mine = nav.stops.filter((s) => s.ph < 2 && nav.names[s.e.name][0] === name && far(s, x, z) < 15).sort((a, b) => far(a, x, z) - far(b, x, z))[0];
+    const mine = nav.stops.filter((s) => s.two < 2 && nav.names[s.e.name][0] === name && far(s, x, z) < 15).sort((a, b) => far(a, x, z) - far(b, x, z))[0];
     if (!mine) throw new Error(`no light of ${name} near ${x}, ${z}`);
     return [mine.e.i, mine.dir];
   });

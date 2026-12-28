@@ -13,14 +13,14 @@ const FIRSTS = sql`select player_id, min(${DAY}) as d, min(started_at) as t from
 
 /** back: the part of them that has played on more than one day, ever. median, long: minutes that each played in these days: half of them more than that, one in ten more than that. */
 export type Crowd = { players: number; fresh: number; back: number | null; hours: number; median: number; long: number };
-const crowd = async ({ inside }: ReturnType<typeof period>, back: number, city?: string) => (await rows<Crowd>(sql`
-  with s as (select player_id, sum(seconds) as secs from sessions where ${inside('started_at', back)} ${there(city)} group by 1), f as (${FIRSTS})
+const crowd = async ({ inside, secs }: ReturnType<typeof period>, back: number, city?: string) => (await rows<Crowd>(sql`
+  with s as (select player_id, sum(${secs(back)}) as secs from sessions where ${inside('started_at', back)} ${there(city)} group by 1), f as (${FIRSTS})
   select count(*)::int as players, count(*) filter (where ${inside('f.t', back)})::int as fresh,
          avg(((select count(distinct ${DAY}) from sessions x where x.player_id = s.player_id) > 1)::int)::float as back,
          coalesce(sum(secs), 0)::float / 3600 as hours, coalesce(percentile_cont(0.5) within group (order by secs), 0)::float / 60 as median, coalesce(percentile_cont(0.9) within group (order by secs), 0)::float / 60 as long
   from s join f using (player_id)`))[0];
 
-/** These days beside the same number of days before them, and day by day how many played and how many of those for the first time. By the hour: how many began a shift in it. */
+/** These days beside the same number of days before them, up to this time of day, and day by day how many played and how many of those for the first time. By the hour: how many began a shift in it. */
 export async function came(days: number, city?: string) {
   const p = period(days), [now, before, list] = await Promise.all([
     crowd(p, 0, city), crowd(p, 1, city),

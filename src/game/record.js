@@ -5,8 +5,9 @@ import { CITY } from '#here';
 import { allowed, onAllow } from '../allow.js';
 import { killed, LEVEL, OPEN } from '../level.js';
 import { APP, arrived, came, friend } from '../ui/where.js';
+import { deeds } from './deeds.js';
+import { uuid } from '../uuid.js';
 
-const uuid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16));
 const send = async (what, data) => {
   const r = await fetch('play/' + what, { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
   if (!r.ok) throw new Error(what + ' ' + r.status);
@@ -135,6 +136,7 @@ export class Record {
   }
   /** Something happened. */
   note(what, more = null) {
+    deeds.note(what, more);
     if (allowed() && this.notes++ < MOST) this.log.push([Math.round(this.now * 10) / 10, what, more]);
     if (ROUTINE.has(what)) return;
     this.last = more?.is ? `${what} ${more.is}` : what; // how far they were with paying
@@ -147,7 +149,7 @@ export class Record {
   /** The page is about to start over because they have chosen other graphics: to us that is still the same visit and the same shift. On 26 Dec 2026 half of all shifts on computers were people trying one level after the other. */
   goesOn() {
     try {
-      sessionStorage.setItem(SAME, JSON.stringify({ visit: this.visit, session: this.session ?? before?.session, secs: this.now, at: Date.now() }));
+      sessionStorage.setItem(SAME, JSON.stringify({ visit: this.visit, session: this.session ?? before?.session, tutorial: this.session ? this.tutorial : before?.tutorial, secs: this.now, at: Date.now() }));
     } catch {}
   }
   /** Something went wrong. */
@@ -163,20 +165,27 @@ export class Record {
     this.level = to;
     this.note('thin', { to, scale: Math.round(scale * 100) / 100 });
   }
+  /** They stand in the queue without a pass. True if they get the passes as a choice there (lib/pick.ts), and false also if nobody answers. */
+  async picks() {
+    return (await send('queue', {}).catch(() => ({}))).pick === 'on';
+  }
   /** A button or key, counted. */
   use(id) {
+    deeds.use(id);
     if (allowed()) this.uses[id] = (this.uses[id] || 0) + 1;
   }
   /** A bump, once however long it scrapes. */
   hit({ force, kind, way, was, them }, car, input) {
-    const now = this.total + this.secs;
+    const now = this.driven;
     if (force < 1.6 || now - this.hitAt < 3) return;
     this.hitAt = now;
-    const kmh = (v) => Math.round(Math.abs(v) * 3.6), round = (a) => Math.round((Math.atan2(Math.sin(a), Math.cos(a)) * 18) / Math.PI) * 10;
+    const kmh = (v) => Math.round(Math.abs(v) * 3.6), round = (a) => Math.round((Math.atan2(Math.sin(a), Math.cos(a)) * 18) / Math.PI) * 10, road = car.nav?.under(car, 12, (e) => e.main);
+    const [, , ex, ez] = road ? car.nav.at(road.e, road.s, 1) : [], off = ex === undefined ? 0 : Math.asin(Math.max(-1, Math.min(1, (ex * Math.sin(car.h) - ez * Math.cos(car.h)) * Math.sign(ex * Math.cos(car.h) + ez * Math.sin(car.h) || 1))));
     this.note('hit', {
+      ...(Number.isFinite(car.x) && { on: [Math.round(car.x), Math.round(car.z), ...(road ? [Math.round((off * 180) / Math.PI)] : [])] }),
       kind, force: +force.toFixed(1), kmh: kmh(car.v),
-      ...(way && { was: kmh(was), at: round(Math.atan2(way[1], way[0]) - car.h), foot: input.brake > 0.2 ? 'brake' : input.gas > 0.2 ? 'gas' : '', wheel: Math.round(input.steer * 10) / 10 }),
-      ...(them && { them: [kmh(them.v || 0), round((them.h || 0) - car.h)] }),
+      ...(way && { was: kmh(was), at: round(Math.atan2(way[1], way[0]) - car.h), foot: input.brake > 0.2 ? 'brake' : input.gas > 0.2 ? 'gas' : '', wheel: Math.round(input.steer * 10) / 10, ...(input.alone && { alone: true }) }),
+      ...(them && { them: [kmh(them.v || 0), round((them.h || 0) - car.h), ...(them.kind ? [them.kind] : [])] }),
     });
   }
   /** The next report: as many of the notes as fit. */
@@ -189,14 +198,15 @@ export class Record {
     while (n < Math.min(this.log.length, BATCH) && size < LETTERS) size += JSON.stringify(this.log[n++]).length;
     return n ? { visit: this.visit, items: this.log.splice(0, n) } : undefined;
   }
-  /** car: where it is goes along with every word about the shift. again: it is the one of before that goes on, see goesOn(). */
-  async start(data, car, again) {
+  /** car: where it is goes along with every word about the shift. again: it is the one of before that goes on, see goesOn(). done: rides in all, as far as this browser knows. */
+  async start(data, car, again, done) {
     this.car = car;
-    this.note('start', { hour: data.hour, weather: data.weather });
+    this.note('start', { hour: data.hour, weather: data.weather, ...(done && { done }) });
     this.session = again ? before?.session : undefined;
+    this.tutorial = this.session ? before?.tutorial : undefined; // 'on': their first passenger says how things are done, see host.js
     for (const pause of this.session ? [] : [1000, 3000, 0]) {
       try {
-        this.session = (await send('start', { ...data, ...(!allowed() && { quality: '', loadMs: 0 }), ...this.place, city: CITY.id, visit: this.visit, by: { ...came(), friend: friend() || undefined } })).session;
+        ({ session: this.session, tutorial: this.tutorial, drivers: this.drivers } = await send('start', { ...data, ...(!allowed() && { quality: '', loadMs: 0 }), ...this.place, city: CITY.id, visit: this.visit, by: { ...came(), friend: friend() || undefined } }));
         arrived();
         break;
       } catch (e) {
@@ -211,6 +221,10 @@ export class Record {
   /** Whether somebody has touched anything lately. */
   get there() {
     return performance.now() - this.input <= 180e3;
+  }
+  /** Seconds that they have driven on this page. */
+  get driven() {
+    return this.total + this.secs;
   }
   /** Every frame of a shift. Only time that somebody is really there counts, and that by the clock on the wall: what a friend has driven is counted by it (lib/friends.ts), also with three pictures a second. */
   tick(dt, metres) {
@@ -248,6 +262,12 @@ export class Record {
     quiet(send(what, data).then(then));
   }
 
+  /** What our server knows of the way so far, for «Η καριέρα σας», with what it has not heard of yet. Null if nobody answers. */
+  async career(q) {
+    const is = await send('career', q).catch((e) => void console.warn('[record]', e.message));
+    return is?.km === undefined ? null : { ...is, km: is.km + this.km };
+  }
+
   // ---- a ride. R.key is its name on the server, R.talk what was said.
   board(R) {
     this.ride = R;
@@ -255,10 +275,11 @@ export class Record {
     R.from = { t: R.t, km: R.km, lines: R.talk.length }; // a ride that goes on after a break: what came before has been sent
     this.ready.then((on) => on && quiet(send('board', { session: this.session, ride: R.key, passenger: R.person?.name || '', voice: R.p.voice || '', tourist: !!R.tourist, destination: R.dest.el })));
   }
-  end(R, outcome, paid, last) {
+  /** then: what to do with the answer, as in pass. */
+  end(R, outcome, paid, last, then) {
     this.ride = null;
     if (!this.session || !R.key) return;
     const { t, km, lines } = R.from;
-    this.pass('ride', { session: this.session, ride: R.key, outcome, seconds: R.t - t, km: R.km - km, talk: R.talk.slice(lines).slice(-200), ...(paid && { paid }) }, last);
+    this.pass('ride', { session: this.session, ride: R.key, outcome, seconds: R.t - t, km: R.km - km, talk: R.talk.slice(lines).slice(-200), ...(paid && { paid }) }, last, then);
   }
 }

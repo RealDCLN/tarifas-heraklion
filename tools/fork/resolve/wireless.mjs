@@ -1,61 +1,95 @@
-// Resolver for conflicts in src/game/wireless.js. The fork moves the wireless's
-// two keys (C talk, L on/off) into the keybind editor and prints live labels.
+// Resolver for conflicts in src/game/wireless.js. Upstream reworked the
+// wireless (new "ways" button and radio modes); this starts from upstream's
+// version and re-applies the fork's keybind changes: live labels from keybinds
+// and keybinding-aware listeners.
 export default function resolve({ base, ours, theirs } = {}) {
   if (typeof theirs !== 'string' || typeof ours !== 'string' || typeof base !== 'string') return null;
   const nl = theirs.includes('\r\n') ? '\r\n' : '\n';
   const norm = (s) => s.replace(/\r?\n/g, nl);
-  let out = theirs;
+  let out = norm(theirs);
 
-  if (!out.includes("import { keyLabel, keybinds } from '../ui/keybinds.js';")) {
-    const anchor = "import { cap } from '../ui/bits.js';";
-    if (!out.includes(anchor)) return null;
-    out = out.replace(anchor, () => `${anchor}${nl}import { keyLabel, keybinds } from '../ui/keybinds.js';`);
+  // Replace one exact occurrence; refuse ambiguous or missing anchors.
+  const swap = (from, to) => {
+    const i = out.indexOf(from);
+    if (i < 0 || out.indexOf(from, i + from.length) >= 0) return false;
+    out = out.slice(0, i) + to + out.slice(i + from.length);
+    return true;
+  };
+
+  const importLine = "import { keyLabel, keybinds } from '../ui/keybinds.js';";
+  if (!out.includes(importLine)) {
+    const capImport = "import { cap } from '../ui/bits.js';";
+    if (!swap(capImport, `${capImport}${nl}${importLine}`)) return null;
   }
+
+  // The key button keeps upstream's extra "ways" button beside it.
   if (!out.includes("cap('y', keyLabel('wirelessPTT'))")) {
-    if (!out.includes("cap('y', 'C')")) return null;
-    out = out.replace("cap('y', 'C')", "cap('y', keyLabel('wirelessPTT'))");
+    if (!swap("${cap('y', 'C')}", "${cap('y', keyLabel('wirelessPTT'))}")) return null;
   }
 
-  // Constructor: subscription for the printed key and keybind-aware listeners.
-  {
-    const start = "this.key = e.querySelector('.key');";
-    const end = "window.addEventListener('keydown', (ev) => (this.sign";
-    const bi = base.indexOf(start), bj = base.indexOf(end, bi >= 0 ? bi : 0);
-    const ti = out.indexOf(start), tj = out.indexOf(end, ti >= 0 ? ti : 0);
-    const oi = ours.indexOf(start), oj = ours.indexOf(end, oi >= 0 ? oi : 0);
-    if (bi < 0 || bj < 0 || ti < 0 || tj < 0 || oi < 0 || oj < 0) return null;
-    // The base and theirs are both upstream versions of the constructor.
-    if (norm(base.slice(bi, bj)) !== norm(out.slice(ti, tj))) {
-      if (!out.slice(ti, tj).includes('keybinds.onChange')) return null; // upstream changed its listeners
-    } else if (!out.slice(ti, tj).includes('keybinds.onChange')) {
-      out = out.slice(0, ti) + norm(ours.slice(oi, oj)) + out.slice(tj);
-    }
+  // Constructor: subscribe to keybind changes and update the printed key.
+  if (!out.includes('keybinds.onChange')) {
+    const re = /^([ \t]*)this\.life = new AbortController\(\);[ \t]*$/gm;
+    const matches = [...out.matchAll(re)];
+    if (matches.length !== 1) return null;
+    const m = matches[0];
+    const ind = m[1];
+    const block = [
+      'this.offKeys = keybinds.onChange(() => {',
+      "const k = this.key?.querySelector('kbd');",
+      "if (k) k.textContent = keyLabel('wirelessPTT');",
+      '});',
+    ].join(`${nl}${ind}`);
+    out = out.replace(re, () => `${m[0]}${nl}${ind}${block}`);
   }
 
+  // Keydown: replace only the two wireless keys, keeping upstream's Tab/ways
+  // handler that follows them in the same listener.
+  if (!out.includes("if (action === 'wirelessPTT') this.press();")) {
+    const oldKey = [
+      "      if (ev.code === 'KeyC') this.press();",
+      "      if (ev.code === 'KeyL') this.turn(!this.on); // beside K, which does the same for the passenger's voice. On X, where it was, the indicator is",
+    ].join(nl);
+    const newKey = [
+      '      const action = keybinds.eventAction(ev);',
+      "      if (action === 'wirelessPTT') this.press();",
+      "      if (action === 'wireless') this.turn(!this.on); // the fork's settings can move these two; by default C talks and L switches it",
+    ].join(nl);
+    if (!swap(oldKey, newKey)) return null;
+  }
+  if (!out.includes("keybinds.eventAction(ev) === 'wirelessPTT' && this.release()")) {
+    if (!swap("listen('keyup', (ev) => ev.code === 'KeyC' && this.release());", "listen('keyup', (ev) => keybinds.eventAction(ev) === 'wirelessPTT' && this.release());")) return null;
+  }
+
+  // Cleanup of the keybind subscription.
   if (!out.includes('this.offKeys?.();')) {
-    const re = /^([ \t]*)this\.life\.abort\(\);[ \t]*$/m;
-    const m = out.match(re);
-    if (!m) return null;
-    out = out.replace(re, `${m[0]}${nl}${m[1]}this.offKeys?.();`);
+    const re = /^([ \t]*)this\.life\.abort\(\);[ \t]*$/gm;
+    const matches = [...out.matchAll(re)];
+    if (matches.length !== 1) return null;
+    const m = matches[0];
+    out = out.replace(re, () => `${m[0]}${nl}${m[1]}this.offKeys?.();`);
   }
+
+  // Live labels in the two toasts that name the keys.
   if (!out.includes("keyLabel('wireless')")) {
-    const old = ": 'Ο ασύρματος έκλεισε. Με L ανοίγει ξανά'";
-    if (!out.includes(old)) return null;
-    out = out.replace(old, ": `Ο ασύρματος έκλεισε. Με ${keyLabel('wireless')} ανοίγει ξανά`");
+    if (!swap("'Ο ασύρματος έκλεισε. Με L ανοίγει ξανά'", "`Ο ασύρματος έκλεισε. Με ${keyLabel('wireless')} ανοίγει ξανά`")) return null;
   }
-  if (!out.includes("keyLabel('wirelessPTT')} και μιλήστε")) {
-    const old = "this.g.touch ? 'Έτοιμο. Κρατήστε το κουμπί και μιλήστε' : 'Έτοιμο. Κρατήστε το C και μιλήστε'";
-    if (!out.includes(old)) return null;
-    out = out.replace(old, "this.g.touch ? 'Έτοιμο. Κρατήστε το κουμπί και μιλήστε' : `Έτοιμο. Κρατήστε το ${keyLabel('wirelessPTT')} και μιλήστε`");
+  if (!out.includes("${keyLabel('wirelessPTT')} και μιλήστε")) {
+    if (!swap("'Έτοιμο. Κρατήστε το C και μιλήστε'", "`Έτοιμο. Κρατήστε το ${keyLabel('wirelessPTT')} και μιλήστε`")) return null;
   }
+
   if (/^(<{7}|={7}|>{7})/m.test(out)) return null;
-  if (
-    !out.includes("import { keyLabel, keybinds } from '../ui/keybinds.js';") ||
-    !out.includes('keybinds.onChange') ||
-    !out.includes('keybinds.eventAction(ev)') ||
-    !out.includes('this.offKeys?.();') ||
-    !out.includes("keyLabel('wireless')") ||
-    !out.includes("keyLabel('wirelessPTT')} και μιλήστε")
-  ) return null;
+  const required = [
+    importLine,
+    "cap('y', keyLabel('wirelessPTT'))",
+    'keybinds.onChange',
+    "if (action === 'wirelessPTT') this.press();",
+    "if (action === 'wireless') this.turn(!this.on);",
+    "keybinds.eventAction(ev) === 'wirelessPTT' && this.release()",
+    'this.offKeys?.();',
+    "keyLabel('wireless')",
+    "${keyLabel('wirelessPTT')} και μιλήστε",
+  ];
+  if (!required.every((s) => out.includes(s))) return null;
   return out;
 }

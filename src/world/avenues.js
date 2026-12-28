@@ -3,7 +3,7 @@ import { CHUNK } from '../../tools/grid.mjs';
 import { GROUND } from '#ground';
 
 const Q = 1 / 50, IRON = 0x9a9fa1;
-export const POINT = 2; // in the last number of a marking: it ends in a point
+export const POINT = 2, ARROW = 64; // in the last number of a marking: it ends in a point, and it belongs to an arrow
 /** The strokes of an arrow five metres long: from and to (metres along the lane, and to the right of it), how wide in cm, whether it ends in a point. */
 const AHEAD = [[-2.5, 0, 1, 0, 30, 0], [0.9, 0, 2.5, 0, 150, POINT]];
 const SIDE = (s) => [[-2.5, 0, 0.55, 0, 30, 0], [0.4, -0.02 * s, 1.05, 0.5 * s, 30, 0], [0.92, 0.42 * s, 1.05, 1.35 * s, 128, POINT]];
@@ -31,7 +31,7 @@ export function arrows(c, ox, oz) {
   const mark = [];
   for (const [x, z, u, v, kind] of arrowsIn(ox, oz)) for (const [s0, w0, s1, w1, wide, end] of KINDS[kind]) {
     for (const [s, w] of [[s0, w0], [s1, w1]]) mark.push(Math.round((x - ox + u * s - v * w) / Q), Math.round((z - oz + v * s + u * w) / Q));
-    mark.push(wide, end);
+    mark.push(wide, end | ARROW);
   }
   if (mark.length) c.s.mark = Int16Array.from([...(c.s.mark || []), ...mark]);
 }

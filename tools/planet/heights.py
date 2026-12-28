@@ -1,15 +1,17 @@
-# The bare ground of a city and how many floors its houses have, from the Copernicus surface model (GLO-30, free to use: Â© DLR/Airbus, provided under COPERNICUS by the EU and ESA).
+# The bare ground of a city and how many floors its houses have, from the Copernicus surface model (GLO-30, free to use: © DLR/Airbus, provided under COPERNICUS by the EU and ESA).
 # That model has seen roofs, walls and trees: in town it is full of bumps of several metres and hollows between blocks. The ground is taken as a robust median over seven cells (210 m) and a light Gaussian (40 m); where ESA WorldCover's built cover (cover.png, from tools/fetch-hills.py) is dense, it is blended to a wider Gaussian (300 m), keeping the town's slopes while leaving the house-by-house noise behind. Outside town the lighter ground stays, so the hills, valleys and summits keep their form.
 #   usage: pip install numpy scipy rasterio pillow, then python tools/planet/heights.py data/raw/heraklion LAT LON X0 Z0 NI NJ   (the numbers are those of src/cities/<id>/city.js)
 # Writes ground.bin into that folder, metres on the grid of the map (tools/build-map.mjs takes it instead of dem/ and uses it as it is), and prints the letters for `FLOORS` in tools/cities/<id>.mjs.
+# One number more, for Athens: how much an older survey by radar counts (EU-DEM, in the tiles of tools/fetch-dem.mjs, in the folder dem/), which hardly sees roofs but blurs the land. Both together come nearest to
+# the slopes that cars with a barometer have driven (tools/ground.mjs says how near): python tools/planet/heights.py data/raw,data/raw/south 37.9755 23.7348 -11500 -6750 67 84 0.4 writes land.bin and nothing else
 import json, os, sys, urllib.request
 import numpy as np, rasterio
-
+from rasterio import features
 from rasterio.transform import Affine
 from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 
-folder = sys.argv[1]
+folder, *more = sys.argv[1].split(',') # where the files go, and other folders with houses in them
 LAT, LON, X0, Z0, NI, NJ = map(float, sys.argv[2:8])
 phi = np.radians(LAT)
 KZ, KX = 111132.92 - 559.82 * np.cos(2 * phi) + 1.175 * np.cos(4 * phi), 111412.84 * np.cos(phi) - 93.5 * np.cos(3 * phi) # as in tools/geo.mjs
@@ -39,9 +41,9 @@ at = lambda A, x, z: nd.map_coordinates(A, pixel(np.asarray(x, float), np.asarra
 LOW = {'industrial', 'warehouse', 'garage', 'garages', 'shed', 'hangar', 'retail', 'supermarket', 'church', 'chapel', 'school', 'kindergarten', 'service', 'kiosk'}
 houses = [] # ring in degrees, x, z, area, floors that the map gives, height that it gives, is it a low kind
 number = lambda t, k: float(t[k]) if t.get(k, '').replace('.', '', 1).isdigit() else np.nan
-for name in sorted(os.listdir(folder)):
+for where, name in ((d, f) for d in (folder, *more) for f in sorted(os.listdir(d))):
     if not (name.startswith('tile_') and name.endswith('.json')): continue
-    for e in json.load(open(os.path.join(folder, name), encoding='utf-8'))['elements']:
+    for e in json.load(open(os.path.join(where, name), encoding='utf-8'))['elements']:
         t = e.get('tags') or {}
         if e['type'] == 'node' or t.get('building', 'no') in ('no', 'roof', 'ruins', 'construction', 'greenhouse'): continue
         for g in [e['geometry']] if e['type'] == 'way' else [m['geometry'] for m in e.get('members', []) if m.get('role') != 'inner' and m.get('geometry')]:
@@ -51,6 +53,11 @@ for name in sorted(os.listdir(folder)):
             area = abs(np.sum(ring[:-1, 0] * ring[1:, 1] - ring[1:, 0] * ring[:-1, 1])) / 2 * KX * KZ
             floors = number(t, 'building:levels')
             houses.append((ring, x, z, area, floors if 1 <= floors <= 16 else np.nan, number(t, 'height'), t['building'] in LOW))
+for d in more: # what tools/fetch-houses.py found where that map has none
+    for _, flat in json.load(open(f, encoding='utf-8'))['houses'] if os.path.exists(f := os.path.join(d, 'houses.json')) else []:
+        ring = np.array([*flat, *flat[:2]]).reshape(-1, 2)
+        area = abs(np.sum(ring[:-1, 0] * ring[1:, 1] - ring[1:, 0] * ring[:-1, 1])) / 2 * KX * KZ
+        houses.append((ring, (ring[:-1, 0].mean() - LON) * KX, (LAT - ring[:-1, 1].mean()) * KZ, area, np.nan, np.nan, False))
 X, Z, A, F, H = (np.array([h[k] for h in houses], float) for k in (1, 2, 3, 4, 5))
 kind = np.array([h[6] for h in houses])
 
@@ -77,6 +84,44 @@ print(f'{len(houses)} houses, {known.sum()} with their floors in the map. Guesse
 guess += beside(place)
 
 # ---------------------------------------------------------------- the ground
+if len(sys.argv) > 8: # radar path: house subtraction plus the older survey, writes land.bin only
+    height = np.where(H > 2, H, F * 3.1 + 1)
+    missing = np.isnan(height)
+    far, who = tree.query(np.c_[X, Z], k=1)
+    height[missing] = (np.clip(np.where(kind, 2, np.where(A < 40, 1, np.where(far < 60, guess[who], 2))), 1, 9) * 3.1 + 1)[missing]
+    FINE = 6
+    drawn = features.rasterize([({'type': 'Polygon', 'coordinates': [h[0].tolist()]}, min(v, 45)) for h, v in zip(houses, height)], out_shape=[n * FINE for n in D.shape], transform=T * Affine.scale(1 / FINE), dtype='float32')
+    built = nd.gaussian_filter(drawn.reshape(D.shape[0], FINE, D.shape[1], FINE).mean((1, 3)), 0.9) # metres that houses add, on average over a pixel
+    sea = D <= 0.01
+    rough = lambda q: q - nd.gaussian_filter(q, 7)
+    dense = (nd.gaussian_filter(built, 7) > 5) & ~sea
+    share = (rough(built)[dense] * rough(D)[dense]).sum() / (rough(built)[dense] ** 2).sum()
+    bare = D - share * built
+    trust = np.where(sea, 0, 1 / (1 + (0.45 * built) ** 2)) # a square or a wide street is worth more than a block of flats
+    rr, cc = np.mgrid[:D.shape[0], :D.shape[1]].astype(float)
+    nx, nz = int(NI * CHUNK / CELL) + 1, int(NJ * CHUNK / CELL) + 1
+    gx, gz = np.meshgrid(X0 + np.arange(nx) * CELL, Z0 + np.arange(nz) * CELL)
+    if len(sys.argv) > 8: # with the older survey
+        from PIL import Image
+        n = 256 * 2 ** 13
+        px, py = (T.c + (cc + 0.5) * T.a + 180) / 360 * n - 0.5, np.radians(T.f + (rr + 0.5) * T.e)
+        py = (1 - np.log(np.tan(py) + 1 / np.cos(py)) / np.pi) / 2 * n - 0.5
+        i0, j0, i1, j1 = int(px.min()) >> 8, int(py.min()) >> 8, (int(px.max()) + 1) >> 8, (int(py.max()) + 1) >> 8
+        tiles = np.full(((j1 - j0 + 1) * 256, (i1 - i0 + 1) * 256), np.nan)
+        for i in range(i0, i1 + 1):
+            for j in range(j0, j1 + 1):
+                file = os.path.join(folder, 'dem', f'13_{i}_{j}.png')
+                if os.path.exists(file): tiles[(j - j0) * 256:(j - j0 + 1) * 256, (i - i0) * 256:(i - i0 + 1) * 256] = np.asarray(Image.open(file).convert('RGB')).astype(float) @ [256, 1, 1 / 256] - 32768
+        old = nd.shift(nd.map_coordinates(tiles, [py - j0 * 256, px - i0 * 256], order=1, mode='nearest'), (-0.5, -0.5), order=1, mode='nearest') # it lies half a pixel off
+        share, much = np.where(np.isnan(old), 0, float(sys.argv[8])), 0.75 # so much of the height of the houses goes off again
+        both = share * np.nan_to_num(old) + (1 - share) * (D - much * built)
+        # only the land counts, or a quay would hang down into the sea. Finer than 1.6 pixels there is more noise than ground in either of them
+        land = nd.gaussian_filter((~sea).astype(float), 1.6)
+        ground = np.where(land > 1e-3, nd.gaussian_filter(np.where(sea, 0, both), 1.6) / np.maximum(land, 1e-3), 0)
+        at(ground, gx, gz).astype('<f4').tofile(os.path.join(folder, 'land.bin'))
+        sys.exit()
+
+# Normal path: median + Gaussian ground, blended toward a wider Gaussian over built-up ground
 # The surface is a DSM: roofs, walls and trees stand in it. Median over seven cells (~210 m) takes the spikes off without lowering ridges
 # or filling valleys; a light Gaussian (~40 m) then settles what is left. Over built-up ground (ESA WorldCover class 50 from cover.png) the
 # roofs are too dense for that: there the ground is laid toward a broader Gaussian (~300 m), keeping the town's slopes and hills but

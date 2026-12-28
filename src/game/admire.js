@@ -8,7 +8,7 @@ const OFTEN = 0.4, SOONEST = 20, NEW = 10, END = 200; // how many passengers say
 const MANY = 3; // so many of DRESS, and it is no longer a taxi
 export const DRESS = ['doily', 'fringe', 'leopard', 'lights'];
 /** Hours when the lights show. The seller has them only then. */
-export const dark = (hour) => hour > 17.6 || hour < 6.8;
+export const dark = (hour) => hour > 18.1 || hour < 6.3;
 
 /** el, en: as everywhere. old: from somebody old. when: only if it fits. */
 export const REMARKS = {

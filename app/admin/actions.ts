@@ -16,12 +16,14 @@ import { DOORS, type Doors } from '@/lib/doors';
 import { GONE, ban as keepOut, breaks as setBreaks, change as changeCity, dropQuestion, eraseRide, giveCodes as makeCodes, headlines as readNews, invent as write, license as setLicences, openCity, playNow, poster, radioAd as saveRadioAd, saveQuestion, shares, silence as setQuiet, speaks as setSpeakers, turnQuestion, type Told } from '@/lib/panel';
 import { voiced } from '@/lib/prompts';
 import { drop as dropAd, turnOn } from '@/lib/radio';
-import { MODES, DAILY as MOST_REWARDS, type Mode, STANDS } from '@/lib/settings';
+import { UNGIVEN, give, restore } from '@/lib/saves';
+import { GIFTS, MODES, SECONDS, DAILY as MOST_REWARDS, type Mode, STANDS, TASTES, TUTORIALS } from '@/lib/settings';
 import { GUARDS } from '@/lib/shield';
 import { type Term, isTerm, until } from '@/lib/terms';
 import { hold as holdStretch, release as letGo } from '@/lib/tapes';
 import { correct } from '@/lib/thanks';
 import { dropUpdate as eraseUpdate, pinUpdate as holdUpdate, saveUpdate as keepUpdate } from '@/lib/updates';
+import { STAYS } from '@/src/game/bought.js';
 import { LIMIT as HEAVY } from '@/src/game/onair.js';
 import { LIMIT } from '@/src/world/posters.js';
 
@@ -157,6 +159,18 @@ export async function ban(id: string, term: Term | null): Promise<Told> {
   if (!player(id) || !(term === null || isTerm(term))) return { error: GONE };
   return await keepOut(id, term ? until(term) : 0), null;
 }
+/** What they had before a new game is theirs again. */
+export async function bringBack(id: string): Promise<Told> {
+  await requireAdmin();
+  return player(id) && (await restore(id)) ? null : { error: GONE };
+}
+/** Things for the cab, for nothing. */
+export async function giveThings(id: string, things: string[]): Promise<Told> {
+  await requireAdmin();
+  if (!player(id) || !Array.isArray(things) || !things.length || !things.every((t) => STAYS.includes(t))) return { error: GONE };
+  const is = await give(id, things);
+  return typeof is === 'string' ? { error: UNGIVEN[is] } : null;
+}
 export async function expel(id: string): Promise<Told> {
   await requireAdmin();
   return putOut(String(id)).then(() => null, (e) => (console.warn('[admin] out:', (e as Error).message), { error: 'Η πόλη δεν απαντάει. Δοκιμάστε ξανά σε λίγο.' }));
@@ -228,6 +242,20 @@ export async function guard(f: FormData) {
   if (to) await changeCity({ guard: to });
   revalidatePath('/admin/wireless/settings');
 }
+/** The same for one part of that alone: whoever goes on courting a driver who does not want it. */
+export async function courting(f: FormData) {
+  await requireAdmin();
+  const to = GUARDS.find((g) => g === text(f, 'to'));
+  if (to) await changeCity({ courting: to });
+  revalidatePath('/admin/wireless/settings');
+}
+/** Whether the wireless has a second channel: only while the first is full, always, or never. */
+export async function second(f: FormData) {
+  await requireAdmin();
+  const to = SECONDS.find((s) => s === text(f, 'to'));
+  if (to) await changeCity({ second: to });
+  revalidatePath('/admin/wireless');
+}
 /** Whether players can bring three friends for a pass, and how many of these there are in a day. */
 export async function bring(_: Told, f: FormData): Promise<Told> {
   await requireAdmin();
@@ -235,6 +263,25 @@ export async function bring(_: Told, f: FormData): Promise<Told> {
   if (!friends || !Number.isInteger(rewards) || rewards < 0 || rewards > MOST_REWARDS) return { error: `Τα πάσα την ημέρα είναι από 0 ως ${MOST_REWARDS}.` };
   await changeCity({ friends, rewards });
   revalidatePath('/admin/players/friends');
+  return { ok: 'Αποθηκεύτηκε.' };
+}
+/** Whether the first passenger of those who are new says how things are done, for how many of them it is tried, and how many answers there are from these passengers in a day. */
+export async function greet(_: Told, f: FormData): Promise<Told> {
+  await requireAdmin();
+  const tutorial = TUTORIALS.find((s) => s === text(f, 'to')), share = Number(text(f, 'share')), answers = Number(text(f, 'answers'));
+  if (!tutorial || !Number.isInteger(share) || share < 1 || share > 100) return { error: 'Στη δοκιμή μπαίνουν από 1 ως 100 στους 100.' };
+  if (!text(f, 'answers') || !Number.isInteger(answers) || answers < 0 || answers > TASTES) return { error: `Οι απαντήσεις την ημέρα είναι από 0 ως ${TASTES}.` };
+  await changeCity({ tutorial, tutorialShare: share, tutorialAnswers: answers });
+  revalidatePath('/admin/players/first');
+  return { ok: 'Αποθηκεύτηκε.' };
+}
+/** How many passes for two hours one of the rare passengers leaves in a day (lib/gift.ts). */
+export async function leavePasses(_: Told, f: FormData): Promise<Told> {
+  await requireAdmin();
+  const gifts = Number(text(f, 'gifts') || NaN);
+  if (!Number.isInteger(gifts) || gifts < 0 || gifts > GIFTS) return { error: `Τα πάσα την ημέρα είναι από 0 ως ${GIFTS}.` };
+  await changeCity({ gifts });
+  revalidatePath('/admin/codes');
   return { ok: 'Αποθηκεύτηκε.' };
 }
 /** What AI made of one line of theirs was wrong, or it was right after all. */
@@ -302,7 +349,7 @@ export async function unhang(f: FormData) {
 
 export async function radioAd(_: Told, f: FormData): Promise<Told> {
   await requireAdmin();
-  const told = await saveRadioAd({ id: text(f, 'id', 20) || undefined, name: text(f, 'name', 60), link: text(f, 'link', 300), gain: +text(f, 'gain', 24), sound: await sent(f, 'sound', HEAVY) });
+  const told = await saveRadioAd({ id: text(f, 'id', 20) || undefined, name: text(f, 'name', 60), link: text(f, 'link', 300), ...(f.has('city') && { city: text(f, 'city', 40) || null }), gain: +text(f, 'gain', 24), sound: await sent(f, 'sound', HEAVY) });
   revalidatePath('/admin/radio');
   return told;
 }
