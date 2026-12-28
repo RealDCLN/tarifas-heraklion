@@ -39,7 +39,7 @@ npm run hygiene          # public-repo hygiene (<1s)
 npx tsc --noEmit         # TypeScript
 node tools/test.mjs src/ui/keybinds.test.js src/ui/whole.test.js src/ui/pad.test.js src/game/wireless.test.js   # targeted examples
 npm test                 # full suite, several minutes
-npm run build            # production build (also runs db + pieces)
+npm run build            # production build (db + pieces; unchanged pieces come from .next/cache)
 ```
 
 `npm test` forces `CITY_ID=athens` because upstream tests assume Athens as the loaded city; Heraklion is at `/` in the app. Run `node tools/test.mjs src/cities/heraklion/map.test.js` when touching the Heraklion map. GitHub Actions `ci` (`.github/workflows/tests.yml`) runs hygiene, build and the full suite on Ubuntu for pushes to `main`; it is the authoritative full-suite result.
@@ -63,9 +63,9 @@ Production is Vercel project `tarifas-heraklion` (team DCLN; see [AGENTS.md](../
 A new machine only needs Git authenticated with a GitHub account that has write access to the repository (SSH or `gh auth login` / a credential manager); never save tokens in the repo or docs. The GitHub workflows use GitHub's built-in token, so there are no repository secrets to recreate for CI or upstream sync. Viewing Vercel dashboard/logs needs access to that Vercel team, but normal deployments do not need Vercel CLI credentials on the machine.
 
 - `main` is the only branch; finish verified batches with a normal commit and push, never force-push or rebase.
-- `tools/ignore-build.mjs` cancels preview builds and production builds whose commit touches only `docs/`, any `.md`, `.github/` or `tools/ignore-build.mjs`. A documentation-only commit therefore produces no new production deployment by design; check the last runtime commit if verifying the live site.
+- `tools/ignore-build.mjs` cancels preview builds and production builds whose commit touches only `docs/`, any `.md`, `.github/`, `LICENSE`, `tools/ignore-build.mjs`, fork tooling (`tools/fork/`, `tools/test.mjs`, `tools/check-public.mjs`) or test files (`*.test.js`, `*.test.ts`). A documentation- or test-only commit therefore produces no new production deployment by design; check the last runtime commit if verifying the live site.
 - After a runtime push, wait for the Vercel production deployment for that commit to be `READY`, then verify <https://tarifas-heraklion.vercel.app/> (and smoke-test changed UI/API routes). If a deployment fails, read its build logs before retrying.
-- Vercel's production build is `npm run build`; this repo has no Docker/Caddy deploy step for the public site.
+- Vercel's production build is `npm run build`; this repo has no Docker/Caddy deploy step for the public site. The build runs `tools/pieces-cached.mjs all`, which keeps the cut map pieces in `.next/cache/pieces` (a folder Vercel preserves between builds) and copies them back in a few seconds when the map and the code that cuts it are unchanged, keeping only the latest copy; any input change misses the cache and cuts them again as before.
 
 ## Upstream sync
 

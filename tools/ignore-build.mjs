@@ -13,5 +13,6 @@ try {
   process.exit(1); // no history to judge by: build
 }
 
-const runtime = changed.some((f) => !/^(docs\/|.*\.md$|\.github\/|tools\/ignore-build\.mjs$)/.test(f));
+// Tests and fork tooling do not change what the site serves: a push with only those does not need a build.
+const runtime = changed.some((f) => !/^(docs\/|.*\.md$|\.github\/|tools\/ignore-build\.mjs$|LICENSE$|tools\/fork\/|tools\/test\.mjs$|tools\/check-public\.mjs$|src\/.*\.test\.js$|lib\/.*\.test\.ts$)/.test(f));
 process.exit(runtime ? 1 : 0);

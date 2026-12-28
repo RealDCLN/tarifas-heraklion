@@ -1,7 +1,7 @@
 // Resolver for package.json. Start from upstream's manifest so new dependencies,
 // scripts and fields arrive, then restore the fork-owned identity and scripts.
 const OWN_KEYS = ['name', 'description', 'license', 'repository', 'homepage', 'bugs'];
-const OWN_SCRIPTS = ['predev', 'test', 'hygiene', 'friends', 'fetch', 'map', 'fetch:athens'];
+const OWN_SCRIPTS = ['predev', 'build', 'test', 'hygiene', 'friends', 'fetch', 'map', 'fetch:athens'];
 
 export default function resolve({ ours, theirs } = {}) {
   if (typeof ours !== 'string' || typeof theirs !== 'string') return null;

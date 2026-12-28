@@ -31,7 +31,7 @@
   "scripts": {
     "predev": "node tools/db.mjs && node tools/pieces.mjs all",
     "dev": "next dev -H localhost -p 5180",
-    "build": "node tools/db.mjs && node tools/pieces.mjs all && next build",
+    "build": "node tools/db.mjs && node tools/pieces-cached.mjs all && next build",
     "start": "next start -H localhost -p 5180",
     "city": "tsx server/index.ts",
     "robots": "tsx tools/robots.ts",
