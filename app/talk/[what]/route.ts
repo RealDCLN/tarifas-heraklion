@@ -215,9 +215,9 @@ export async function POST(req: Request, { params }: RouteContext<'/talk/[what]'
     }
     const t = parsed.data as Turn;
     return lines(req, async (out, gone) => {
-      const voice = can.speak ? S.voice(t.who, t.english) : null, kept = only ? null : heard(player, t).catch((e) => (console.warn('[talk] not kept:', why(e)), null)), news = await about(t.prompt).catch(() => undefined);
+      const voice = can.speak ? S.voice(t.who, t.english) : null, kept = only ? null : heard(player, t).catch((e) => (console.warn('[talk] not kept:', why(e)), null)), news = await about(t.prompt).catch(() => undefined), city = t.host && (await settled(t.city).catch(() => null)), air = city && city.radio && city.speak === 'open' ? 'open' : 'shut';
       let quick: Quick = {}, reply = '', failed = '';
-      await answer(S, { ...t, at: CITIES[t.city].talk.prompt, ...(t.host ? { guide: host(t.host) } : { role: ROLES[t.who] }), ride: t.scene, news }, (m) => {
+      await answer(S, { ...t, at: CITIES[t.city].talk.prompt, ...(t.host ? { guide: host(t.host, air) } : { role: ROLES[t.who] }), ride: t.scene, news }, (m) => {
         if (m.t === 'quick') quick = m as Quick;
         if (m.t === 'say') reply += m.text;
         if (m.t === 'words' && m.line) reply = m.line as string;

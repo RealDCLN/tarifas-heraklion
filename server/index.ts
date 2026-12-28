@@ -84,6 +84,7 @@ const city = new City({
   waited: (place, eta, minutes) => void (key('DATABASE_URL') && remember(place, eta, minutes).catch((e) => console.warn('[city] waited:', why(e)))),
   closed: (x, z) => traffic.closed(x, z),
   street: (x, z) => traffic.street(x, z),
+  blame: (a, b) => traffic.blame(a, b),
   there: (x, z) => traffic.there(x, z),
   standing: (x, z) => traffic.standing(x, z),
 });
@@ -271,7 +272,7 @@ function connected(ws: WebSocket, id: string, ip: string) {
       m = JSON.parse(String(data));
     } catch {}
     if (Array.isArray(m)) return void (here.get(id) === l && city.at(id, m)); // where the cab is: the only thing that comes often
-    const { t, ticket, paid, first, near, stands, top, voice, on, two, licence, car, n, mean, back, at, way, force, from, to, name, rules } = (m || {}) as Record<'ticket' | 'paid' | 'first' | 'near' | 'stands' | 'top' | 'voice' | 'on' | 'two' | 'licence' | 'car' | 'n' | 'mean' | 'back' | 'at' | 'way' | 'force' | 'from' | 'to' | 'name' | 'rules', unknown> & { t?: string };
+    const { t, ticket, paid, first, near, stands, top, voice, on, two, licence, car, n, mean, back, at, way, force, seen: saw, from, to, name, rules } = (m || {}) as Record<'ticket' | 'paid' | 'first' | 'near' | 'stands' | 'top' | 'voice' | 'on' | 'two' | 'licence' | 'car' | 'n' | 'mean' | 'back' | 'at' | 'way' | 'force' | 'seen' | 'from' | 'to' | 'name' | 'rules', unknown> & { t?: string };
     if (t === 'join' && !l.joined) {
       const other = here.get(id);
       l.joined = true;
@@ -319,7 +320,7 @@ function connected(ws: WebSocket, id: string, ip: string) {
     else if (t === 'over') city.over(id);
     else if (t === 'mute' && typeof licence === 'number') city.mute(id, licence, on === true);
     else if (t === 'hit' && typeof car === 'number') traffic.hit(id, car);
-    else if (t === 'bump' && typeof licence === 'number' && typeof force === 'number') city.bump(id, licence, way, force);
+    else if (t === 'bump' && typeof licence === 'number' && typeof force === 'number') city.bump(id, licence, way, force, Number.isFinite(saw) ? (saw as number) : undefined);
     else if (t === 'ride') city.ride(id, from, to, name);
     else if (t === 'stars') city.stars(id, says(n, mean));
     else if (t === 'walk') traffic.walk(id, at);

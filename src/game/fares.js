@@ -8,7 +8,7 @@ import { called } from './driver.js';
 import { walk } from '../actors/gait.js';
 import { look } from '../actors/people.js';
 import { atOnce } from '../breathe.js';
-import { EASILY, ENOUGH, HEAVY, KEPT, LAST, LIGHT, STOP, UNSEEN, feel } from './bumps.js';
+import { EASILY, ENOUGH, HEAVY, KEPT, LAST, LIGHT, SAME, SLOW, STOP, UNSEEN, cost, feel } from './bumps.js';
 import { nextTalk } from './chat.js';
 import { voiceFor } from './audio.js';
 import { Detour } from './detour.js';
@@ -111,6 +111,14 @@ const RATES = { 1: 0.9, 2: 1.25 }, WAITING = 20; // euros for a kilometre and fo
 
 const middle = (p) => Math.hypot(p.x, p.z); // metres from the middle of the city
 
+/** What somebody has done who has run into another player, as they read it themselves and as the other one does: `why` in blame.js. */
+const BLAMED = {
+  behind: ['πέσατε πάνω του από πίσω', 'έπεσε πάνω σας από πίσω'], cut: ['του κλείσατε τον δρόμο', 'σας έκλεισε τον δρόμο'], side: ['πέσατε στη λωρίδα του', 'έπεσε στη λωρίδα σας'], stood: ['ήταν σταματημένος', 'ήσασταν σταματημένοι'],
+  red: ['περάσατε με κόκκινο', 'πέρασε με κόκκινο'], wrong: ['πηγαίνατε ανάποδα', 'πήγαινε ανάποδα'], back: ['κάνατε όπισθεν', 'έκανε όπισθεν'], kerb: ['ήσασταν έξω από τον δρόμο', 'ήταν έξω από τον δρόμο'],
+  turn: ['στρίψατε μπροστά του', 'έστριψε μπροστά σας'], yield: ['είχε προτεραιότητα', 'είχατε προτεραιότητα'],
+};
+const LOSES = 0.5; // stars of the average, for a crash that costs all of a tip: from 0.03 for a scratch to 0.2 for the hardest
+
 export class Fares {
   constructor(game) {
     this.g = game;
@@ -200,6 +208,24 @@ export class Fares {
     this.save();
     this.g.hud.stats(this);
     return true;
+  }
+  /** Another player and we have run into each other, and the city says whose fault it was (blame.js). share: how much of it ours. Both read it. Whoever is to blame loses stars, on each of the rides that are kept, and with a passenger also tip and patience, as in any crash. */
+  blamed({ licence, force, share, why }) {
+    const { hud, record } = this.g, met = (this.met ??= new Map()), was = met.get(licence), again = was?.until > this.t, [ours, theirs] = BLAMED[why] || [];
+    if (!(force > SLOW)) return;
+    const all = share === 1 ? cost(force) * LOSES : 0, more = all - (again ? was.all : 0), before = this.rating;
+    if (again && more <= 0) return; // still the same crash
+    met.set(licence, { until: again ? was.until : this.t + SAME, all });
+    if (all) {
+      this.stars = this.stars.slice(-30).map((n) => Math.round(Math.max(Math.min(n, STAR), n - more) * 1000) / 1000);
+      this.save(), hud.stats(this);
+      if (this.ride) this.fault = { own: force, force, kind: 'car', fault: true, of: this.ride };
+    }
+    const lost = before - this.rating;
+    record.note('blame', { share, why, force, ...(lost > 0 && { lost: +lost.toFixed(3) }) });
+    this.told = share === 1 ? `Φταίτε εσείς${ours ? `: ${ours}` : ''}.${lost >= 0.005 ? ` Χάνετε ${lost.toFixed(2).replace('.', ',')} αστέρια.` : ''}` : share ? 'Δεν φαίνεται ποιος φταίει. Δεν χάνει κανείς τίποτα.' : `Φταίει το ταξί ${licence}${theirs ? `: ${theirs}` : ''}. Δεν χάνετε τίποτα.`;
+    this.toldAt = this.t;
+    hud.toast(this.told, 5);
   }
   /** The first two passengers speak Greek: there is enough to learn already. */
   get fresh() {
@@ -904,7 +930,7 @@ export class Fares {
     else if (R.host) this.host.update(R, d); // and nothing of what the others see or sell
     else this.workshop.update(R, d), this.treat.update(R, d), this.smell.update(R, d), this.sugar.update(R, d), this.admire.update(R, d);
     // the driver has nothing to say: first the passenger brings something up, after that it is only small talk
-    if (!R.p.guest && R.chats < SMALL.length && this.hush < -1.5 && !this.asking && !this.queue.length && !this.talk.on && (R.chat -= dt) < 0 && !this.turning && !this.refusal.step && !R.quits && !this.g.onair?.soon && !this.workshop.waits(R, d)) {
+    if (!R.p.guest && !R.host && R.chats < SMALL.length && this.hush < -1.5 && !this.asking && !this.queue.length && !this.talk.on && (R.chat -= dt) < 0 && !this.turning && !this.refusal.step && !R.quits && !this.g.onair?.soon && !this.workshop.waits(R, d)) {
       if (d > 260) {
         if (R.chats || !this.talk.bring(R)) this.startTalk();
         R.chats++;
@@ -918,7 +944,8 @@ export class Fares {
   }
   /** The cab has run into something: it costs a part of the tip, and after too many they get out. Not on the first ride of all, and not when they are nearly there. */
   bump(R, dt) {
-    const { car, hud, record } = this.g, b = feel(R, car.hits, dt, R.first || R.p.guest || this.here);
+    const { car, hud, record } = this.g, b = feel(R, this.fault?.of === R ? [...car.hits, this.fault] : car.hits, dt, R.first || R.p.guest || this.here);
+    this.fault = null;
     if (!b) return;
     if (b.says === 'enough') return this.quit(pick(ENOUGH), 'had enough', `Μετά από ${R.hits} τρακαρίσματα ο${UNPAID.slice(1)}${STARRED}`, STOP, true); // the reason comes first, or it looks like a fault of the game. Never fewer than four, see bumps.js
     const { busy } = this.talk;
@@ -932,12 +959,13 @@ export class Fares {
       const says = pick(LAST);
       if (busy) this.sign('Άλλο ένα τέτοιο και ο πελάτης κατεβαίνει'); // this has to be read, whatever is being said
       else line = this.kept(says, (to) => this.say(...says, undefined, true, undefined, to));
-    } else if (b.says === 'heavy' || (b.says && !busy)) {
-      const says = pick(b.says === 'heavy' ? [...OUCH, ...HEAVY, ...(b.car ? UNSEEN : [])] : this.hurry ? LIGHT.filter((l) => l !== EASILY) : LIGHT);
+    } else if (b.says === 'heavy' || (b.says && !busy && !R.host)) { // whoever shows somebody new around cries out at a hard one, like anybody, and has no remarks
+      const says = pick(R.host ? OUCH : b.says === 'heavy' ? [...OUCH, ...HEAVY, ...(b.car ? UNSEEN : [])] : this.hurry ? LIGHT.filter((l) => l !== EASILY) : LIGHT);
       line = this.kept(says, (to) => this.cut(...says, true, to));
     }
     this.tape.moment(b.ago, { worth: (line ? 2 : 1) + b.v / 100, force: b.v, line, meter: [R.shown, R.tariff] });
-    if (!R.first && R.hurt - b.cost < 0.99) hud.toast(R.hurt > 0.99 ? 'Το τιπ πάει, το χάσατε' : `Το τρακάρισμα κόβει ${Math.round(b.cost * 100)}% από το τιπ`);
+    const told = this.t - this.toldAt < 1 ? this.told + ' ' : ''; // whose fault it was stays there
+    if (!R.first && R.hurt - b.cost < 0.99) hud.toast(told + (R.hurt > 0.99 ? 'Το τιπ πάει, το χάσατε' : `Το τρακάρισμα κόβει ${Math.round(b.cost * 100)}% από το τιπ`), told ? 5 : undefined);
   }
   /** The same on the first ride: sooner, with the way back, and no harm done. */
   early(R, dt) {

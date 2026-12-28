@@ -8,7 +8,7 @@ import { CITIES } from '../src/cities/all.js';
 import { asks, asksEn, beside } from '../src/game/asks.js';
 import { QUEUE, SAY, VOICES } from '../src/game/breath.js';
 import { HERS } from '../src/game/chat.js';
-import { COUNTS, LINES as HOSTING, RADIO } from '../src/game/host.js';
+import { COUNTS, LINES as HOSTING } from '../src/game/host.js';
 import { NAMES, lines as guests } from '../src/game/guests.js';
 import { LINES as TREATS, SAY as ROASTED } from '../src/game/chestnuts.js';
 import { SAY as ROLLED } from '../src/game/cigars.js';
@@ -46,7 +46,7 @@ export const LATER: Line[] = [
     .flatMap(([el, en, her]) => [...(her ? [greek(el, HIS), greek(her, HER)] : [greek(el)]), english(en)]),
   ...Object.values(SAY).flat().map((el) => ({ ...greek(el, VOICES), ...(el.includes('TAXISnet') && { aloud: el.replace('TAXISnet', 'Τάξισνετ') }) })), // the police, at an alcohol test
   ...LINES.flatMap(([el, en]) => [greek(el), english(en)]), // to a driver who will not go there
-  ...[...Object.values(HOSTING), ...COUNTS.map((l) => l.slice(1) as string[]), RADIO].map(([el]) => greek(el)), // the first passenger of somebody new, who is no tourist either
+  ...[...Object.values(HOSTING), ...COUNTS.map((l) => l.slice(1) as string[])].map(([el]) => greek(el)), // the first passenger of somebody new, who is no tourist either
   ...[...REPAIRS, ...SALES].map(([el]) => greek(el)), // a passenger who owns a workshop, or sells a GPS, and is no tourist
   ...Object.values(SOLD).flat().map((el) => ({ ...greek(el, SELLERS), ...(el === SOLD.magnet[0] && { aloud: el.replace(/[«»]/g, '') }) })), // the street seller. The magnet: its first recording did not say «Μαγνητάκι» clearly
   ...Object.values(WASHED).flat().map((el) => greek(el, WASHERS)), // he who washes windscreens at a red light

@@ -379,6 +379,49 @@ test('who waits at a junction sets off as soon as the one that crosses is past, 
   for (let k = 0; k < 150; k++) (flow.time += 0.1), flow.step(0.1, [{ x: 0, z: 0, h: 0, has: 0, want: 99 }], 0), (near ||= touch(o, c));
   assert.ok(!near && c.z > 5 && o.x > 5, `${c.z}, ${o.x}`);
 });
+test('where a slip road runs into a big road and lies over it before the junction, they take turns, and nobody drives through anybody', () => {
+  // the big road goes along the x axis, the slip road comes in at a narrow angle and ends on the middle of it, as the map has it
+  const N = [[-200, 0], [0, 0], [200, 0], [-150, 45]], street = (a, b, lanes) => [a, b, 0, 0, 1, lanes * 17 + 3, 80, 1, lanes, [N[a], N[b]].flatMap(([x, z]) => [x * 10, z * 10]), 15, 0, 0];
+  const town = new Nav().read({ names: [['', '']], boundary: [], nodes: N.map(([x, z]) => [x * 10, z * 10]), edges: [street(0, 1, 2), street(1, 2, 2), street(3, 1, 1)] }, null);
+  const flow = new Flow(town, 0), [big, , slip] = town.edges, L = flow.lane(slip, 1, 0), [M] = [0, 1].map((k) => flow.lane(big, 1, k)).filter((M) => flow.joins(L).some((j) => j.key === M.key));
+  assert.ok(M && flow.joins(M).some((j) => j.key === L.key), 'both know of each other');
+  assert.ok(flow.joins(L).every((j) => j.here > 5 && j.here < 60));
+  for (const kinds of [[0, 0], [BUS, 0], [0, BUS]]) {
+    flow.clear();
+    const all = [M, L].flatMap((P, i) => [40, 58, 76].map((back) => { const c = flow.make(P, P.len - back, { kind: kinds[i], think: 0, free: true }); return flow.plan(c), flow.add(c), (c.v = 8), c; })).filter((c, i) => c.len < 8 || i % 3 !== 1);
+    let met = 0;
+    for (let k = 0; k < 600 && all.some((c) => c.x < 40); k++) {
+      (flow.time += 0.1), flow.step(0.1, [{ x: 0, z: 0, h: 0, has: 0, want: 99 }], 0);
+      for (const a of all) for (const b of all) if (a.n < b.n && flow.cars.includes(a) && flow.cars.includes(b) && touch(a, b)) met++;
+    }
+    assert.equal(met, 0, `${kinds}: they drive through each other`);
+    assert.ok(all.every((c) => c.x > 40), `${kinds}: somebody waits for ever`);
+  }
+});
+test('a page takes streets away one at a time: whoever still drives there goes with them, and the slip road is known again once it is back', () => {
+  const N = [[-200, 0], [0, 0], [200, 0], [-150, 45]], street = (a, b, lanes) => [a, b, 0, 0, 1, lanes * 17 + 3, 80, 1, lanes, [N[a], N[b]].flatMap(([x, z]) => [x * 10, z * 10]), 15, 0, 0];
+  const town = new Nav().read({ names: [['', '']], boundary: [], nodes: N.map(([x, z]) => [x * 10, z * 10]), edges: [street(0, 1, 2), street(1, 2, 2), street(3, 1, 1)] }, null);
+  const flow = new Flow(town, 0), [big, on, slip] = town.edges, L = flow.lane(slip, 1, 0), c = flow.make(L, L.len - 60, { think: 0, free: true }), nodes = [...town.nodes];
+  flow.plan(c), flow.add(c);
+  town.grown = 1; // as on a page
+  for (const e of [...town.edges]) town.unlink(e);
+  assert.equal(town.nodes[1], null);
+  (flow.time += 0.1), flow.step(0.1, [{ x: 0, z: 0, h: 0, has: 0, want: 99 }], 0);
+  assert.ok(!flow.cars.includes(c) && !flow.joins(L).length, 'it drives on without a street');
+  (town.nodes = nodes), [big, on, slip].forEach((e, i) => town.link((town.edges[i] = e)));
+  assert.ok(flow.joins(L).length > 0, 'it was kept from when the junction was not there');
+});
+test('who waits at a red light holds nobody up on the slip road beside it', () => {
+  const N = [[-200, 0], [0, 0], [200, 0], [-150, 20]], street = (a, b, lanes) => [a, b, 0, 0, 1, lanes * 17 + 3, 80, 1, lanes, [N[a], N[b]].flatMap(([x, z]) => [x * 10, z * 10]), 15, 0, 0];
+  const town = new Nav().read({ names: [['', '']], boundary: [], nodes: N.map(([x, z]) => [x * 10, z * 10]), edges: [street(0, 1, 2), street(1, 2, 2), street(3, 1, 1)] }, null);
+  const flow = new Flow(town, 0), [big, , slip] = town.edges, L = flow.lane(slip, 1, 0), M = [0, 1].map((k) => flow.lane(big, 1, k)).find((M) => flow.joins(L).some((j) => j.key === M.key && j.here > 20));
+  M.sig = { s: M.len - 12, cl: 1, ph: 0 };
+  const state = flow.state;
+  flow.state = (P) => (P === M ? 2 : state.call(flow, P));
+  const o = put(flow, big, M.k, M.len - 15, 0), c = put(flow, slip, 0, L.len - 60, 0);
+  until(flow, 30, () => c.x > 20, 'it waits for the one at the red light');
+  assert.ok(o.x < -12, `${o.x}`);
+});
 test('a bus that is not by the kerb drives past, and so do coaches', () => {
   const town = lineOf(2, [[0, 1, 1500, 1500, 60, 1, 'A', '222']]), flow = new Flow(town, 0);
   for (const [k, kind] of [[0, BUS], [1, COACH], [1, 0]]) {

@@ -90,7 +90,7 @@ class Hand extends Seller {
   /** What a passenger thinks of it, once in a ride. */
   rider(what, mood) {
     const { fares } = this.g, R = fares.ride;
-    if (!R || R[`petrol_${what}`]) return;
+    if (!R || R.host || R[`petrol_${what}`]) return;
     (R[`petrol_${what}`] = true), (R.mood -= mood);
     const [el, en] = RIDER[what][Math.floor(Math.random() * RIDER[what].length)];
     fares.tell([[el, en]]);

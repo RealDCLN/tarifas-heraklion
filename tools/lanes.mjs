@@ -74,6 +74,13 @@ export function lanes(nav, hash, bans) {
   return { list: out, lost };
 }
 
+/** Do they have a lane that only turns left, while others come towards them on the same green? The real ones have an arrow of their own there. Without it the first one stands in everybody's way, and the whole city waits a third more often for over a minute: so these stay as they were until PLACE.turns names their junction. */
+export function faced(nav, { stop, ways }) {
+  if (!ways.some((w) => (w & 7) === LEFT) || (PLACE.turns || []).some(({ streets }) => streets.some(([, x, z]) => { const [u, v] = nav.at(stop.e, stop.s, stop.dir); return hypot(u - x, v - z) < 15; }))) return false;
+  const [, , u, v] = nav.at(stop.e, stop.s, stop.dir);
+  return nav.stops.some((s) => { const [, , p, q] = nav.at(s.e, s.s, s.dir); return s.cl === stop.cl && s.two === stop.two && u * p + v * q < -0.7; });
+}
+
 const KERB = 0.7, WIDE = 90, ISLAND = 11, SEEN = 40, TRAM = 1.75; // metres from the edge of the lanes to a new post, and round a junction where its posts are. ISLAND: from the front of the first car to the end of the one between the two sides of an avenue. SEEN: and from there to one across the junction, at most. TRAM: from the middle of a track
 /** The junctions of PLACE.turns: what turns.js calls plans, greens and walks, and all their posts. known: from lanes(), and gets the light of each lane. */
 export function lights(nav, known, pieces) {
@@ -110,7 +117,7 @@ export function lights(nav, known, pieces) {
       const { on, off, ways } = whose[1];
       posts.push([x, z, a, cl, on, bare, arm, ...(off ? [ways[0], ...(arm ? [off, LEFT] : [])] : [0])]); // the one at the end of an arm hangs nearest to them
     }
-    for (const m of mine) if (m.off) for (const [x, z, a] of beside(nav, pieces, m.stop, !posts.some((p) => p[4] === m.on && p[6]))) posts.push([x, z, a, cl, m.off, 0, 0, LEFT]);
+    for (const m of mine) if (m.off) for (const [x, z, a] of beside(nav, pieces, m.stop, !posts.some((p) => p[3] === cl && p[4] === m.on && p[6]))) posts.push([x, z, a, cl, m.off, 0, 0, LEFT]);
   }
   return { plans, greens, walks, posts: posts.map(([x, z, a, cl, light, bare, ...more]) => [round(x * 50), round(z * 50), round(a * 1000), cl, light, +!!bare, ...more]) };
 }
@@ -137,9 +144,8 @@ function beside(nav, pieces, stop, here) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const nav = everything(), { BANS } = await ROADS.bans(), hash = download(process.argv[2] || fileURLToPath(new URL(`../data/raw/${CITY.files}`, import.meta.url)));
-  let { list, lost } = lanes(nav, hash, BANS);
-  const only = PLACE.lanes; // where they have been looked at: x, z, how far around
-  if (only) list = list.filter(({ stop: { e, s, dir } }) => { const [x, z] = nav.at(e, s, dir); return only.some(([u, v, r]) => hypot(x - u, z - v) < r); });
+  const { list: all, lost } = lanes(nav, hash, BANS), list = all.filter((l) => !faced(nav, l));
+  lost.faced = all.length - list.length;
   const { plans, greens, walks, posts } = lights(nav, list, new Pieces()), says = (name, what, all) => `/** ${what} */\nexport const ${name} = ${JSON.stringify(all)};\n`;
   const rows = list.map(({ stop: { e, dir, s }, ways, lights: own }) => [e.i, +(dir < 0), ways.map((w) => w.toString(16)).join(''), nav.at(e, s, dir).slice(0, 2).map(round), ...(own ? [own] : [])]).sort((a, b) => a[0] - b[0]);
   fs.writeFileSync(new URL(`../src/cities/${CITY.id}/lanes-map.js`, import.meta.url), `// Written by tools/lanes.mjs. The lanes are those of OpenStreetMap (ODbL)\n${says('LANES', 'Which way each lane before the lights leads: [number of the street, 1 against the way it is drawn, one figure per lane as in src/game/turns.js, where that is, which light each has if not all the usual one]', rows)}${says('PLANS', 'Junctions with more than the two usual greens: [their number, which light stands for the first and the second of those]', plans)}${says('GREENS', 'Their greens: seconds of a whole round, from, to', greens)}${says('WALKS', 'Which lights have to be red there before people walk over the end of a street: [street, 1 for its beginning, lights]', walks)}${says('POSTS', 'All their posts, in place of those in the pieces of the map: x, z in 1/50 m, where it looks in 1/1000, junction, light, 1 without a post of its own, metres of its arm, which arrow it shows, and the light and the arrow at the end of the arm if those are others', posts)}`);

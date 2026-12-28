@@ -12,6 +12,7 @@ import { type Board, type Ride, type Says, board, stars, taken } from './top';
 import type { Driver as AtWheel } from './traffic';
 import { Airtime, CHANNELS, type Channel, TURN } from './turns';
 import { isFine } from '../src/game/adpcm.js';
+import { KEEP } from '../src/game/blame.js';
 import { BASE, TAPED } from '../src/game/wire.js';
 import { watched } from '../src/game/season.js';
 import { STANDS, Stands } from '../src/game/stands.js';
@@ -52,10 +53,13 @@ const HELD = 3; // seconds: whoever has held the key for less than this has kept
 const ENOUGH = 10; // people who have muted somebody. Three until 25 Dec 2026: many of them had pressed it by accident
 const BEHIND = 2.2 * S; // so much of it a page keeps at most
 const most = (id: string) => (id === BASE ? T.base : T.speech) / 100 + 30; // pieces of what somebody says at a time: a tenth of a second each, and those that were waiting for the line or for their turn (KEPT in src/game/wireless.js)
+const JUMPED = 30; // metres at once: put somewhere else, and not driven there
 const JUMPS = 9; // times in a row that we do not believe it
 const NAME = 120; // letters of where somebody wants to go
 const NEARBY = 800; // metres: the cabs that a page hears of ten times a second. It draws them from 650 on (NEAR in src/actors/others.js), and by then has to know where they are going
 const PASSED = 45; // metres from the front of a taxi rank at which one has seen who waits there
+const ONCE = 1 * S, ALSO = 4 * S, LIGHT = 5; // whatever else two cabs do to each other for so long is still the same crash, and for longer what is lighter than so many metres a second: whoever has just been hit still has a foot on the gas
+const SEEN = 150, OLDEST = 1.5 * S; // milliseconds ago that the other cab was where a page had it, if the page does not say, and at most
 const BESIDE = 9, BUMPS = 300, HARDEST = 30; // one cab hits another: metres between them at most, milliseconds between two blows, metres a second
 
 /** x, z, heading, speed, flags */
@@ -81,7 +85,8 @@ export type ToPlayer =
   | { t: 'ticket'; ticket: string }
   | { t: 'set'; licences: number; radio?: number; ears?: number; thanks?: true; listen?: Only; marks?: Mark[] | null; ranks?: AtRank[]; told?: { what: What; ears: number }; cut?: Kind | 'press'; channel?: Channel; there?: number; roomy?: true | 'all' } // since when. While the radio is off, not even its name goes out. ears: how many others would hear you on it, only to those who drive, and only when it has changed. listen: for now you hear it but may not speak, and why. It is not there for who may. marks: what colleagues have told of (reports.ts), null while that brings nothing. ranks: goes with it, if somebody has told of passengers at a taxi rank. told: you were the first to tell of it, and so many heard you. channel: which one you are on, only while there are two. Like listen it is in every one of these, or not there. there: how many would hear you on the second, only to those on the first and when it has changed: whoever cannot see that somebody is there does not go, and whoever went alone calls out and comes back. roomy: you keep singing or chattering on the first, and on the second there is room for it
   | { t: 'new'; list: (Omit<News, 'at'> & { ago: number })[] } // what is new in the game, the last one first. ago: milliseconds since it went out, because no two clocks agree
-  | { t: 'bump'; licence: number; way: [number, number]; force: number } // that cab has run into yours: which way you are pushed, and how fast it came, in metres a second
+  | { t: 'bump'; licence: number; way: [number, number]; force: number; share?: number; why?: string } // that cab has run into yours: which way you are pushed, and how fast it came, in metres a second. share, why: as in Fault
+  | { t: 'fault'; licence: number; force: number; share: number; why: string } // the same to the page that has said so, if it wants to know: an older one would take this for news of the radio
   | { t: 'air'; licence: Voice | null; late?: number; fine?: boolean } // who speaks on it, or nobody any more. late: the longest pause between two pieces of what they have just said, in milliseconds. A piece is 100 long. When they begin: of what they have said lately, so that whoever hears them waits a little longer for the first word and has no holes later. fine: whoever speaks sends a finer copy as well, which nobody hears (src/game/adpcm.js)
   | { t: 'stands'; at: AtStand[] } // the taxi ranks nearby where anybody waits, all of them each time that one has changed, and an empty list where nobody does
   | { t: 'top'; euros: Board; stars: Board } // the leaderboard (top.ts), when something in it has changed
@@ -123,6 +128,10 @@ type Person = {
   stands: boolean; line: string; // whether their page knows of the taxi ranks, and what we last said about those nearby
   top: boolean; board: string; says: Says | null; // the same for the leaderboard, and what their page says of its own stars
 };
+/** Where a cab was at one moment, for src/game/blame.js. */
+export type Step = { t: number; x: number; z: number; h: number; v: number };
+/** Whose fault a crash is. share: how much of it is that of the page which hears this, 1, 0 or 0.5. why: what the one who is to blame has done. */
+export type Fault = { share: number; why: string };
 type Io = Partial<Pick<Around, 'there' | 'standing'>> & {
   now(): number;
   send(id: string, m: ToPlayer): void;
@@ -136,6 +145,7 @@ type Io = Partial<Pick<Around, 'there' | 'standing'>> & {
   sound?(ids: string[], what: Uint8Array): void; // from the radio, to these
   outside?(what: ToPlayer | Uint8Array, channel: Channel | 0): void; // and all of it to those who only listen, from the menu: they are not in the city. 0: on both
   ears?(channel: Channel): number; // how many those are
+  blame?(a: Step[], b: Step[]): Fault; // who of two has caused it that they ran into each other: the share of the first
   spoke?(what: Spoken): void; // somebody has finished, and it is to be written down, and checked if it was a driver
   waited?(place: number, eta: Eta, minutes: number): void; // somebody's turn has come: what they were told, and what it was
 };
@@ -148,6 +158,8 @@ export class City {
   people = new Map<string, Person>();
   shifts: number[] = []; // how long past ones were, in minutes: for the ETA
   private guessed = 0;
+  private trails = new WeakMap<Person, Step[]>(); // where everybody was in the last seconds
+  private faults = new Map<string, { at: number; by: string } & Fault>(); // of the crashes a moment ago, by who has met whom. by: whose share it is
   private airs: Air[] = []; // who speaks: one on each channel, or an admin on both
   private second = 0; // since when there is a second channel, or 0
   private asks = new Set<string>(); // who has pressed the key and has to let others go first, for a moment
@@ -372,6 +384,10 @@ export class City {
     p.at = [round(x, 100), round(z, 100), round(Math.atan2(Math.sin(h), Math.cos(h)), 1000), round(Math.max(-FASTEST, Math.min(FASTEST, v)), 10), f & (FLAG.fine - 1)];
     p.gaze = gaze;
     p.atTime = Math.max(now - LATE, Math.min(now, when)); // as the page saw it: what the road here adds to it is never twice the same
+    let trail = this.trails.get(p);
+    if (!trail || far > JUMPED) this.trails.set(p, (trail = []));
+    while (trail.length && trail[0].t < now - KEEP * S) trail.shift(); // the same list all the time: this runs ten times a second for everybody
+    if (!(trail.at(-1)?.t! >= p.atTime)) trail.push({ t: p.atTime, x: p.at[0], z: p.at[1], h: p.at[2], v: p.at[3] });
   }
   /** Somebody has got in: where that was, and where they want to go. Without the two they are out again. Only an admin gets to see it. */
   ride(id: string, from: unknown, to: unknown, name: unknown) {
@@ -379,14 +395,33 @@ export class City {
     if (p?.state !== 'drive') return;
     p.trip = a && b && { from: a, to: b, street: this.io.street?.(...a) || '', name: typeof name === 'string' ? name.slice(0, NAME) : '' };
   }
-  /** One cab has run into another. The page of whoever hits stops at the other cab, so the other page sees nothing of it unless it is told. */
-  bump(id: string, licence: number, way: unknown, force: number) {
+  /** One cab has run into another. The page of whoever hits stops at the other cab, so the other page sees nothing of it unless it is told. seen: when the other cab was where this page had it, by our clock. A page that says so hears whose fault it was. */
+  bump(id: string, licence: number, way: unknown, force: number, seen?: number) {
     const p = this.people.get(id), whom = this.all('drive').find((o) => o.licence === licence), now = this.io.now();
     if (p?.state !== 'drive' || !p.at || !whom?.at || whom === p || !Array.isArray(way) || way.length !== 2 || !way.every(Number.isFinite) || !(force > 0)) return;
     const long = Math.hypot(way[0], way[1]);
     if (!long || now - p.bumped < BUMPS || Math.hypot(p.at[0] - whom.at[0], p.at[1] - whom.at[1]) > BESIDE || this.asleep(whom, now)) return;
     p.bumped = now;
-    this.io.send(whom.id, { t: 'bump', licence: p.licence, way: [round(way[0] / long, 100), round(way[1] / long, 100)], force: round(Math.min(force, HARDEST), 10) });
+    const fault = this.fault(p, whom, seen ?? now - SEEN, force), hard = round(Math.min(force, fault ? this.closing(p, whom) : HARDEST, HARDEST), 10); // whoever is to blame pays by the force, so a page may not make it up
+    this.io.send(whom.id, { t: 'bump', licence: p.licence, way: [round(way[0] / long, 100), round(way[1] / long, 100)], force: hard, ...(fault && { share: 1 - fault.share, why: fault.why }) });
+    if (fault && seen !== undefined) this.io.send(id, { t: 'fault', licence, force: hard, ...fault });
+  }
+  /** How much of a crash is the fault of p, who says that it has just happened. When both pages say so, the first word stands. */
+  private fault(p: Person, whom: Person, seen: number, force: number): Fault | null {
+    const now = this.io.now(), key = [p.id, whom.id].sort().join(' ');
+    for (const [k, f] of this.faults) if (now - f.at > ALSO) this.faults.delete(k);
+    const was = this.faults.get(key);
+    if (was && (now - was.at <= ONCE || force < LIGHT)) return { share: was.by === p.id ? was.share : 1 - was.share, why: was.why };
+    const ours = this.trails.get(p), all = this.trails.get(whom), at = Math.max(now - OLDEST, Math.min(now, seen));
+    if (!this.io.blame || !ours || !all) return null;
+    const theirs = all.filter((s) => s.t <= at), { share, why } = this.io.blame(ours, theirs.length ? theirs : all.slice(0, 1));
+    this.faults.set(key, { at: now, by: p.id, share, why });
+    return { share, why };
+  }
+  /** How fast two cabs can have met, in metres a second, and a little more: what we know of them is a tenth of a second old. */
+  private closing(...two: [Person, Person]) {
+    const [[ax, az], [bx, bz]] = two.map((p) => { const v = this.trails.get(p)!.at(-1)!; return [Math.cos(v.h) * v.v, Math.sin(v.h) * v.v]; });
+    return Math.hypot(ax - bx, az - bz) + 3;
   }
   change(settings: Rules) {
     const same = JSON.stringify(settings) === JSON.stringify(this.settings);

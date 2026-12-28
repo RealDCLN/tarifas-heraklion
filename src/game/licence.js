@@ -75,10 +75,11 @@ export class Licence {
     this.felt.set(by.licence, now);
     if (now - this.struck < 300) return;
     this.struck = now;
-    this.line.say({ t: 'bump', licence: by.licence, way: way.map((w) => +w.toFixed(2)), force: +force.toFixed(1) });
+    this.line.say({ t: 'bump', licence: by.licence, way: way.map((w) => +w.toFixed(2)), force: +force.toFixed(1), seen: Math.round(this.g.clock.frame - by.lag) });
   }
-  bumped({ licence, way, force }) {
+  bumped({ licence, way, force, share, why }) {
     const { others, car } = this.g, now = performance.now();
+    if (Number.isFinite(share)) this.g.fares.blamed({ licence, force, share, why }); // a city from before does not say whose fault it was
     if (!this.started || others.all.get(licence)?.ghost !== false || now - (this.felt.get(licence) || -1e9) < 500) return; // we drive through each other, or have felt this one already
     this.felt.set(licence, now);
     car.bumped(way, force);
@@ -221,6 +222,7 @@ export class Licence {
     if (m.t === 'stands') return g.street.piatsa.hear(m);
     if (m.t === 'top') return g.top.hear(m);
     if (m.t === 'bump') return this.bumped(m);
+    if (m.t === 'fault') return g.fares.blamed(m);
     this.extra?.hear(m);
   }
   /** Something an admin can switch on while the city runs. Its code is only fetched then. since: when, or 0. */

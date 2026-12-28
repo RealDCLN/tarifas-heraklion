@@ -790,6 +790,7 @@ body:not(.geared) .with-gears { display: none !important; }
   .touch .receipt section + section { position: relative; padding-top: 14px; }
   .touch .receipt section + section::before { content: ''; position: absolute; inset: 0 auto 0 -13px; border-left: 1px dashed #8b8879; }
   .touch .receipt section + section > :first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+  .touch .receipt section + section > .rank:first-child { padding-top: 7px; }
   .touch .receipt section + section > .onward:first-child, .touch .receipt section + section > .send:first-child { padding-block: 11px; }
 }
 .receipt .shut { display: none; }

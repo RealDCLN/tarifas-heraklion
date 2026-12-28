@@ -1,6 +1,7 @@
 // The other cars, one and the same for everybody. They drive as in src/game/flow.js, and every driver is told about those nearby.
 import { existsSync, readFileSync } from 'node:fs';
 import { CITY } from '#here';
+import { blame } from '../src/game/blame.js';
 import { hourAt, skyAt } from '../src/game/clock.js';
 import { apart, toBits } from '../src/game/decks.js';
 import { Round, Trail } from '../src/game/errands.js';
@@ -8,6 +9,7 @@ import { BOTH, Flow, USUAL } from '../src/game/flow.js';
 import { Nav } from '../src/game/nav.js';
 import { both, SHEETS } from '../src/game/sheets.js';
 import { Squares } from '../src/game/squares.js';
+import type { Fault, Step } from './city';
 import { names, unload } from './handover';
 import type { Thing } from './reports';
 import { Walls } from '../src/game/walls.js';
@@ -145,6 +147,10 @@ export class Streets {
     this.flow.onHonk = (c: Car) => (c.honk = this.last);
   }
 
+  /** Whose fault it is that two cabs have run into each other. */
+  blame(a: Step[], b: Step[]): Fault {
+    return blame(this.nav, a, b);
+  }
   /** The street that a cab is in, for /admin. */
   street(x: number, z: number): string {
     return this.nav.called(x, z);

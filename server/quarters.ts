@@ -6,8 +6,10 @@ import { performance } from 'node:perf_hooks';
 import { Worker } from 'node:worker_threads';
 import { CITY } from '#here';
 import { FIRST } from '../src/cities/signs.js';
+import { blame } from '../src/game/blame.js';
 import { LENS } from '../src/game/flow.js';
 import type { Nav } from '../src/game/nav.js';
+import type { Fault, Step } from './city';
 import { answers, type Asks, type Call, type Done, look, type Order, Quarter, type Saved, Sheet, strip, aims } from './quarter';
 import { type Car, closed, crossing, type Driver, type Ear, Numbers, standing, type Streets, Telling, there, thinner, touches } from './traffic';
 
@@ -140,6 +142,9 @@ export class Quarters {
   forget(id: string) {
     const p = this.pages.get(id);
     if (p) p.told = null;
+  }
+  blame(a: Step[], b: Step[]): Fault {
+    return blame(this.nav, a, b);
   }
   street(x: number, z: number): string {
     return this.nav.called(x, z);

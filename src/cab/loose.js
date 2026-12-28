@@ -157,7 +157,7 @@ export class Loose {
   /** One word from the back seat, if it is quiet there. Says whether there was one. */
   remark(lines) {
     const { fares, sound } = this.g, R = fares.ride, T = fares.talk;
-    if (!R || R.p.guest || fares.state !== 'ride' || T.busy || sound.listening || fares.hush > -0.7 || fares.queue.length || fares.asking || fares.turning || R.waiting || R.t < 12 || this.left(R) < 170 || !this.free()) return false;
+    if (!R || R.p.guest || R.host || fares.state !== 'ride' || T.busy || sound.listening || fares.hush > -0.7 || fares.queue.length || fares.asking || fares.turning || R.waiting || R.t < 12 || this.left(R) < 170 || !this.free()) return false;
     const fits = lines.filter((l) => !this.told.includes(l) && (!l.when || l.when(this.g))), now = fits.filter((l) => l.when), l = pick(now.length && Math.random() < 0.5 ? now : fits.length ? fits : lines.filter((q) => !q.when));
     this.told = [...this.told, l].slice(-9);
     R.still = 0;

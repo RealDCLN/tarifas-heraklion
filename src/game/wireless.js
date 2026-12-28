@@ -71,6 +71,7 @@ body:not(.touch) .playing:has(> .air .ways:not([hidden])) > .toast { bottom: 132
 .air[data-now=lit] .key::before { position: absolute; left: 10px; top: 50%; width: 34px; height: 34px; margin-top: -18px; border-radius: 0; background: ${STAR} center / contain no-repeat; animation: star .9s cubic-bezier(.2,1.6,.4,1); }
 .air[data-now=lit] small { color: #1b1a17; font-size: 16px; font-weight: 850; }
 .air[data-now=lit] kbd { background: rgba(0,0,0,.16); }
+.air[data-fresh] .key { box-shadow: 0 0 0 2.5px #ffc400, 0 0 26px rgba(255,196,0,.6); }
 @keyframes lit { from { transform: scale(.86); } }
 @media (prefers-reduced-motion: reduce) { .air[data-now=lit] .key, .air[data-now=lit] .key::before { animation: none; } }
 .touch .air { right: auto; left: 24px; bottom: 100px; }
@@ -196,6 +197,7 @@ body:not(.touch) .playing:has(> .air .ways:not([hidden])) > .toast { bottom: 132
 @keyframes on-air { to { transform: scale(1.5); } }
 @media (prefers-reduced-motion: reduce) { .menu .ear-to button::before { animation: none !important; } }
 `;
+const FRESH = 16000; // milliseconds that the button stands out for somebody new
 const ANEW = 5; // seconds in which whoever has refused the rules can press again to read them
 const LATELY = 180_000; // milliseconds: what is not read by then is about nothing any more
 const READ = 1200; // milliseconds before the sign can be put away: a key or a thumb was perhaps already on its way down
@@ -436,6 +438,7 @@ export default class Wireless {
   /** An admin has switched it off. */
   close() {
     this.stop();
+    clearTimeout(this.freshT);
     this.life.abort();
     this.offKeys?.();
     for (const e of [this.e, this.css, this.sign]) e?.remove();
@@ -801,7 +804,8 @@ export default class Wireless {
     const shut = !this.on && !this.asked, { ears, number, only, there } = this.seat, lit = this.nudge?.lit, now = shut ? 'shut' : this.mine ? 'mine' : this.theirs ? 'theirs' : lit ? 'lit' : 'free', { e } = this, was = e.dataset.now, mute = e.querySelector('.mute'), off = e.querySelector('.off'), ways = e.querySelector('.ways'), { channel } = this;
     // One thing at a time: somebody new first learns to drive. From then on it says that it is off: with only a number and «12 ακούν» on it they took it for on, and heard nothing.
     // Whoever has closed it finds it with the L key, and with thumbs there is only this button to open it again: it goes away only for whoever has refused the rules twice
-    e.hidden = shut ? !this.g.touch || this.away : !this.on && !this.g.fares.done;
+    const met = this.met || this.g.fares.ride?.host?.said.includes('radio'); // also after the page was loaded again in the middle of that ride
+    e.hidden = shut ? (!this.g.touch && !this.fresh) || this.away : !this.on && !this.g.fares.done && !met;
     if (now === 'lit' && was === 'free') e.style.setProperty('--row', `${e.offsetWidth}px`);
     if ((was === 'free' && now !== 'free') || (was === 'lit' && now === 'mine')) e.style.setProperty('--wide', `${this.key.offsetWidth}px`);
     if (was === 'lit') this.grown = true;
@@ -811,6 +815,8 @@ export default class Wireless {
     else delete e.dataset.only;
     this.key.querySelector('span').textContent = { mine: `Είστε το ταξί ${number}`, theirs: this.theirs === BASE ? BASE : `Ταξί ${this.theirs}`, free: 'Ασύρματος', shut: 'Ασύρματος', lit: lit && asks(lit, this.g.touch) }[now];
     this.key.querySelector('small').textContent = now === 'lit' ? (this.g.fares.lacks ? 'Πείτε το: +1 αστέρι' : 'Πείτε το στους άλλους') : now === 'free' ? [this.on ? number && `ταξί ${number}` : 'κλειστός', only ? this.on && 'μόνο ακούτε' : (this.on || ears) && hearing(ears)].filter(Boolean).join(' · ') : now === 'mine' ? (ears ? `σας ${ears === 1 ? 'ακούει' : 'ακούν'} ${ears}` : 'στον αέρα') : '';
+    if (this.fresh && (now === 'free' || now === 'shut')) (this.key.querySelector('small').textContent = this.on ? 'κρατήστε το' : 'πατήστε το'), (e.dataset.fresh = '');
+    else delete e.dataset.fresh;
     this.key.ariaLabel = shut ? 'Ανοίξτε τον ασύρματο' : null;
     off.hidden = this.asked || shut || now === 'mine' || now === 'lit';
     ways.hidden = !this.on || !channel || !this.seat.started || now === 'mine' || now === 'lit' || (channel === 1 && !this.g.fares.done); // somebody new is on the first, like everybody, and does not hear of another one before their first passenger has paid
@@ -819,6 +825,14 @@ export default class Wireless {
     if (this.sure !== this.theirs) this.sure = null;
     mute.textContent = this.sure ? `Σίγαση στο ${this.sure};` : 'Σίγαση';
     this.seat.air();
+  }
+  /** Somebody new is being told what it is for (host.js): the button is there from now on, also if it is off, and for a while it stands out and says what to do with it. */
+  introduce() {
+    this.away = false;
+    this.met = this.fresh = true;
+    clearTimeout(this.freshT);
+    this.freshT = setTimeout(() => ((this.fresh = false), this.show()), FRESH);
+    this.show();
   }
   update() {
     if (this.rides !== this.g.fares.done) (this.rides = this.g.fares.done), this.show();
