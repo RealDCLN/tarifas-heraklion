@@ -505,7 +505,7 @@ function readHeli(dt, now) {
     heliView.setTarget(t || null, t ? city.H(t.x, t.z) : 0);
   }
   heliView.update(dt, heli, now);
-  heliUI?.update({ altitude: heli.altitude, speed: heli.speed, stage: taxi.stage, targetName: taxi.target?.name, distance: taxi.distance(heli.x, heli.z), fare: taxi.fare, completed: taxi.completed, earned: taxi.earned });
+  heliUI?.update({ altitude: heli.altitude, speed: heli.speed * 3.6, stage: taxi.stage, targetName: taxi.target?.name, distance: taxi.distance(heli.x, heli.z), fare: taxi.fare, completed: taxi.completed, earned: taxi.earned });
 }
 
 heliUI = mountHeliUI(root, { onToggle: (on) => setHeli(on), onUp: (on) => (heliTouch.up = !!on), onDown: (on) => (heliTouch.down = !!on) });
