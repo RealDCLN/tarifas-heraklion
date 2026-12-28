@@ -432,16 +432,28 @@ export class Sound {
   /**
    * The clips of a draft city's own lines (public/voices/<city>/lines.json, tools/heraklion-voice-names.py): its Cretan forms of shared lines,
    * its talks, tourist lines and openers. Greek clips go to every Greek voice, English clips to the one English voice of tourists.
+   * Optional `voices`: { who: { el|en: { text: [id, secs] } } }, a voice's own clips (the free multi-voice Heraklion pilot), learned
+   * after the shared ones so they take that voice's place; any voice or line without one keeps the shared clip. Additive: old lists still work.
    */
   addLines(data) {
     let n = 0;
-    for (const [lang, items] of Object.entries(data || {})) {
-      const voices = lang === 'el' ? GREEK_VOICES : lang === 'en' ? ['sloane'] : [];
-      if (!voices.length || !items || typeof items !== 'object') continue;
+    const take = (lang, items, voices) => {
+      if (!items || typeof items !== 'object') return;
       for (const [text, [id, secs]] of Object.entries(items)) {
         if (!id || !secs) continue;
         for (const who of voices) this.learn(who, text, { url: file(`voices/${CITY.id}/${id}.mp3`), secs });
         n++;
+      }
+    };
+    for (const [lang, items] of Object.entries(data || {})) {
+      if (lang === 'el') take(lang, items, GREEK_VOICES);
+      else if (lang === 'en') take(lang, items, ['sloane']);
+    }
+    for (const [who, pack] of Object.entries(data?.voices || {})) {
+      if (!pack || typeof pack !== 'object') continue;
+      for (const [lang, items] of Object.entries(pack)) {
+        if (lang === 'el' && GREEK_VOICES.includes(who)) take(lang, items, [who]);
+        else if (lang === 'en' && who === 'sloane') take(lang, items, [who]);
       }
     }
     if (data) this.lines = data;

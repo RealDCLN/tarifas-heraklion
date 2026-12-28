@@ -1,7 +1,8 @@
 // What passengers say in Heraklion and nowhere else, and who gets in. Words only: the page and the web both read it.
 // A draft for now: the passengers, the places, the talks and the lines of the game in Greek and English, without a recorded
-// voice pack; draft: true keeps the shared voice pack out of it. Its own Cretan lines and place names have generated gTTS
-// clips in public/voices/heraklion/ (names.json, lines.json), made by tools/heraklion-voice-names.py.
+// voice pack; draft: true keeps the shared voice pack out of it. Its own Cretan lines and place names have generated clips
+// in public/voices/heraklion/ (names.json, lines.json, made by tools/heraklion-voice-names.py), plus per-voice neural clips for
+// anna, chrysa and sloane (lines.json `voices`, made by tools/heraklion-voice-lines.py with free local Pocket TTS Greek and Piper).
 
 /** Lines that all cities share, as they are said here (src/game/local.js). Of those the English stands here too. */
 const swap = {

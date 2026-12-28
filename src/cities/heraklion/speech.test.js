@@ -255,29 +255,32 @@ test('a direction or other line is never read out by the browser: only the recor
   });
 });
 
+const VOICES = LINES.voices || {};
+const clipFor = (who, lang, text) => (lang === 'el' && VOICES[who]?.el?.[text]) || (lang === 'en' && VOICES[who]?.en?.[text]) || LINES[lang][text];
+
 test('the Cretan forms of shared lines and Heraklion\'s own lines play as real clips, never as whole-sentence browser speech', async () => {
   const synth = engine();
   await withEngine(synth, async () => {
     const { s, played, ducked } = set();
     const n = s.addLines(LINES);
-    assert.equal(n, Object.keys(LINES.el).length + Object.keys(LINES.en).length);
+    assert.equal(n, Object.keys(LINES.el).length + Object.keys(LINES.en).length + Object.values(VOICES).reduce((k, p) => k + Object.keys(p.el || {}).length + Object.keys(p.en || {}).length, 0));
     for (const who of ['anna', 'chrysa', 'stavros', 'miltiadis']) {
-      for (const [text, [id]] of Object.entries(LINES.el)) assert.equal(s.cast[who].get(keyOf(text)).url.endsWith(id + '.mp3'), true, `${who}: ${text}`);
+      for (const text of Object.keys(LINES.el)) assert.equal(s.cast[who].get(keyOf(text)).url.endsWith(clipFor(who, 'el', text)[0] + '.mp3'), true, `${who}: ${text}`);
     }
-    for (const [text, [id]] of Object.entries(LINES.en)) assert.equal(s.cast.sloane.get(keyOf(text)).url.endsWith(id + '.mp3'), true, text);
+    for (const text of Object.keys(LINES.en)) assert.equal(s.cast.sloane.get(keyOf(text)).url.endsWith(clipFor('sloane', 'en', text)[0] + '.mp3'), true, text);
     // a Cretan form of a recorded shared line: «Ωχ, μανούλα μου!» became «Ωχ, μανά μου!» and now has its own Greek clip
     const cretan = 'Ωχ, μανά μου!', keep = [];
     s.learn('anna', 'Ωχ, μανούλα μου!', { url: 'voices/anna/old.mp3', secs: 0.8 }); // the shared recording still stands under the shared words
     s.say(cretan, 'anna', undefined, keep);
     await tick();
-    assert.deepEqual(ids(keep), [LINES.el[cretan][0] + '.mp3'], 'the Cretan clip plays, not the shared one and not silence');
+    assert.deepEqual(ids(keep), [clipFor('anna', 'el', cretan)[0] + '.mp3'], 'the Cretan clip plays, not the shared one and not silence');
     assert.ok(played.length >= 1 && ducked.at(-1) === true, 'it plays through the normal WebAudio turn and ducks the street');
     played.at(-1).end();
     // «όξω» in the laundry line, and a Heraklion talk line starting «Πάμε…» (whole line beats the place-name parser)
     const laundry = 'Τώρα θυμήθηκα ότι άφησα τη μπουγάδα όξω.', k2 = [];
     s.say(laundry, 'chrysa', undefined, k2);
     await tick();
-    assert.deepEqual(ids(k2), [LINES.el[laundry][0] + '.mp3']);
+    assert.deepEqual(ids(k2), [clipFor('chrysa', 'el', laundry)[0] + '.mp3']);
     played.at(-1).end();
     const pame = 'Πάμε αύριο στην Κνωσό με το ταξί.';
     s.learn('anna', pame, { url: 'voices/heraklion/pame.mp3', secs: 1.2 });
@@ -291,7 +294,7 @@ test('the Cretan forms of shared lines and Heraklion\'s own lines play as real c
     assert.ok(english);
     s.say(english, 'sloane', undefined, k4);
     await tick();
-    assert.deepEqual(ids(k4), [LINES.en[english][0] + '.mp3']);
+    assert.deepEqual(ids(k4), [clipFor('sloane', 'en', english)[0] + '.mp3']);
     played.at(-1).end();
     // shared words that did not change keep their shared recording; the generated clips did not shadow them
     s.learn('anna', 'Καλησπέρα!', { url: 'voices/anna/hello.mp3', secs: 0.5 });
@@ -303,6 +306,66 @@ test('the Cretan forms of shared lines and Heraklion\'s own lines play as real c
   });
 });
 
+test('each piloted Greek voice plays its own clip, and a voice or line without one falls back to the shared pack', async () => {
+  const synth = engine();
+  await withEngine(synth, async () => {
+    const { s, played } = set(), keep = [];
+    s.addLines(LINES);
+    for (const who of ['anna', 'chrysa']) {
+      const own = Object.keys(VOICES[who]?.el || {});
+      assert.ok(own.length >= 20, `${who}: the pilot ships its own clips`);
+      const text = own[0], k = [];
+      s.say(text, who, undefined, k);
+      await tick();
+      assert.deepEqual(ids(k), [VOICES[who].el[text][0] + '.mp3'], `${who} plays its own neural clip`);
+      assert.notEqual(VOICES[who].el[text][0], LINES.el[text][0], `${who}: not the shared gTTS clip`);
+      played.at(-1).end();
+      const missing = Object.keys(LINES.el).find((t) => !VOICES[who].el[t]);
+      if (missing) { // a line the voice has no clip for yet keeps the shared fallback
+        const k2 = [];
+        s.say(missing, who, undefined, k2);
+        await tick();
+        assert.deepEqual(ids(k2), [LINES.el[missing][0] + '.mp3'], `${who}: «${missing}» falls back to the shared Greek clip`);
+        played.at(-1).end();
+      }
+    }
+    // a Greek voice without its own pack keeps the shared clips, with no extra file
+    const bare = ['stavros', 'miltiadis'].find((who) => !VOICES[who]?.el);
+    assert.ok(bare, 'at least one Greek voice is left on the shared fallback');
+    const baseText = Object.keys(LINES.el)[0];
+    s.say(baseText, bare, undefined, keep);
+    await tick();
+    assert.deepEqual(ids(keep), [LINES.el[baseText][0] + '.mp3'], `${bare} falls back to the shared Greek clip`);
+    played.at(-1).end();
+    // synthetic data: a per-voice entry overrides the shared one, a missing line or voice keeps the shared one, only sloane gets English
+    const { s: t } = set({ clips: false, greet: false });
+    const n = t.addLines({
+      el: { 'Γεια σου.': ['aaaa000000000001', 1], 'Τι κάνεις;': ['aaaa000000000002', 1] },
+      en: { 'Hello.': ['bbbb000000000001', 1] },
+      voices: {
+        anna: { el: { 'Γεια σου.': ['cccc000000000001', 1] } },
+        chrysa: { el: { 'Γεια σου.': ['dddd000000000001', 1], 'Τι κάνεις;': ['dddd000000000002', 1] } },
+        sloane: { en: { 'Hello.': ['eeee000000000001', 1] } },
+        nobody: { el: { 'Γεια σου.': ['ffff000000000001', 1] } },
+      },
+    });
+    assert.equal(n, 2 + 1 + 1 + 2 + 1, 'shared and known per-voice entries learned; the unknown voice is ignored');
+    assert.equal(t.cast.anna.get(keyOf('Γεια σου.')).url.endsWith('cccc000000000001.mp3'), true);
+    assert.equal(t.cast.anna.get(keyOf('Τι κάνεις;')).url.endsWith('aaaa000000000002.mp3'), true, 'a line with no per-voice clip keeps the shared fallback');
+    assert.equal(t.cast.chrysa.get(keyOf('Γεια σου.')).url.endsWith('dddd000000000001.mp3'), true);
+    assert.equal(t.cast.chrysa.get(keyOf('Τι κάνεις;')).url.endsWith('dddd000000000002.mp3'), true);
+    assert.equal(t.cast.stavros.get(keyOf('Γεια σου.')).url.endsWith('aaaa000000000001.mp3'), true, 'a voice with no pack keeps the shared clips');
+    assert.equal(t.cast.sloane.get(keyOf('Hello.')).url.endsWith('eeee000000000001.mp3'), true);
+    assert.equal(t.cast.anna.has(keyOf('Hello.')), false, 'English clips still belong to sloane alone');
+    assert.equal(t.cast.nobody, undefined, 'an unknown voice name is ignored');
+    // an old lines.json without `voices` still loads: every Greek voice gets the shared Greek clips, sloane the English ones
+    const { s: o } = set({ clips: false, greet: false });
+    assert.equal(o.addLines({ el: { 'Γεια σου.': ['aaaa000000000001', 1] }, en: { 'Hello.': ['bbbb000000000001', 1] } }), 2);
+    for (const who of ['anna', 'chrysa', 'stavros', 'miltiadis']) assert.equal(o.cast[who].get(keyOf('Γεια σου.')).url.endsWith('aaaa000000000001.mp3'), true, who);
+    assert.equal(o.cast.sloane.get(keyOf('Hello.')).url.endsWith('bbbb000000000001.mp3'), true);
+  });
+});
+
 test('every Cretan dialect form and every audible Heraklion line has a clip in lines.json and on disk', async () => {
   const { existsSync, statSync } = await import('node:fs');
   const { TALK } = await import('#talk');
@@ -310,11 +373,27 @@ test('every Cretan dialect form and every audible Heraklion line has a clip in l
     assert.ok(LINES.el[to], `no clip for dialect form: ${to}`);
     assert.notEqual(to, from);
   }
-  for (const [text, [id, secs]] of Object.entries({ ...LINES.el, ...LINES.en })) {
+  const every = { ...LINES.el, ...LINES.en };
+  for (const [who, pack] of Object.entries(VOICES)) for (const lang of ['el', 'en']) for (const [text, [id, secs]] of Object.entries(pack[lang] || {})) {
+    assert.ok(LINES[lang][text], `per-voice line ${who}/${lang} is not in the shared list: ${text}`);
+    assert.ok(id !== LINES[lang][text][0], `${who}: per-voice clip is the shared clip: ${text}`);
+    every[`${who}:${text}`] = [id, secs];
+  }
+  for (const [text, [id, secs]] of Object.entries(every)) {
     assert.match(id, /^[0-9a-f]{16}$/, text);
     assert.ok(secs > 0.2, `${text}: ${secs}`);
     const path = new URL(`../../../public/voices/heraklion/${id}.mp3`, import.meta.url);
     assert.ok(existsSync(path) && statSync(path).size > 1000, `missing clip for ${text}`);
+  }
+  const piloted = ['anna', 'chrysa', 'stavros', 'miltiadis'].filter((who) => Object.keys(VOICES[who]?.el || {}).length >= 20);
+  assert.ok(piloted.length >= 2, `at least two Greek passenger voices have their own clips, found ${piloted.join(', ') || 'none'}`);
+  for (const who of piloted) {
+    assert.ok(VOICES[who].voice && VOICES[who].engine, `${who}: pack says which free engine and voice made it`);
+    assert.equal(new Set(Object.values(VOICES[who].el).map(([id]) => id)).size, Object.keys(VOICES[who].el).length, `${who}: every line clip is its own file`);
+  }
+  if (VOICES.sloane?.en) {
+    assert.equal(Object.keys(VOICES.sloane.en).length, Object.keys(LINES.en).length);
+    assert.ok(VOICES.sloane.voice && VOICES.sloane.engine, 'sloane: pack says which free engine and voice made it');
   }
   for (const x of TALK.talks) for (const pair of x.say) assert.ok(LINES.el[pair[0]], `no clip for talk line: ${pair[0]}`);
   for (const o of TALK.openers) assert.ok(LINES.el[o.el], `no clip for opener: ${o.id}`);
@@ -332,8 +411,8 @@ test('loadLines reads the line list once and gives Greek clips to every Greek vo
     assert.equal(asked.length, 1);
     assert.ok(asked[0].endsWith('/voices/heraklion/lines.json'), asked[0]);
     const text = 'Ωχ, μανά μου!', en = 'Here, in Heraklion?';
-    for (const who of ['anna', 'chrysa', 'stavros', 'miltiadis']) assert.equal(s.cast[who].get(keyOf(text)).url.endsWith(LINES.el[text][0] + '.mp3'), true, who);
-    assert.equal(s.cast.sloane.get(keyOf(en)).url.endsWith(LINES.en[en][0] + '.mp3'), true);
+    for (const who of ['anna', 'chrysa', 'stavros', 'miltiadis']) assert.equal(s.cast[who].get(keyOf(text)).url.endsWith(clipFor(who, 'el', text)[0] + '.mp3'), true, who);
+    assert.equal(s.cast.sloane.get(keyOf(en)).url.endsWith(clipFor('sloane', 'en', en)[0] + '.mp3'), true);
     assert.equal(s.cast.anna.has(keyOf(en)), false, 'English clips are only for the tourist voice');
     await s.loadLines();
     assert.equal(asked.length, 1, 'read once');
