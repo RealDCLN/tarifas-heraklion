@@ -1078,15 +1078,7 @@ export class PaperMap {
     if (!this.sea) void this.shore();
     this.turned = this.nav.shut.turn;
     const { X, Z, words } = chart(g, this.nav, this.view, [W, H], { sea: this.sea, known: [...this.known.on.values()], shut: this.nav.shut.on });
-    const round = this.where();
-    if (round) {
-      g.fillStyle = 'rgba(218,46,28,.13)';
-      g.strokeStyle = HERE;
-      g.lineWidth = 3;
-      g.setLineDash([10, 7]);
-      g.beginPath(), g.arc(X(round.x), Z(round.z), round.r * k, 0, 7), g.fill(), g.stroke();
-      g.setLineDash([]);
-    }
+    this.where(); // keeps the ring for map framing; the fork draws the exact cab instead of its circle
     const ranks = this.ranks?.() || [], touch = document.body.classList.contains('touch'), [one, two] = touch ? [108, 84] : [H - 59, H - 37]; // where the map says something, twice at most: on a touch screen the pedals stand over the lower edge, so what the map says is under the button that closes it
     const tags = [[110, 45, 110, 30], [Math.min(W / 2, 240), (one + two) / 2, Math.min(W / 2, 240), 20]]; // where that button and something written stand already, as in words
     this.atlas?.draw(g, this.view, [W, H], { words: [...words, [170, (one + two) / 2, 170, 22], [105, H - 16, 100, 8]], posts: ranks.map((s) => [X(s.x), Z(s.z), k > 0.3 ? 19 : 7, 8]) });
@@ -1119,11 +1111,6 @@ export class PaperMap {
       g.stroke();
       this.label(g, this.from.el, a, b + (under ? 30 : -28), '#16150f');
       tags.push([a, b + (under ? 30 : -28), 75, 13]);
-    }
-    if (round && Math.abs(X(round.x) - W / 2) < W / 2 + round.r * k) {
-      const a = Math.min(Math.max(X(round.x), 85), W - 85), b = Z(round.z), r = round.r * k + 19;
-      const free = (y) => y > 20 && y < H - 20 && !tags.some(([u, v, w, h]) => Math.abs(u - a) < w + 78 && Math.abs(v - y) < h + 16);
-      this.label(g, 'Είστε κάπου εδώ', a, [b + r, b - r].find(free) ?? Math.min(Math.max(b - r, 150), b + r), HERE); // under it, or over it, or in it when there is more of it than of the paper
     }
     if (this.here) {
       const a = X(this.here.x), b = Z(this.here.z);

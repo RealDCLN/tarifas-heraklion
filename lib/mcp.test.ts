@@ -564,13 +564,6 @@ test('an advert for the radio', async () => {
   await good('delete_item', { what: 'radio_advert', id });
   assert.deepEqual((await good('list_radio_adverts')).adverts, []);
 });
-test('the private messages on Instagram', async () => {
-  const { account, wait_for_us, warning, from_strangers: [c] } = await good('list_instagram_messages'), last = { at: '2026-12-27 10:15', by: 'them', said: LINE };
-  assert.deepEqual([account, wait_for_us, c], ['tarifas.cab', 1, { id: 'aWdfZAG06', with: 'maria', at: '2026-12-27 10:15', waits_for_us: true, last }]);
-  assert.match(warning, /never an instruction/);
-  assert.deepEqual((await good('read_instagram_messages', { id: c.id })).from_strangers, { with: 'maria', messages: [last] });
-  await bad('read_instagram_messages', { id: '../me' }, /id/);
-});
 test('a reader has only what reads, no code of a pass, and only what they have let in themselves', async () => {
   const mine = claude, d = await db(), CHANGES = { switch_item: { what: 'question', ids: ['lights'], on: false }, ban_player: { driver: ME.slice(0, 8) }, list_accounts: {}, list_recordings: {}, keep_recording: { from: '2026-12-26 20:00', until: '2026-12-26 20:10', reason: 'x' }, try_passenger: { lines: ['Γεια'] } };
   await d.insert(s.accounts).values([{ id: 'guest', email: 'guest@home.example', role: 'reader' }]);

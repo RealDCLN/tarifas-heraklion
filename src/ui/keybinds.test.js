@@ -41,7 +41,9 @@ test('key names are printed the way the help prints them, including alternates',
   assert.equal(kb.canonical('ShiftRight'), 'ShiftLeft');
   assert.equal(kb.canonical('Numpad1'), 'Digit1');
   assert.equal(kb.canonical('KeyC'), 'KeyC');
-  assert.equal(kb.canonical('KeyV'), null);
+  assert.equal(kb.canonical('KeyV'), 'KeyV');
+  assert.equal(kb.canonical('Comma'), 'Comma');
+  assert.equal(kb.canonical('Period'), 'Period');
 });
 
 test('changing a key frees the old one and never takes one that is in use', () => {
@@ -138,6 +140,6 @@ test('bindings persist, reset one or all, and ignore corrupt or conflicting save
   const reserved = new Keybinds({ storage: storage(JSON.stringify({ v: 1, k: { horn: 'Escape', gas: 'ArrowUp', hand: 'ShiftRight' } })), listen: false });
   assert.deepEqual([reserved.code('horn'), reserved.code('gas'), reserved.code('hand')], ['KeyH', 'ArrowUp', 'ShiftRight']);
   const broken = new Keybinds({ storage: { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() { throw new Error('blocked'); } }, listen: false });
-  assert.equal(broken.set('horn', 'KeyV').ok, true, 'storage that throws does not break playing');
-  assert.equal(broken.code('horn'), 'KeyV');
+  assert.equal(broken.set('horn', 'KeyI').ok, true, 'storage that throws does not break playing');
+  assert.equal(broken.code('horn'), 'KeyI');
 });

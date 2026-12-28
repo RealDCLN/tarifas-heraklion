@@ -227,7 +227,7 @@ export class Menu {
   /** Somebody has opened the link in the letter with their code: the page for it, where one press brings the pass here. Not if it is here already. */
   letter(paid) {
     const code = posted(), move = handed();
-    if (!(code || move) || DEAF || (!move && this.talkless)) return; // there the way to Chrome takes it along, and without talk no code can be used
+    if (!(code || move) || DEAF || this.talkless) return; // there the way to Chrome takes it along, and without talk/server no code or device move can be used
     const u = new URL(location);
     u.searchParams.delete('move');
     history.replaceState(history.state, '', u.pathname + u.search);

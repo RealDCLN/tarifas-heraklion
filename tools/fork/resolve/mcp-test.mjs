@@ -310,7 +310,10 @@ export default function resolve({ base, ours, theirs }) {
     }
   }
 
-  const out = lines.join('\n');
+  let out = lines.join('\n');
+  // Fork cleanup: drop upstream's Instagram private-message tool test if present.
+  out = out.replace(/\ntest\('the private messages on Instagram', async \(\) => \{[\s\S]*?\n\}\);\n/, '\n');
+  if (/list_instagram_messages|read_instagram_messages/.test(out)) return null;
   const required = [
     "import { FIRST } from '../src/cities/signs';",
     'city: FIRST',

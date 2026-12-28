@@ -230,7 +230,7 @@ export default function resolve({ path, base, ours, theirs } = {}) {
     // code path is gated by `talkless`.
     must(
       /if \(!\(code \|\| move\) \|\| DEAF\) return; \/\/ there the way to Chrome takes it along/,
-      'if (!(code || move) || DEAF || (!move && this.talkless)) return; // there the way to Chrome takes it along, and without talk no code can be used',
+      'if (!(code || move) || DEAF || this.talkless) return; // there the way to Chrome takes it along, and without talk/server no code or device move can be used',
       'letter guard'
     );
     must(/name \? CREST \+ esc\(name\)/, 'name ? CREST + esc(passName(name))', 'pass name');

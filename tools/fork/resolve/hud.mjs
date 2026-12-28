@@ -139,14 +139,17 @@ export default function resolve({ path, base, ours, theirs }) {
   }
 
   // --- draw: fork no longer shows the "map does not show where you are" note, nor
-  //     upstream's GPS/where-exactly note, because it draws the cab itself ---
+  //     upstream's GPS/where-exactly note, because it draws the cab itself.
+  //     The fork's exact red cab marker replaces upstream's rough-location circle
+  //     and its "Είστε κάπου εδώ" label; where() and the ring stay for map framing.
   out = out.replace(
     /(?:^[ \t]*\/\/[^\r\n]*\r?\n)+^[ \t]*if \(this\.car && !this\.guide && !this\.here\) say\([^\r\n]*\r?\n/gm,
     '',
   );
-  // where() legitimately keeps the same condition for upstream's rough-location circle;
-  // only the note that draw() used to print under it must be gone.
   if (out.includes('if (this.car && !this.guide && !this.here) say(')) return null;
+  out = out.replace(/\r?\n[ \t]*const round = this\.where\(\);\r?\n[ \t]*if \(round\) \{[\s\S]*?\r?\n[ \t]*\}\r?\n/, `${nl}    this.where(); // keeps the ring for map framing; the fork draws the exact cab instead of its circle${nl}`);
+  out = out.replace(/\r?\n[ \t]*if \(round && Math\.abs\(X\(round\.x\) - W \/ 2\)[^\r\n]*\{[\s\S]*?\r?\n[ \t]*\}\r?\n/, nl);
+  if (out.includes('const round = this.where();') || out.includes('Είστε κάπου εδώ') || !out.includes('this.where(); // keeps the ring')) return null;
 
   // --- keybind labels on the fixed HUD buttons ---
   if (out.includes("cap('up', 'T')")) out = out.replace(/cap\('up', 'T'\)/g, "cap('up', keyLabel('arrow'))");

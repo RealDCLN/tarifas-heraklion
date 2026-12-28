@@ -78,6 +78,15 @@ export default function resolve({ base, ours, theirs } = {}) {
     if (!swap("'Έτοιμο. Κρατήστε το C και μιλήστε'", "`Έτοιμο. Κρατήστε το ${keyLabel('wirelessPTT')} και μιλήστε`")) return null;
   }
 
+  // Fork identity: no hello@tarifas.cab; point scold messages to the fork's GitHub issues.
+  if (!out.includes("import { ISSUES_URL } from '../links.js';")) {
+    out = out.replace(importLine, () => `${importLine}${nl}import { ISSUES_URL } from '../links.js';`);
+  }
+  if (out.includes('hello@tarifas.cab')) {
+    out = out.replaceAll('γράψτε μας στο hello@tarifas.cab με τον κωδικό ${who}.', 'γράψτε μας στο GitHub (${ISSUES_URL}) με τον κωδικό ${who}.');
+  }
+  if (out.includes('hello@tarifas.cab')) return null;
+
   if (/^(<{7}|={7}|>{7})/m.test(out)) return null;
   const required = [
     importLine,
@@ -89,6 +98,8 @@ export default function resolve({ base, ours, theirs } = {}) {
     'this.offKeys?.();',
     "keyLabel('wireless')",
     "${keyLabel('wirelessPTT')} και μιλήστε",
+    "import { ISSUES_URL } from '../links.js';",
+    'GitHub (${ISSUES_URL}) με τον κωδικό ${who}.',
   ];
   if (!required.every((s) => out.includes(s))) return null;
   return out;

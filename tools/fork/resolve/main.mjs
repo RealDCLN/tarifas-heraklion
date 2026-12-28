@@ -66,6 +66,10 @@ export default function resolve({ path, base, ours, theirs }) {
 
   // --- solo / public build switch ---
   // Fork adds SOLO; upstream's first-ride try mode (window.trying) and ?alone must stay.
+  if (!out.includes('if (!SOLO) void save.begin();')) {
+    if (!out.includes('void save.begin();')) return null;
+    out = out.replace('void save.begin();', 'if (!SOLO) void save.begin(); // the solo site has no server to keep or bring what is here');
+  }
   if (!out.includes('const SOLO =')) {
     const soloLine = ours.split(/\r?\n/).find((l) => l.startsWith('const SOLO ='));
     if (!soloLine) return null;
@@ -142,7 +146,7 @@ export default function resolve({ path, base, ours, theirs }) {
 
   // Keydown/keyup: start from upstream's current handler (so new upstream keys stay) and
   // port only the keybind changes onto it. Keys that keybinds.js does not own (Escape,
-  // Enter, Backquote, Slash, KeyV, Period, Comma) keep matching e.code.
+  // Enter, Backquote, Slash) keep matching e.code.
   {
     const kdStart = "addEventListener('keydown', (e) => {";
     const blurStart = "addEventListener('blur',";
@@ -207,6 +211,11 @@ export default function resolve({ path, base, ours, theirs }) {
       ],
       [`  if (e.code === 'KeyP') void send();`, `  if (code === 'KeyP') void send();`],
       [`  if (e.code === 'KeyO') hud.visit();`, `  if (code === 'KeyO') hud.visit();`],
+      [`  if (e.code === 'KeyV') toggleWindow();`, `  if (code === 'KeyV') toggleWindow();`],
+      [
+        `  if (e.code === 'Period' || e.code === 'Comma') change(e.code === 'Period' ? 1 : -1);`,
+        `  if (code === 'Period' || code === 'Comma') change(code === 'Period' ? 1 : -1);`,
+      ],
       [
         `  keys.delete(e.code);${nl}  if (e.code === 'KeyH') sound.horn(false);${nl}  if (e.code === 'Space') fares.talk.release(true);`,
         `  const id = eventId(e), had = heldKeys.has(id), code = heldKeys.get(id);${nl}  if (had) heldKeys.delete(id), syncKeys();${nl}  if (code === 'KeyH') sound.horn(false);${nl}  if (code === 'Space') fares.talk.release(true);`,
@@ -221,8 +230,8 @@ export default function resolve({ path, base, ours, theirs }) {
       if (parts.length !== 2) return null; // anchor missing or ambiguous: upstream changed input handling, needs a fresh look
       block = parts.join(to);
     }
-    // Upstream's new keys that are not keybinds actions keep their physical e.code.
-    for (const keep of [`  if (e.code === 'KeyV') toggleWindow();`, `  if (e.code === 'Period' || e.code === 'Comma') change(e.code === 'Period' ? 1 : -1);`]) {
+    // Upstream's new keys are keybinds actions too (window, gearUp, gearDown).
+    for (const keep of [`  if (code === 'KeyV') toggleWindow();`, `  if (code === 'Period' || code === 'Comma') change(code === 'Period' ? 1 : -1);`]) {
       if (!block.includes(keep)) return null;
     }
     out = out.slice(0, ti) + block + out.slice(tEnd);
@@ -236,11 +245,11 @@ export default function resolve({ path, base, ours, theirs }) {
   out = out.replace(dbgLine, (line) => line.replace(/\bfollow,\s*/, ''));
 
   // Sanity: fork hooks and upstream features in place, no social Follow leftovers, no conflict markers.
-  if (!out.includes('const SOLO =') || !/\bwindow\.trying\b/.test(out)) return null;
+  if (!out.includes('const SOLO =') || !out.includes('if (!SOLO) void save.begin();') || !/\bwindow\.trying\b/.test(out)) return null;
   if (!out.includes('crashMoutza(now, moutza, h, moutzaLast)') || !out.includes('mountMoutzaButton(hud.kb')) return null;
   if (!out.includes("import { keybinds, keyLabel } from './ui/keybinds.js';") || !out.includes('const heldKeys = new Map();') || !out.includes('const code = keybinds.eventCode(e);')) return null;
   if (!out.includes("spared('fares', rides, dt)") || !out.includes('const movers = ') || !out.includes('does = aid')) return null;
-  if (!out.includes("if (code === 'ShiftLeft' || code === 'ShiftRight') pull();") || !out.includes("if (e.code === 'KeyV') toggleWindow();") || !out.includes("if (e.code === 'Period' || e.code === 'Comma') change(e.code === 'Period' ? 1 : -1);")) return null;
+  if (!out.includes("if (code === 'ShiftLeft' || code === 'ShiftRight') pull();") || !out.includes("if (code === 'KeyV') toggleWindow();") || !out.includes("if (code === 'Period' || code === 'Comma') change(code === 'Period' ? 1 : -1);")) return null;
   if (!out.includes('get aid() { return aid; }') || !out.includes('petrol,')) return null;
   if (/\bnew Follow\b|\bfollow\.(?:update|open|seen|opened)\b|\bfollow,|from '\.\/game\/follow\.js'/.test(out)) return null;
   if (/^(<{7}|={7}|>{7})/m.test(out)) return null;

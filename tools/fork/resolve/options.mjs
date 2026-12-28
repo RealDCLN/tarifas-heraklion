@@ -50,9 +50,30 @@ export default function resolve({ base, ours, theirs } = {}) {
     if (!out.includes(old)) return null;
     out = out.replace(old, 'sheets.gone = () => (clearInterval(beat), stop.abort(), keys.close());');
   }
+  // The solo site has no server: hide the career and device-move pages there.
+  if (!out.includes("const SOLO = process.env.NEXT_PUBLIC_SOLO === '1';")) {
+    const anchor = "import { CAN, turn, whole } from './whole.js';";
+    if (!out.includes(anchor)) return null;
+    out = out.replace(anchor, () => `${anchor}\n\nconst SOLO = process.env.NEXT_PUBLIC_SOLO === '1'; // the public site has no server: no career or device-move pages`);
+  }
+  if (!out.includes('!SOLO && street?.career')) {
+    const a = "...(street?.career ? [leads('Η καριέρα σας', street.career)] : [])";
+    const b = "...(!SOLO && street?.career ? [leads('Η καριέρα σας', street.career)] : [])";
+    if (!out.includes(a)) return null;
+    out = out.replace(a, () => b);
+  }
+  if (!out.includes('!SOLO && move')) {
+    const a = "leads('Συνέχεια σε άλλη συσκευή', move)";
+    const b = "...(!SOLO && move ? [leads('Συνέχεια σε άλλη συσκευή', move)] : [])";
+    if (!out.includes(a)) return null;
+    out = out.replace(a, () => b);
+  }
   if (/^(<{7}|={7}|>{7})/m.test(out)) return null;
   if (
     !out.includes("import { keybinds } from './keybinds.js';") ||
+    !out.includes("const SOLO = process.env.NEXT_PUBLIC_SOLO === '1';") ||
+    !out.includes('!SOLO && street?.career') ||
+    !out.includes('!SOLO && move') ||
     !out.includes("import { keybindsPanel } from './keybinds-panel.js';") ||
     !out.includes("typeof key === 'function'") ||
     !out.includes("key: () => keybinds.label('fullscreen')") ||

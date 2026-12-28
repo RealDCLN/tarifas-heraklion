@@ -51,12 +51,14 @@ export function keyList() {
       [`${K('glanceLeft')} ${K('glanceRight')}`, 'Ματιά στο πλάι', ''],
       [K('glanceBack'), 'Ματιά πίσω', ''],
       [`${K('flashLeft')} ${K('flashRight')}`, 'Φλας, μαζί αλάρμ', ''],
+      [K('window'), 'Παράθυρο, ανοίγει και κλείνει', ''],
       [K('smoke'), 'Τσιγάρο, και το πετάτε', ''],
       [K('freddo'), 'Φρέντο, μια γουλιά', ''],
       [K('kick'), 'Κατεβάζετε τον πελάτη', ''],
       [K('moutza'), 'Μούτζα', ''],
       [`+ − ${K('silence')}`, 'Ένταση του ραδιοφώνου, και κλείνει', ''],
       [K('gps'), 'Σβήνει και ανοίγει το GPS', 'with-gps'],
+      [`${K('gearDown')} ${K('gearUp')}`, 'Ταχύτητα κάτω, πάνω', ''],
     ];
     const row = ([a, b, cls], rest = '') => `<span class="${cls}${rest}">${key(a)}${b}</span>`;
     e.innerHTML = `<div class="for-keys">${[...keysNow.map((r) => row(r)), ...moreNow.map((r) => row(r, ' rest'))].join('')}</div><div class="for-pad">${lines(BUTTONS, button)}${lines(MORE_BUTTONS, button, ' rest')}</div>

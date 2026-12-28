@@ -141,7 +141,7 @@ if (goesOn) void hud.mn.press(true);
 let onWay = () => !!hud.mn?.going; // on the road or in the queue, or on the way there
 // what they have, of which our server keeps the copy that counts. If that is another one than here, the page has read the wrong one and starts over: hardly ever, and before anybody drives
 const save = new Save({ still: () => !!hud.mn, onTake: (why) => restart(why, onWay()), onMoved: () => restart('moved'), onGive: (ids) => { const fresh = bought.given(ids); if (fresh.length) hud.toast(`Καινούργιο στο ταξί σας: ${fresh.map(called).join(', ')}`, 6); } });
-void save.begin();
+if (!SOLO) void save.begin(); // the solo site has no server to keep or bring what is here
 hud.moves = new Moves(save);
 /** Somebody chooses the graphics, or leaves them to us again. What stands in the streets is made for one level: for another the page starts over, and they go on where they were. */
 const picture = { hold: () => false, keep() {} }; // hold(on): the level stays as it is, only from now on with all that belongs to it, or again with as much as goes. keep(): the shift, as it is now. Both further down, once there is a game
@@ -778,13 +778,13 @@ addEventListener('keydown', (e) => {
   }
   if (code === 'KeyN') nextStation();
   if (code === 'Digit0') silence(); // beside the minus
-  if (e.code === 'KeyV') toggleWindow();
+  if (code === 'KeyV') toggleWindow();
   if (code === 'KeyF') light();
   if (code === 'KeyJ') sip();
   if (code === 'Digit5') moutza?.ask(); // one for each finger
   if (code === 'KeyG') pressGps();
   if (code === 'KeyZ' || code === 'KeyX') flash.press(code === 'KeyZ' ? -1 : 1, keys.has('KeyZ') && keys.has('KeyX')), flash.side === BOTH && record.use('hazard');
-  if (e.code === 'Period' || e.code === 'Comma') change(e.code === 'Period' ? 1 : -1);
+  if (code === 'Period' || code === 'Comma') change(code === 'Period' ? 1 : -1);
   if (code === 'KeyP') void send();
   if (code === 'KeyO') hud.visit();
 });

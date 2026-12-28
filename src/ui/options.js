@@ -9,6 +9,8 @@ import { plainOne, ticket } from './pay.js';
 import { HOW, wheel } from './wheel.js';
 import { CAN, turn, whole } from './whole.js';
 
+const SOLO = process.env.NEXT_PUBLIC_SOLO === '1'; // the public site has no server: no career or device-move pages
+
 const BEAT = 500; // milliseconds between two looks at what may have changed: the pictures a second, or a switch that has a key as well
 
 /** Something that is on or off. key: does the same, or a function for its current printed name. now(): whether it is on. */
@@ -67,7 +69,7 @@ export class Options {
     const tell = () => (graphics.isConnected && hud.graphics.tell(graphics), all.forEach((b) => b.tell()));
     const graphics = hud.graphics.part(!!street, () => sheets.back()), all = [full, ...(street ? this.switches() : [])].filter(Boolean).map((s) => toggle(s, tell)), [shift, by] = gears(hud, tell), { pad } = hud;
     const keys = keybindsPanel();
-    page.append(graphics, ...all, shift, ...(pad?.any ? [leads('Κουμπιά και πεντάλ της τιμονιέρας', (b) => this.wheel(sheets, b, pad, street))] : []), ...(street?.career ? [leads('Η καριέρα σας', street.career)] : []), ...(street?.top ? [leads('Κατάταξη', street.top)] : []), ...(street ? [this.news(street)] : []), leads('Συνέχεια σε άλλη συσκευή', move), who(hud), keys);
+    page.append(graphics, ...all, shift, ...(pad?.any ? [leads('Κουμπιά και πεντάλ της τιμονιέρας', (b) => this.wheel(sheets, b, pad, street))] : []), ...(!SOLO && street?.career ? [leads('Η καριέρα σας', street.career)] : []), ...(street?.top ? [leads('Κατάταξη', street.top)] : []), ...(street ? [this.news(street)] : []), ...(!SOLO && move ? [leads('Συνέχεια σε άλλη συσκευή', move)] : []), who(hud), keys);
     if (street) this.road(e, page, street);
     all.push(by);
     tell();

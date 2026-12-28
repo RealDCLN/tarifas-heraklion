@@ -65,8 +65,18 @@ export default function resolve({ base, ours, theirs }) {
   if (!nm) return null;
   text = text.replace(nameRe, (_, pre, quote) => `${pre}${quote}${forkName}${quote}`);
 
+  // 3. Fork cleanup: upstream's Instagram private-message tools are not part of
+  //    this fork (no upstream account or token on its deployments).
+  text = text.replace(/^import \{ LATEST, type Message, PAGE, conversations, messages \} from '\.\/insta';\r?\n/m, '');
+  text = text.replace(/^const STRANGERS = .*\r?\n/m, '');
+  text = text.replace(/^const wrote = .*\r?\n/m, '');
+  text = text.replace(/^  list_instagram_messages: tool\(\{[\s\S]*?^  \}\),\r?\n/m, '');
+  text = text.replace(/^  read_instagram_messages: tool\(\{[\s\S]*?^  \}\),\r?\n/m, '');
+  text = text.replace('What players said or typed, messages from Instagram, and headlines', 'What players said or typed, and headlines');
+
   if (!text.includes(`through ${forkPhrase} and talk`)) return null;
   if (serverName(text) !== forkName) return null;
+  if (/instagram/i.test(text)) return null;
   if (!/\bABOUT\s*\(/.test(text)) return null;
   if (/^(<{7}|={7}|>{7})(\s|$)/m.test(text)) return null;
 

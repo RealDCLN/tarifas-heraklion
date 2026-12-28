@@ -69,12 +69,17 @@ const drawn = (more) => {
   m.draw();
   return { m, said, has: (t) => said.some((s) => s.includes(t)) };
 };
-test('only the map of somebody who drives says roughly where they are, and never says the map hides it or that only a GPS shows exactly', () => {
-  const car = { x: 0, z: 0, h: 0 }, says = ({ has }) => [has('Είστε κάπου εδώ'), has('ακριβώς'), has('δεν δείχνει')];
-  assert.deepEqual(says(drawn({ car })), [true, false, false]);
-  assert.deepEqual(says(drawn({})), [false, false, false], 'the one in /admin');
-  assert.deepEqual(says(drawn({ car, here: car })), [false, false, false], 'the first map of a shift shows the cab');
-  assert.deepEqual(says(drawn({ car, guide: { line: () => [] } })), [false, false, false], 'and so does a GPS');
+test('only the map of somebody who drives shows their own cab, and never says the map hides it or that only a GPS shows exactly', () => {
+  const car = { x: 0, z: 0, h: 0 }, says = ({ has }) => [has('Είστε εδώ'), has('Είστε κάπου εδώ'), has('ακριβώς'), has('δεν δείχνει')];
+  const live = (more) => {
+    const d = drawn(more);
+    PaperMap.prototype.over.call(d.m);
+    return d;
+  };
+  assert.deepEqual(says(live({ car })), [true, false, false, false]);
+  assert.deepEqual(says(live({})), [false, false, false, false], 'the one in /admin');
+  assert.deepEqual(says(live({ car, here: car })), [true, false, false, false], 'the first map of a shift shows the cab');
+  assert.deepEqual(says(live({ car, guide: { line: () => [] } })), [true, false, false, false], 'and so does a GPS');
 });
 test('a ride opens with both its ends and the circle on it', () => {
   const car = { x: 100, z: 100, h: 0 }, { m } = drawn({ car, from: { x: 100, z: 100 }, mark: { x: 100, z: 900 } }), { x, z, k } = m.both(), c = m.ring;

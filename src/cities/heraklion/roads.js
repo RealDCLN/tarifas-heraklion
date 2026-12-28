@@ -1,6 +1,8 @@
 // What one needs to drive in Heraklion. See ../thessaloniki/roads.js and ../athens/roads.js.
 import { CAUSES, MARCHES, MARKETS, WEEK } from './closed.js';
 import { DOORS, EXTRA, GUARDED, PLACES, SIGHTS, SOUTHERN, TOWARDS } from './doors.js';
+import { FUEL } from './fuel-map.js';
+import { STANDS } from './stands-map.js';
 /** Where a shift may start: round the centre, each beside a main street and a place people know (x, z in metres). */
 export const SPAWNS = [
   ['Πλατεία Κορνάρου', 61, 295], ['Πλατεία Δασκαλογιάννη', 172, 159], ['Πλατεία Κύπρου', 177, 649], ['Πλατεία Αναλήψεως', 606, 300],
@@ -36,6 +38,10 @@ export default {
   bans: async () => ({ BANS: [] }),
   markets: MARKETS, week: WEEK, marches: MARCHES, causes: CAUSES,
   checks: SPOTS,
+  /** Taxi ranks: src/game/stands.js. */
+  stands: STANDS,
+  /** Petrol stations: src/game/petrol.js. */
+  fuel: FUEL,
   doors: DOORS, places: PLACES, southern: SOUTHERN, guarded: GUARDED, towns: {}, sights: SIGHTS, extra: EXTRA, towards: TOWARDS,
   /** A long ride ends no nearer to the middle than so many metres. */
   middle: 1400,

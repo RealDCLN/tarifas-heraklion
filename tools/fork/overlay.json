@@ -48,6 +48,7 @@
     "deploy/**",
     "app/(text)/diafimistite/**",
     "public/x.html",
+    "lib/insta*",
     "src/game/follow.test.js"
   ],
   "resolvers": {
@@ -92,6 +93,8 @@
     "tools/gentle.mjs": "tools/fork/resolve/gentle.mjs",
     "tools/pieces.mjs": "tools/fork/resolve/pieces-tool.mjs",
     "tools/small-map.mjs": "tools/fork/resolve/small-map.mjs",
-    "src/ui/overview.test.js": "tools/fork/resolve/overview-test.mjs"
+    "src/ui/overview.test.js": "tools/fork/resolve/overview-test.mjs",
+    "src/ui/career.js": "tools/fork/resolve/career.mjs",
+    "src/ui/career.test.js": "tools/fork/resolve/career-test.mjs"
   }
 }
