@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import { EDITION, ISSUES_URL, LATIN, MAIL, NAME, REPO_URL, UPSTREAM, UPSTREAM_URL } from '../src/links.js';
+import { AUTHOR, AUTHOR_URL, EDITION, ISSUES_URL, LATIN, MAIL, NAME, REPO_URL, UPSTREAM, UPSTREAM_URL } from '../src/links.js';
 import { SIGNS } from '../src/cities/signs.js';
 
 // Re-exported so that pages and the server keep reading them from here.
-export { EDITION, ISSUES_URL, LATIN, MAIL, NAME, REPO_URL, UPSTREAM, UPSTREAM_URL };
+export { AUTHOR, AUTHOR_URL, EDITION, ISSUES_URL, LATIN, MAIL, NAME, REPO_URL, UPSTREAM, UPSTREAM_URL };
 
 /** Where the game lives. On a server SITE_URL says so; on Vercel it is the project's domain. */
 export const SITE = process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:5180');
@@ -28,6 +28,9 @@ export function shared(title: string, description: string, path: string, picture
     metadataBase: new URL(SITE),
     title, description,
     applicationName: NAME,
+    authors: [{ name: AUTHOR, url: AUTHOR_URL }],
+    creator: AUTHOR,
+    publisher: AUTHOR,
     alternates: { canonical: path },
     robots: { 'max-image-preview': 'large' }, // Google may show the picture beside a result, and not only a stamp of it
     openGraph: { type: 'website', locale: 'el_GR', siteName: NAME, title, description, url: path, ...(picture ? { images: [picture] } : {}) },
