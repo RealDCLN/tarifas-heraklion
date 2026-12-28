@@ -88,6 +88,10 @@ import { Freddo } from './cab/freddo.js';
 import { Moutza } from './cab/moutza.js';
 import { crashMoutza } from './cab/moutza-crash.js';
 import { mountMoutzaButton } from './ui/moutza-button.js';
+import { HELI, Helicopter, AirTaxi } from './game/heli.js';
+import { HeliView } from './heli/view.js';
+import { mountHeliUI } from './ui/heli-ui.js';
+import { angle } from './angle.js';
 import { Cross } from './cab/cross.js';
 import { Better } from './cab/better.js';
 import { Own } from './cab/own.js';
@@ -415,6 +419,96 @@ const dial = (cabin.tuning = new Dial(game, cross.fingers)); // the hand on the 
 const moutza = (game.moutza = new Moutza(game, smoke.fingers, cross.fingers)); // the open palm, on 5
 let moutzaLast = -Infinity; // last crash that already got its own palm
 mountMoutzaButton(hud.kb, () => moutza.ask()); // a button beside the menu for mouse and keyboard players too
+// ---- Αεροταξί: the helicopter taxi over the city. The cab stays parked where it was left, and the flight has its own view and HUD.
+const heli = (game.heli = new Helicopter());
+const taxi = (game.taxi = new AirTaxi());
+const heliView = (game.heliView = new HeliView(scene));
+const HELI_PLACES = (ROADS.spawns || []).map(([name, x, z]) => ({ name, x, z }));
+if (HELI_PLACES.length < 2) HELI_PLACES.push({ name: ROADS.start?.street || 'Κέντρο', x: ROADS.start?.x || 0, z: ROADS.start?.z || 0 });
+const heliTouch = { up: false, down: false };
+let heliUI = null, heliTargetKey = '';
+let heliHoldAt = { x: NaN, z: NaN, t: 0 };
+
+/** Enters or leaves the Αεροταξί. On: only at the wheel of a shift, with nothing over the street. The cab is left standing with its wheels straight. */
+function setHeli(on = !heli.active) {
+  if (on === heli.active) return;
+  if (on && (!playing || !wasReady || door.open || licence.extra?.sign || (hud.card && shop.sheets.kind !== 'options'))) return; // the settings switch itself lives in a card
+  if (on) {
+    if (hud.card) hud.card.close(); // started from the settings switch: the menu closes and the flight begins
+    map.toggle(false);
+    if (gaze.free) setLook(false);
+    sound.horn(false);
+    fares.talk.release();
+    flash.set(0);
+    hud.arrow?.(null);
+    fares.flag?.(camera, null);
+    over(false);
+    const dir = camera.getWorldDirection(new THREE.Vector3());
+    const yaw = Math.atan2(-dir.x, -dir.z);
+    const ground = city.H(car.x, car.z);
+    heli.enter({ x: car.x, y: Math.max(ground + HELI.START_HEIGHT, 48), z: car.z, yaw, pitch: 0.3, ground });
+    (car.v = 0), (car.side = 0), (car.yaw = 0), (car.steer = 0);
+    input.gas = input.brake = input.steer = 0;
+    input.hand = true;
+    taxi.start(HELI_PLACES, heli.x, heli.z, (x, z) => city.H(x, z));
+    heliTargetKey = '';
+    heliHoldAt = { x: NaN, z: NaN, t: 0 };
+    heliView.show(true);
+    heliView.setTarget(null);
+    heliUI?.setActive(true); // also toggles body.heli and hides the driving HUD
+  } else {
+    heli.leave();
+    taxi.stop();
+    heliView.show(false);
+    heliView.setTarget(null);
+    heliUI?.setActive(false);
+    heliTouch.up = heliTouch.down = false;
+    pieces.hold('heli', null);
+    if (document.pointerLockElement) document.exitPointerLock?.();
+    if (gaze.free) setLook(false);
+    camera.fov = angle(camera.aspect);
+    camera.updateProjectionMatrix();
+    cabin.scene.visible = !(DEBUG && window.dbg?.eye);
+  }
+}
+
+/** One frame in the air: keys, controller and touch -> helicopter, air-taxi job, streets under the flight, beacon and HUD. The cab's own controls stay at rest. */
+function readHeli(dt, now) {
+  input.gas = input.brake = input.steer = 0;
+  input.hand = true;
+  const on = (...codes) => codes.some((c) => keys.has(c));
+  const forward = (on('KeyW') ? 1 : 0) - (on('KeyS') ? 1 : 0) + (pad.gas || 0) - (pad.brake || 0) + (touch?.gas || 0) - (touch?.brake || 0);
+  const turn = (on('KeyD') ? 1 : 0) - (on('KeyA') ? 1 : 0) + (pad.steer || 0) + (touch?.steer || 0);
+  const strafe = (on('KeyE') ? 1 : 0) - (on('KeyQ') ? 1 : 0);
+  const lift = (on('Space') ? 1 : 0) - (on('ShiftLeft') ? 1 : 0) + (heliTouch.up ? 1 : 0) - (heliTouch.down ? 1 : 0);
+  heli.update(dt, { forward, strafe, turn, lift }, { heightAt: (x, z) => city.H(x, z), clampXZ: (x, z) => inTown({ x, z }) });
+  taxi.update(dt, { x: heli.x, z: heli.z, y: heli.y }, {
+    heightAt: (x, z) => city.H(x, z),
+    onPickup: ({ from, to, fare }) => { hud.toast(`Αεροταξί: επιβίβαση — ${to.name} (+${fare} €)`, 4); },
+    onDeliver: ({ to, fare, completed }) => {
+      fares.money = Math.round((fares.money + fare) * 100) / 100;
+      fares.save();
+      hud.stats(fares);
+      sound.cash();
+      hud.toast(`Αεροταξί: ${to.name} +${fare} €`, 4);
+      record.note('airfare', { fare, name: to.name, completed });
+    },
+  });
+  // streets under the flight: a wide hold that follows the helicopter as it moves, refreshed every 50 m or 5 s
+  if (Math.hypot(heli.x - heliHoldAt.x, heli.z - heliHoldAt.z) > 50 || now - heliHoldAt.t > 5000) {
+    heliHoldAt = { x: heli.x, z: heli.z, t: now };
+    pieces.hold('heli', [{ x: heli.x, z: heli.z, wide: 7000, side: 1000 }]);
+  }
+  const t = taxi.target, key = t ? `${t.kind}:${t.name}:${t.x}:${t.z}` : '';
+  if (key !== heliTargetKey) {
+    heliTargetKey = key;
+    heliView.setTarget(t || null, t ? city.H(t.x, t.z) : 0);
+  }
+  heliView.update(dt, heli, now);
+  heliUI?.update({ altitude: heli.altitude, speed: heli.speed, stage: taxi.stage, targetName: taxi.target?.name, distance: taxi.distance(heli.x, heli.z), fare: taxi.fare, completed: taxi.completed, earned: taxi.earned });
+}
+
+heliUI = mountHeliUI(root, { onToggle: (on) => setHeli(on), onUp: (on) => (heliTouch.up = !!on), onDown: (on) => (heliTouch.down = !!on) });
 const better = new Better(game, view); // the finer cab, for those with the pass
 const own = new Own(game, view); // and what the driver has bought for it
 new Atlas(root, map, { // the map with every shop: for those who have bought it, and for as long as the finer pass runs
@@ -675,6 +769,7 @@ const stands = async (again) => {
 /** The page about the pass, over the street. */
 function browse(from) {
   if (!playing || door.open || hud.card) return;
+  if (heli.active) setHeli(false);
   map.toggle(false);
   if (gaze.free) setLook(false); // the mouse is needed here
   void shop.open(from);
@@ -684,6 +779,7 @@ hud.onShop = browse;
 function menu(from) {
   if (hud.card) return void (shop.sheets.kind === 'options' && hud.card.close());
   if (!playing || door.open) return;
+  if (heli.active) setHeli(false);
   map.toggle(false);
   if (gaze.free) setLook(false); // the mouse is needed here
   record.use('menu');
@@ -695,6 +791,7 @@ hud.options.switches = () => {
   return [
     { name: 'Φωνές πελατών', key: () => keyLabel('voices'), now: () => !sound.mute, turn: voices },
     extra && (extra.on || fares.done) && { name: 'Ασύρματος', key: () => keyLabel('wireless'), now: () => extra.on, turn: () => (extra.turn(!extra.on), door.open && hud.card?.close()) }, // whoever has never had it on reads first who hears them, on the black screen
+    { name: 'Αεροταξί', key: () => keyLabel('heli'), now: () => heli.active, turn: () => setHeli() },
     ...(extra?.switches || []),
   ];
 };
@@ -754,8 +851,14 @@ addEventListener('keydown', (e) => {
   if (e.key === '?' || e.code === 'Slash') return e.preventDefault(), hud.help(); // in Firefox this key opens the search in the page, and every key after it is written there
   if (code) heldKeys.set(eventId(e), code), syncKeys();
   if (!playing) return;
+  const action = keybinds.eventAction(e);
+  if (heli.active) { // in the air every key is for the flight: only Escape or the Αεροταξί key come back down
+    if (e.code === 'Escape' || action === 'heli' || code === 'KeyI') e.preventDefault(), setHeli(false);
+    return;
+  }
   if (code === 'KeyK' && shop.sheets.kind === 'options') return voices(); // it stands there as the key for it
   if (hud.card && !/^(Key[WASD]|Arrow.*)$/.test(code || '')) return e.code === 'Escape' ? (e.preventDefault(), hud.card.close()) : undefined;
+  if (action === 'heli' || code === 'KeyI') return e.preventDefault(), setHeli(true), undefined; // I: Αεροταξί, works with the map open too
   const go = code || (e.code === 'Enter' ? 'Enter' : null);
   if (map.here && /^(Enter|Space|Key[WASD]|Arrow.*)$/.test(go || '')) return e.preventDefault(), map.toggle(false); // knows where they are, and off they go
   if (code) tips.used(code);
@@ -800,6 +903,7 @@ let drag = null, idle = 0;
 const FINGER = 10; // pixels that a finger may miss by
 const STRIP = [5, 16]; // and a mouse and a finger the strip of blue lights, which is thin
 const turnHead = (dx, dy) => {
+  if (heli.active) return heli.look(dx, dy);
   gaze.ty = THREE.MathUtils.clamp(gaze.ty - dx * 0.0036, -2.3, 2.3);
   gaze.tp = THREE.MathUtils.clamp(gaze.tp - dy * 0.003, -0.95, 0.6);
   idle = 0;
@@ -813,7 +917,7 @@ const setLook = (on) => {
   canvas.requestPointerLock?.()?.catch?.(() => {}); // without the lock the plain cursor still works
 };
 document.addEventListener('pointerlockchange', () => !document.pointerLockElement && gaze.free && setLook(false));
-map.onOpen = () => gaze.free && setLook(false); // the mouse is for the map now
+map.onOpen = () => (heli.active && setHeli(false), gaze.free && setLook(false)); // the mouse is for the map now, and a flight does not go on under it
 map.onTeleport = teleport; // only reachable once the map's hidden passphrase has unlocked its tool
 /** The GPS and the blue lights are switched off and on by a press on them. more: pixels around them, for a finger. */
 const onIt = (it, { clientX, clientY }, more = 0) => {
@@ -834,16 +938,22 @@ const over = (on, strip) => {
 canvas.addEventListener('pointerdown', (e) => {
   if (map.open) return map.toggle(false);
   drag = { x: e.clientX, y: e.clientY, far: 0 };
-  if (!gaze.free) hold(canvas, e);
+  if (!gaze.free && !heli.active) hold(canvas, e);
 });
 canvas.addEventListener('pointerup', (e) => {
+  if (heli.active) {
+    // a click (not a drag) locks or frees the mouse for looking around from the air; nothing on the cab's HUD is pressed
+    if (drag && drag.far < 6 && e.pointerType === 'mouse') setLook(!gaze.free);
+    drag = null;
+    return;
+  }
   if (drag && drag.far < 6 && !gaze.free && (presses(e, e.pointerType === 'mouse' ? 0 : FINGER) || (onPane(e) && toggleWindow()))) rest();
   else if (playing && drag && drag.far < 6 && e.pointerType === 'mouse') setLook(!gaze.free), over(false);
   else if (!gaze.free) rest();
   drag = null;
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (e.pointerType === 'mouse' && !drag) over(!gaze.free && onGps(e), !gaze.free && onLights(e));
+  if (e.pointerType === 'mouse' && !drag && !heli.active) over(!gaze.free && onGps(e), !gaze.free && onLights(e));
   // iPhones with iOS 16 do not say how far a finger has moved, and a head that turns by an unknown angle sees black for good
   const dx = e.movementX ?? (drag ? e.clientX - drag.x : 0), dy = e.movementY ?? (drag ? e.clientY - drag.y : 0);
   if (drag) (drag.x = e.clientX), (drag.y = e.clientY);
@@ -1056,7 +1166,7 @@ function frame(asked, early) {
   stats.scale = view.scale;
   stats.every = view.pace.every;
   if (view.timer) (stats.card = view.timer.ms.all), (stats.dots = view.timer.ms.dots);
-  if (wasReady) view.adapt(now - then, stats.page, !!licence.started);
+  if (wasReady && !heli.active) view.adapt(now - then, stats.page, !!licence.started); // the helicopter's flight is not the cab's driving pace
   const { info } = renderer;
   costs?.next(now - then, mine, info.render.calls, info.render.triangles, wasReady && allowed() && !!licence.started && !door.open && !covered() && (costs.timing ? stats.page > OURS && (about === 'bare' || stats.ms < 60) : about === 'bare' && stats.ms > SLOW), undone?.late); // on its way down it has no time for that
   tech?.frame(now, now - then);
@@ -1076,6 +1186,22 @@ function towards(p) {
 }
 /** Where the driver's eyes are, and all that depends on it. car, gaze: ours, or those of a film (src/clip). */
 function look(dt, now, car, gaze) {
+  if (heli.active) {
+    // the view follows the helicopter; the cab's own cabin, passenger arrow and flag stay out of the picture
+    heliView.updateCamera(camera, heli, { groundAt: (x, z) => city.H(x, z) });
+    cabin.scene.visible = false;
+    gleam.update(camera, [traffic.seenNow ?? traffic.cars, traffic.others], signals, false);
+    city.coast?.sea.shine(camera, city.around(heli.x, heli.z, 300), dt);
+    const lights = U.night.value > 0.2 || weather.rain > 0.1;
+    headlights.update(car, lights ? Math.max(U.night.value, 0.1) : 0);
+    if (DEBUG && window.dbg?.eye) {
+      // free camera for looking at things from outside
+      camera.position.set(...dbg.eye.at);
+      camera.lookAt(...dbg.eye.to);
+      camera.updateMatrixWorld();
+    }
+    return;
+  }
   eul.set(gaze.pitch - car.accel * 0.0015, -Math.PI / 2 + gaze.yaw, car.lateral * -0.0018);
   local.setFromEuler(eul);
   eye.copy(EYE);
@@ -1129,22 +1255,25 @@ function tick(dt, now, real = dt) {
   if (clock.tick(dt, now)) weather.snap();
   nav.tell(clock.moment);
   input.hand = false;
-  if (playing && !door.open && !licence.extra?.sign) readInput(dt);
-  else if (playing) (input.gas = input.steer = 0), (input.hand = true); // reads something on the black screen, or the sign that a strike brings
-  else input.gas = input.brake = input.steer = 0;
+  if (playing && !door.open && !licence.extra?.sign) { if (heli.active) readHeli(dt, now); else readInput(dt); }
+  else if (playing) { if (heli.active) setHeli(false); else (input.gas = input.steer = 0), (input.hand = true); } // reads something on the black screen, or the sign that a strike brings
+  else { if (heli.active) setHeli(false); input.gas = input.brake = input.steer = input.hand = false; } // the shift ended while flying, or nobody is driving yet
 
-  const movers = [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid, ...street.onward.solid], does = aid && playing && fares.done < RIDES ? aid.drives(dt, input, weather.wet, movers) : input;
-  car.update(dt, does, weather.wet, movers);
-  if (playing) for (const h of car.hits) {
-    sound.crash(h.force), pad.shake(h.force / 9), record.hit(h, car, does), h.by && licence.ran(h);
-    if (crashMoutza(now, moutza, h, moutzaLast)) moutzaLast = now;
-  }
-  if (car.pulse) playing && (sound.abs(), pad.shake(0.12, 50)), (car.pulse = false);
-  if (car.kerb) sound.kerb(car.kerb), pad.shake(car.kerb * 0.3, 70), (car.kerb = 0);
+  if (!heli.active) { // while flying the cab is left standing untouched, with nothing new to crash into
+    const movers = [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid, ...street.onward.solid], does = aid && playing && fares.done < RIDES ? aid.drives(dt, input, weather.wet, movers) : input;
+    car.update(dt, does, weather.wet, movers);
+    if (playing) for (const h of car.hits) {
+      sound.crash(h.force), pad.shake(h.force / 9), record.hit(h, car, does), h.by && licence.ran(h);
+      if (crashMoutza(now, moutza, h, moutzaLast)) moutzaLast = now;
+    }
+    if (car.pulse) playing && (sound.abs(), pad.shake(0.12, 50)), (car.pulse = false);
+    if (car.kerb) sound.kerb(car.kerb), pad.shake(car.kerb * 0.3, 70), (car.kerb = 0);
+  } else car.hits.length = 0;
   view.rest(wasReady && cramped(now));
-  if (!view.rests) city.update(car.x, car.z, dt, playing ? 1 : 3);
-  if (wasReady && playing) south.update(dt, car, fares);
-  if (wasReady) pieces.update(car, !playing || fares.ride || fares.bound);
+  const fx = heli.active ? heli.x : car.x, fz = heli.active ? heli.z : car.z;
+  if (!view.rests) city.update(fx, fz, dt, heli.active ? 2 : playing ? 1 : 3);
+  if (wasReady && playing) south.update(dt, heli.active ? { x: heli.x, z: heli.z } : car, fares);
+  if (wasReady) pieces.update(car, !playing || fares.ride || fares.bound); // the cab's graph stays; readHeli holds the streets under the flight
   else if (!going) {
     const near = [...city.chunks.values()].filter((c) => c.detail === 'on').length;
     city.most = Math.max(city.most || 1, city.pending);
@@ -1180,27 +1309,29 @@ function tick(dt, now, real = dt) {
     }
   }
   car.gaze = car.h - gaze.yaw;
-  if ((fares.tape.on || fares.tape.flat) && fares.ride) fares.tape.trace(car);
-  if (fares.ride) fares.tape.drive(dt, car, () => [...traffic.cars, ...others.near], traffic.time, fares.talk.on);
+  if (!heli.active) { // a passenger with us waits in the parked cab, and the film of the ride pauses too
+    if ((fares.tape.on || fares.tape.flat) && fares.ride) fares.tape.trace(car);
+    if (fares.ride) fares.tape.drive(dt, car, () => [...traffic.cars, ...others.near], traffic.time, fares.talk.on);
+  }
   others.update(dt, car, licence.away);
   traffic.update(dt, car, weather.wet, U.night.value, clock.hour, clock.frame / 1000, others.near);
-  signals.update(traffic.time, car.x, car.z);
+  signals.update(traffic.time, fx, fz);
   glints.update(traffic.time);
   trams.update(dt, car, traffic.time, sound, traffic.shared ? traffic.lag / 1000 : 0);
-  metro.trains.update(car.x, car.z, traffic.time);
-  if (playing && !hud.card?.holds) spared('fares', rides, dt);
-  if (playing) last.update(dt), known.update(dt), record.tick(real, Math.abs(car.v) * dt);
-  petrol.update(dt, Math.abs(car.v) * dt, playing);
+  metro.trains.update(fx, fz, traffic.time);
+  if (!heli.active && playing && !hud.card?.holds) spared('fares', rides, dt);
+  if (!heli.active && playing) last.update(dt), known.update(dt), record.tick(real, Math.abs(car.v) * dt);
+  if (!heli.active) petrol.update(dt, Math.abs(car.v) * dt, playing);
   if (shop.paying) record.input = performance.now();
   people.update(dt, car, weather.rain);
   flash.update(dt, now, car);
   licence.update();
   map.update(others.all);
-  if (fares.ride) {
+  if (!heli.active && fares.ride) {
     people.setRider(fares.ride.p, -car.lateral, winter);
     people.passenger.update(dt, { voice: sound.mouth(), heard: sound.listening, mood: fares.ride.mood, accel: car.accel, lateral: car.lateral, seat: car.springs.seat });
   }
-  weather.update(dt, car, sky);
+  weather.update(dt, heli.active ? { x: heli.x, z: heli.z, h: heli.yaw, v: 0, roofed: false, road: (x, z) => city.H(x, z) } : car, sky);
   sky.set(clock.hour, weather.cover);
 
   // driver's eyes: they drift back to the road once the car moves and the mouse rests
@@ -1245,7 +1376,7 @@ clearInterval(paving); // from now on the pictures do it
 
 if (DEBUG) {
   // Debug handle for testing from the console.
-  window.dbg = { get aid() { return aid; }, set, took, petrol, better, own, bought, shop, others, trams, metro, licence, door, first, updates, top, last, was, smoke, freddo, dial, moutza, record, tips, THREE, renderer, scene, camera, view, city, nav, car, traffic, people, weather, gleam, sky, cabin, fares, clock, input, keys, stats, U, tick, frame, paints: [TAXI, paintOf(40), paintOf(3)], gaze, sound, map, landmarks, street, pieces, south, start: enter, go };
+  window.dbg = { get aid() { return aid; }, set, took, petrol, better, own, bought, shop, others, trams, metro, licence, door, first, updates, top, last, was, smoke, freddo, dial, moutza, record, tips, THREE, renderer, scene, camera, view, city, nav, car, heli, taxi, heliView, traffic, people, weather, gleam, sky, cabin, fares, clock, input, keys, stats, U, tick, frame, paints: [TAXI, paintOf(40), paintOf(3)], gaze, sound, map, landmarks, street, pieces, south, start: enter, go };
 }
 
 shaders();
