@@ -18,3 +18,21 @@ public/pieces
 public/*/pieces
 __pycache__
 *.pyc
+# private/credential files that must never be committed
+.claude
+.claude.json
+.npmrc
+.netrc
+.git-credentials
+.pypirc
+.pgpass
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+*.kdbx
+*.ovpn
+*.sqlite
+*.sqlite3
+*.db
