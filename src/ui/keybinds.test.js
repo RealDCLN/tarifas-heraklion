@@ -54,7 +54,7 @@ test('changing a key frees the old one and never takes one that is in use', () =
   assert.equal(kb.code('freddo'), 'KeyJ');
   assert.deepEqual(changes, [], 'nothing changed, nobody was told');
 
-  assert.deepEqual(kb.set('freddo', 'KeyI'), { ok: true });
+  assert.deepEqual(kb.set('freddo', 'Digit8'), { ok: true });
   assert.deepEqual(kb.set('horn', 'KeyJ'), { ok: true });
   assert.equal(kb.code('horn'), 'KeyJ');
   assert.equal(kb.canonical('KeyJ'), 'KeyH');
@@ -94,7 +94,7 @@ test('reserved, modifier and invalid keys cannot be bound', () => {
 
 test('real keyboards follow the binding while a controller keeps the default keys', () => {
   const kb = fresh();
-  kb.set('freddo', 'KeyI');
+  kb.set('freddo', 'Digit8');
   kb.set('horn', 'KeyJ');
   assert.equal(kb.eventCode(press('KeyJ')), 'KeyH', 'a keyboard J is now the horn');
   assert.equal(kb.eventCode(press('KeyH')), null, 'a keyboard H does nothing');
@@ -111,16 +111,16 @@ test('real keyboards follow the binding while a controller keeps the default key
 test('bindings persist, reset one or all, and ignore corrupt or conflicting saved data', () => {
   const s = storage();
   const kb = new Keybinds({ storage: s, listen: false });
-  kb.set('freddo', 'KeyI');
+  kb.set('freddo', 'Digit8');
   kb.set('horn', 'KeyJ');
-  assert.equal(s.data[STORE], JSON.stringify({ v: 1, k: { horn: 'KeyJ', freddo: 'KeyI' } }));
+  assert.equal(s.data[STORE], JSON.stringify({ v: 1, k: { horn: 'KeyJ', freddo: 'Digit8' } }));
   const again = new Keybinds({ storage: s, listen: false });
-  assert.deepEqual([again.code('horn'), again.code('freddo')], ['KeyJ', 'KeyI']);
+  assert.deepEqual([again.code('horn'), again.code('freddo')], ['KeyJ', 'Digit8']);
   assert.equal(again.label('horn'), 'J');
 
   assert.equal(again.reset('horn'), true);
   assert.equal(again.code('horn'), 'KeyH');
-  assert.equal(again.code('freddo'), 'KeyI');
+  assert.equal(again.code('freddo'), 'Digit8');
   assert.equal(again.reset('horn'), false);
   assert.equal(again.resetAll(), true);
   assert.equal(again.resetAll(), false);
@@ -133,13 +133,13 @@ test('bindings persist, reset one or all, and ignore corrupt or conflicting save
   }
   const clash = new Keybinds({ storage: storage(JSON.stringify({ v: 1, k: { horn: 'KeyJ' } })), listen: false });
   assert.deepEqual([clash.code('horn'), clash.code('freddo')], ['KeyH', 'KeyJ'], 'an override that collides with another action\'s default is ignored');
-  const altClash = new Keybinds({ storage: storage(JSON.stringify({ v: 1, k: { horn: 'ArrowUp', freddo: 'KeyI' } })), listen: false });
-  assert.deepEqual([altClash.code('horn'), altClash.code('freddo')], ['KeyH', 'KeyI'], 'a fixed alternate stays with its action');
+  const altClash = new Keybinds({ storage: storage(JSON.stringify({ v: 1, k: { horn: 'ArrowUp', freddo: 'Digit8' } })), listen: false });
+  assert.deepEqual([altClash.code('horn'), altClash.code('freddo')], ['KeyH', 'Digit8'], 'a fixed alternate stays with its action');
   const swapped = new Keybinds({ storage: storage(JSON.stringify({ v: 1, k: { horn: 'KeyJ', freddo: 'KeyH' } })), listen: false });
   assert.deepEqual([swapped.code('horn'), swapped.code('freddo')], ['KeyJ', 'KeyH'], 'a coherent saved swap stays');
   const reserved = new Keybinds({ storage: storage(JSON.stringify({ v: 1, k: { horn: 'Escape', gas: 'ArrowUp', hand: 'ShiftRight' } })), listen: false });
   assert.deepEqual([reserved.code('horn'), reserved.code('gas'), reserved.code('hand')], ['KeyH', 'ArrowUp', 'ShiftRight']);
   const broken = new Keybinds({ storage: { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() { throw new Error('blocked'); } }, listen: false });
-  assert.equal(broken.set('horn', 'KeyI').ok, true, 'storage that throws does not break playing');
-  assert.equal(broken.code('horn'), 'KeyI');
+  assert.equal(broken.set('horn', 'Digit8').ok, true, 'storage that throws does not break playing');
+  assert.equal(broken.code('horn'), 'Digit8');
 });

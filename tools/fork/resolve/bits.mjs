@@ -38,12 +38,20 @@ export default function resolve({ base, ours, theirs } = {}) {
       out = out.slice(0, ti) + block + out.slice(tj);
     }
   }
+  // Fork static key row for the helicopter air taxi (the live HUD label comes from keybinds).
+  {
+    const line = out.match(/^export const MORE = \[.*\];[ \t]*\r?$/m);
+    if (!line) return null;
+    if (!line[0].includes("'Αεροταξί'")) out = out.replace(line[0], (s) => s.replace(/\];([ \t]*\r?)$/, "], ['I', 'Αεροταξί']];$1"));
+  }
+
   if (/^(<{7}|={7}|>{7})/m.test(out)) return null;
   if (
     !out.includes("import { keybinds } from './keybinds.js';") ||
     !out.includes('export const passName =') ||
     !out.includes('keybinds.onChange') ||
-    !out.includes('export const talkless =')
+    !out.includes('export const talkless =') ||
+    !out.includes("'Αεροταξί'")
   ) return null;
   return out;
 }

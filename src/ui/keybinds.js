@@ -56,6 +56,7 @@ export const ACTIONS = [
   { id: 'fullscreen', name: 'Πλήρης οθόνη', group: 'cab', code: 'KeyU' },
   { id: 'wirelessPTT', name: 'Ασύρματος: μιλάτε (κρατήστε)', group: 'cab', code: 'KeyC' },
   { id: 'wireless', name: 'Ασύρματος: άνοιγμα / κλείσιμο', group: 'cab', code: 'KeyL' },
+  { id: 'heli', name: 'Αεροταξί: πτήση πάνω από την πόλη', group: 'cab', code: 'KeyI' },
 ];
 
 const BY_ID = Object.fromEntries(ACTIONS.map((a) => [a.id, a]));
