@@ -76,6 +76,95 @@ export function calm(heights, streets, { sheet = G.CENTRE, target, wet = null, r
   return moved;
 }
 
+function blurGrid(src, sigma, { nx, nz }) {
+  const r = Math.ceil(sigma * 3), k = [];
+  let sum = 0;
+  for (let i = -r; i <= r; i++) sum += (k[i + r] = Math.exp(-(i * i) / (2 * sigma * sigma)));
+  const pass = (s, dx, dz) => {
+    const o = new Float32Array(nx * nz);
+    for (let j = 0; j < nz; j++)
+      for (let i = 0; i < nx; i++) {
+        let a = 0;
+        for (let q = -r; q <= r; q++) {
+          const ii = Math.min(Math.max(i + q * dx, 0), nx - 1), jj = Math.min(Math.max(j + q * dz, 0), nz - 1);
+          a += s[jj * nx + ii] * k[q + r];
+        }
+        o[j * nx + i] = a / sum;
+      }
+    return o;
+  };
+  return pass(pass(src, 1, 0), 0, 1);
+}
+
+/** Coastal avenues (Heraklion's Sofokli Venizelou and Nearchou past the port and Koules) run so close to the sea that `calm`'s coast fade
+    leaves the surface-model bumps in them. This smooths the ground along just those streets, toward a Gaussian of their own profile,
+    and blends the land beside them in. Water is never changed and ground near the water is never raised above the shore's own RISE curve.
+    graph is the object of graph.json (names and edges); names list the streets, box limits them to the stretch that needs it.
+    Changes `heights` (rounded to 0.1 m); returns how many points moved. */
+export function calmCoast(heights, graph, { sheet = G.CENTRE, wet, names = [], box = null, sigma = 4, reach = 120, near = 25, band = 35, fade = 80, cap = 8 } = {}) {
+  if (!wet || !names.length) return 0;
+  const { x0, z0, nx, nz } = sheet, N = nx * nz, H = G.makeHeight(heights, sheet), nameOf = (e) => graph.names[e[3]]?.[0] || '';
+  const inBox = (e) => {
+    if (!box) return true;
+    const p = e[9];
+    for (let i = 0; i < p.length; i += 2) {
+      const x = p[i] / 10, z = p[i + 1] / 10;
+      if (x > box[0] && x < box[1] && z > box[2] && z < box[3]) return true;
+    }
+    return false;
+  };
+  const wanted = new Set(names), picked = new Set();
+  for (const e of graph.edges) if (wanted.has(nameOf(e)) && inBox(e)) picked.add(e);
+  // unnamed connectors join the named pieces of the same avenue (name gaps in OpenStreetMap)
+  for (let grew = true; grew; ) {
+    grew = false;
+    const nodes = new Set();
+    for (const e of picked) nodes.add(e[0]), nodes.add(e[1]);
+    for (const e of graph.edges) {
+      if (picked.has(e) || nameOf(e) || e[2] > 2 || !inBox(e)) continue;
+      if (nodes.has(e[0]) || nodes.has(e[1])) picked.add(e), (grew = true);
+    }
+  }
+  if (!picked.size) return 0;
+  const A = new Float32Array(N), B = new Float32Array(N), seeds = new Set();
+  for (const e of picked) {
+    const p = e[9];
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const ax = p[i] / 10, az = p[i + 1] / 10, bx = p[i + 2] / 10, bz = p[i + 3] / 10;
+      const len = Math.hypot(bx - ax, bz - az), steps = Math.max(1, Math.ceil(len / 5));
+      for (let s = 0; s < steps; s++) {
+        const x = ax + ((bx - ax) * s) / steps, z = az + ((bz - az) * s) / steps;
+        const i = Math.floor((x - x0) / G.CELL), j = Math.floor((z - z0) / G.CELL);
+        if (i < 0 || j < 0 || i >= nx - 1 || j >= nz - 1) continue;
+        const k = j * nx + i;
+        A[k] += H(x, z); B[k] += 1; seeds.add(k);
+      }
+    }
+  }
+  for (let k = 0; k < N; k++) if (B[k]) A[k] /= B[k], (B[k] = 1);
+  const ba = blurGrid(A, sigma, sheet), bb = blurGrid(B, sigma, sheet);
+  const dr = apart(seeds, sheet), wetSeeds = [];
+  for (let k = 0; k < N; k++) if (wet[k]) wetSeeds.push(k);
+  const dw = apart(wetSeeds, sheet);
+  const rise = (d) => (d >= 500 ? Infinity : 1.8 + d * 0.05 + (d / 45) ** 2);
+  let moved = 0;
+  for (let k = 0; k < N; k++) {
+    if (wet[k] || dr[k] >= reach || bb[k] <= 1e-3) continue;
+    const target = ba[k] / bb[k];
+    if (!target) continue;
+    const t = Math.min(Math.max((reach - dr[k]) / (reach - near), 0), 1), nw = t * t * (3 - 2 * t);
+    const coast = fade ? Math.min(Math.max((dw[k] - G.CELL) / Math.max(fade - G.CELL, 1), 0), 1) : 1;
+    const bandW = Math.min(Math.max((band - dr[k]) / Math.max(band - near, 1), 0), 1);
+    const w = nw * Math.max(coast, bandW);
+    if (w <= 0) continue;
+    let nh = heights[k] + cap * Math.tanh(((target - heights[k]) * w) / cap);
+    if (nh > heights[k]) nh = Math.min(nh, Math.max(heights[k], rise(dw[k])));
+    nh = Math.round(Math.max(nh, 1.4) * 10) / 10;
+    if (Math.abs(nh - heights[k]) > 0.02) heights[k] = nh, moved++;
+  }
+  return moved;
+}
+
 /** Lowers and raises the ground under the streets that are too steep, and lets the ground beside them follow; returns how many points moved. heights: metres, in whole decimetres, of a sheet (see geo.mjs). still: says which points stay as they are, because they belong to somebody else. rounds: after so many it gives up, where those that stay leave no way. */
 export function gentle(heights, streets, { sheet = G.CENTRE, still = () => false, most = STEEPEST, rounds = 20000 } = {}) {
   const { nx, nz } = sheet, road = under(streets, sheet), h = Float64Array.from(heights), near = new Set(), all = [];

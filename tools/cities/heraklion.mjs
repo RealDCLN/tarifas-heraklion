@@ -188,6 +188,13 @@ export default {
   rows: true,
   /** The town's ground is already cleaned of roof bumps in data/raw/heraklion/ground.bin (tools/planet/heights.py); near the streets `calm` then eases it toward a land-only Gaussian of the heights (sigma, in cells of 25 m: 200 m), fading out 100 m from streets, never at the water and only in part within 80 m of the coast, by at most 8 m at a point, so streets are smooth without flattening the hills. */
   calm: { sigma: 8, reach: 100, fade: 80, cap: 8 },
+  /** The coastal avenue past the port and Koules (Sofokli Venizelou / Nearchou) sits too close to the water for `calm`'s coast fade;
+      this extra pass smooths the ground along just its streets (tools/gentle.mjs calmCoast) instead of leaving the shore-height bumps. */
+  coastCalm: {
+    names: ['Σοφοκλή Βενιζέλου', 'Νεάρχου', 'Νεάρχου Λ.', 'Δέκα Οκτώ Άγγλων'],
+    box: [-1350, 650, -650, 100],
+    sigma: 4, reach: 120, near: 25, band: 35, fade: 80, cap: 8,
+  },
   /** Houses give way where a street is too narrow for a cab to get through (tools/passable.mjs). */
   passable: true,
   poles: (x, z) => (z > 2500 || Math.hypot(x - 100, z - 400) > 1800 ? 0.5 : 0.15),

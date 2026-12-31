@@ -8,7 +8,7 @@ import test from 'node:test';
 const RUNS_HERAKLION = process.env.CITY_ID === 'heraklion';
 process.env.CITY_ID = 'heraklion'; // before anything asks which city it is: every test file is a process of its own
 
-const [{ PLACE }, { inPublic }, { everything }, { CHUNK }] = await Promise.all(['cities/index', 'whole', 'dividers', 'geo'].map((f) => import(`../../../tools/${f}.mjs`)));
+const [{ PLACE }, { inPublic }, { everything }, { CHUNK, makeHeight }] = await Promise.all(['cities/index', 'whole', 'dividers', 'geo'].map((f) => import(`../../../tools/${f}.mjs`)));
 const HERE = existsSync(inPublic('map/graph.json')), only = { skip: !HERE && 'its map is not here yet' }, read = (f) => JSON.parse(readFileSync(inPublic(`map/${f}.json`), 'utf8'));
 const city = (await import('./city.js')).default, roads = (await import('./roads.js')).default, { DOORS, EXTRA, PLACES, SOUTHERN } = await import('./doors.js');
 const graph = read('graph'), places = read('places'), stops = read('stops'), index = read('index'), nav = everything();
@@ -152,6 +152,40 @@ test('the sea lies north of the city, and the streets and places stand on land',
   for (const f of places.famous) assert.ok(!wet(f[2] / 10, f[3] / 10), `${f[1]} stands in the sea`);
   const edges = graph.edges.filter((e) => e[2] < 5), out = edges.filter((e) => { const m = (e[9].length >> 2) * 2; return wet(e[9][m] / 10, e[9][m + 1] / 10); });
   assert.ok(out.length < edges.length * 0.002, `${out.length} of ${edges.length} streets are in the sea`);
+});
+
+test('the coastal avenue past the port and Koules is smooth', only, () => {
+  const buf = readFileSync(inPublic('map/height.bin'));
+  const H = makeHeight(Float32Array.from(new Int16Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length)), (v) => v / 10));
+  const wanted = new Set(['Σοφοκλή Βενιζέλου', 'Νεάρχου', 'Νεάρχου Λ.', 'Δέκα Οκτώ Άγγλων']);
+  const inBox = (e) => {
+    const p = e[9];
+    for (let i = 0; i < p.length; i += 2) {
+      const x = p[i] / 10, z = p[i + 1] / 10;
+      if (x > -1350 && x < 650 && z > -650 && z < 100) return true;
+    }
+    return false;
+  };
+  let curv = 0, len = 0, steepest = 0;
+  for (const e of graph.edges) {
+    if (!wanted.has(graph.names[e[3]]?.[0] || '') || !inBox(e)) continue;
+    const p = e[9];
+    let prev = null, prev2 = null, elen = 0, esum = 0, eslope = 0;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const x0 = p[i] / 10, z0 = p[i + 1] / 10, x1 = p[i + 2] / 10, z1 = p[i + 3] / 10;
+      const l = Math.hypot(x1 - x0, z1 - z0), steps = Math.max(1, Math.ceil(l / 2));
+      for (let s = 0; s <= steps; s++) {
+        const x = x0 + ((x1 - x0) * s) / steps, z = z0 + ((z1 - z0) * s) / steps, h = H(x, z);
+        if (prev !== null) eslope = Math.max(eslope, Math.abs(h - prev) / Math.max(l / steps, 0.01));
+        if (prev !== null && prev2 !== null) esum += Math.abs(h - 2 * prev + prev2);
+        prev2 = prev; prev = h; elen += l / steps;
+      }
+    }
+    curv += esum; len += elen; steepest = Math.max(steepest, eslope);
+  }
+  assert.ok(len > 1000, `only ${Math.round(len)} m of the coastal avenue found`);
+  assert.ok(curv / len < 0.014, `the coastal avenue is still bumpy (curvature ${(curv / len).toFixed(4)} m/m)`);
+  assert.ok(steepest < 0.25, `the coastal avenue is too steep at ${(steepest * 100).toFixed(1)}%`);
 });
 
 test('Psiloritis rises in the south-west, the northern sea is flat, and phones can draw it', async () => {
