@@ -11,6 +11,12 @@ const entry = (id: string, at: string, title: string, text: string): Update => {
 /** Newest first, as /nea lists them. The dates are when the work went into the fork. */
 export const STATIC_UPDATES: Update[] = [
   entry(
+    'upstream-nonpublic-2027-01-02',
+    '2027-01-02T00:00:00+02:00',
+    'Το αρχικό Ταρίφας δεν είναι πια δημόσιο',
+    'Το αρχικό αποθετήριο Ταρίφας (christosporios/tarifas) έκλεισε στις 2 Ιανουαρίου 2027 και δεν είναι πια δημόσιο. Αυτή η έκδοση του Ηρακλείου μένει όπως είναι και σταματά να συγχρονίζεται από το upstream· είναι ανεξάρτητη έκδοση για το Ηράκλειο και δεν συνδέεται με το αρχικό.',
+  ),
+  entry(
     'heli-air-taxi-2026-12-28',
     '2026-12-28T22:05:00+02:00',
     'Αεροταξί: ελικοπτεράκι πάνω από την πόλη',

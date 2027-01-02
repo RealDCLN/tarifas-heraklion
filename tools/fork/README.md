@@ -1,6 +1,8 @@
 # Fork overlay sync
 
-This repository is the **Heraklion edition** of tarifas-heraklion, a fork of `christosporios/tarifas`. The upstream PR #417 was closed, so the fork is maintained as its own edition and no longer tries to rebase or manually merge upstream by replaying thousands of map-piece binaries.
+> **Status note (2027-01-02): dormant.** Upstream `christosporios/tarifas` is no longer publicly reachable (non-public since 2027-01-02; 404 on web, API and git). Its last public commit was `f8efe14` (2027-01-02 15:32 UTC), and it had no licence file. The sync workflow (`.github/workflows/sync-upstream.yml`) is manual `workflow_dispatch` only, with no schedule; the sync engine, overlay manifest and resolvers described below are kept frozen for a possible future sync against a local mirror/archive of upstream. The last upstream state merged into this fork is `be8596cd667a123c9de39bfd931d7bdd98535b41` (2026-12-28, merge `f8a041a`). Do not try to fetch or merge from the `christosporios/tarifas` URL; any local dry run or apply needs a local archive/mirror whose upstream state is `be8596c` or older. GitHub's "forked from" currently points at `Jimimimi/tarifas` because of fork-network re-rooting; the real origin is `christosporios/tarifas`.
+
+This repository is the **Heraklion edition** of tarifas-heraklion, a fork of `christosporios/tarifas` (non-public since 2027-01-02). The draft upstream PR #417 was closed unmerged and is history only; the fork is maintained as its own edition and no longer tries to rebase or manually merge upstream by replaying thousands of map-piece binaries.
 
 `tools/fork/sync.mjs` replaces the manual merge/rebase with a fast, automatic overlay sync built on `git merge-tree`:
 
@@ -70,19 +72,24 @@ To add a resolver:
 
 ## Local CLI
 
+The workflow is dormant (see the status note above). The CLI itself is unchanged and still works against any upstream ref that exists locally, for example a local archive/mirror of upstream at `be8596c` or older.
+
 ```sh
 node tools/fork/sync.mjs --help
 node tools/fork/sync.mjs                       # dry run against upstream/main
 node tools/fork/sync.mjs --upstream upstream/main --report /tmp/fork-sync-report.md
 node tools/fork/sync.mjs --repo ../other-checkout --upstream upstream/main
+node tools/fork/sync.mjs --upstream <local-mirror-ref>   # e.g. a local archive/mirror at be8596c or older
 node tools/fork/sync.mjs --apply               # create the merge commit and update the working tree
 ```
+
+`upstream/main` is whatever the local `upstream` remote last fetched. Upstream (`christosporios/tarifas`) is non-public since 2027-01-02, so the old `git fetch upstream main` only makes sense when `upstream` points at a local mirror/archive (with upstream state at `be8596c` or older); otherwise pass `--upstream <sha>` of a locally available upstream commit.
 
 Options:
 
 | Option | Meaning |
 | --- | --- |
-| `--upstream <ref>` | Upstream ref to merge (default `upstream/main`). It must exist locally; fetch upstream first. |
+| `--upstream <ref>` | Upstream ref to merge (default `upstream/main`). It must exist locally. Upstream (`christosporios/tarifas`) is non-public since 2027-01-02, so fetch first only from a local mirror/archive (e.g. `git fetch upstream main` with `upstream` pointing at that mirror/archive), or pass a commit already present locally (see the status note at the top). |
 | `--repo <dir>` | Repository to operate on (default: current directory). |
 | `--apply` | Create the merge commit, move the current branch and update the index/working tree. Default is dry-run. |
 | `--report <file>` | Write a human-readable report (header, resolved paths, unresolved paths grouped by reason, or the merged summary). |
@@ -105,8 +112,8 @@ State lines on stdout (`state=uptodate`, `state=ready`, `state=merged`, `state=c
 
 ## Workflow: `.github/workflows/sync-upstream.yml`
 
-- Runs every two hours (`23 */2 * * *`) and on `workflow_dispatch`, with a single non-cancelling `sync-upstream` concurrency group, `contents: write` and `issues: write`, on `ubuntu-latest` with a 45 minute timeout.
-- Checks out `main` (depth 100), adds the upstream remote, fetches `upstream/main` (depth 100) and deepens both sides until a merge base exists (falling back to unshallow). Node 24 with npm cache.
+- **Dormant since 2027-01-02: manual `workflow_dispatch` only, no schedule.** The old two-hourly schedule (`23 */2 * * *`) was removed because upstream `christosporios/tarifas` is no longer publicly reachable (non-public since 2027-01-02, 404). It keeps a single non-cancelling `sync-upstream` concurrency group, `contents: write` and `issues: write`, on `ubuntu-latest` with a 45 minute timeout, and is kept for a future deliberate resumption against a reachable mirror/archive.
+- When dispatched, checks out `main` (depth 100), adds the upstream remote, checks that upstream is reachable and fetches `upstream/main` (depth 100); if upstream is unreachable it fails early with `state=unreachable` and leaves `upstream-sync` issues untouched. Otherwise it deepens both sides until a merge base exists (falling back to unshallow). Node 24 with npm cache.
 - Runs `node tools/fork/sync.mjs --upstream upstream/main --apply --report /tmp/report.md` and compares `HEAD` before/after: exit 0 with a new `HEAD` means `merged`, exit 0 with the same `HEAD` means `uptodate`, anything else is `conflict` (a fallback report is written from the sync log if the script did not produce one).
 - Only when `merged`: runs hygiene (`node tools/check-public.mjs`), `npm ci`, `npm test` and `npm run build` with `NEXT_PUBLIC_SOLO=1`, `SITE_URL=https://tarifas-heraklion.vercel.app`, `NEXT_TELEMETRY_DISABLED=1` (log in `/tmp/build.log`), then pushes `git push origin HEAD:main`. The commit's first parent is the previous `origin/main`, so the push is a fast-forward.
 - On unresolved conflicts, a failed check/build, or a failed push, nothing is pushed or deployed; the workflow opens or updates in place the open issue labelled `upstream-sync` with the run link, upstream commit, report or log tail, and a note that the fork stays unchanged.
@@ -115,7 +122,7 @@ State lines on stdout (`state=uptodate`, `state=ready`, `state=merged`, `state=c
 
 - Syntax check: `node --check tools/fork/sync.mjs`.
 - Manifest JSON check: `node -e "JSON.parse(require('fs').readFileSync('tools/fork/overlay.json','utf8'))"`.
-- Dry-run on the real repository (never mutates anything): `node tools/fork/sync.mjs --upstream upstream/main --report /tmp/fork-sync-report.md`. Look at the summary and the report: `takeMain`/`keepDeleted` paths should be resolved by rules, resolver paths by `tools/fork/resolve/*.mjs`, and any remaining unresolved paths should be explained by category.
+- Dry-run on the real repository (never mutates anything): `node tools/fork/sync.mjs --upstream upstream/main --report /tmp/fork-sync-report.md`. Because upstream is non-public since 2027-01-02, this needs a local ref from a local archive/mirror of upstream at `be8596c` or older (or pass that commit with `--upstream <sha>`); without one it stops with `Upstream ref not found`. Look at the summary and the report: `takeMain`/`keepDeleted` paths should be resolved by rules, resolver paths by `tools/fork/resolve/*.mjs`, and any remaining unresolved paths should be explained by category.
 - End-to-end mechanics without touching `main`: create a throwaway git repository outside the repository (for example under `%TEMP%` on Windows or `/tmp` on Linux) with a `tools/fork/` copy, branches/remotes for "upstream" and "fork", and run the script there with `--repo <temp dir>` in dry-run and `--apply` modes. Check that `--apply` creates a commit with two parents, leaves `git status` clean and changes nothing when conflicts are unresolved.
 - Do not run `--apply` on a working tree you are not ready to commit to, and never run it to "test" on `main` with uncommitted work. `--apply` needs `user.name`/`user.email` configured for `git commit-tree`.
 

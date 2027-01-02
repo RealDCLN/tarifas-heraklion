@@ -11,6 +11,8 @@ git clone https://github.com/RealDCLN/tarifas-heraklion.git
 cd tarifas-heraklion
 
 # Only needed for local upstream dry-runs. The GitHub Action adds this remote itself.
+# Upstream (christosporios/tarifas) went non-public on 2027-01-02, so this fetch will fail
+# against GitHub: point `upstream` at a local archive/mirror of the upstream repo at be8596c (2026-12-28) or older instead.
 git remote add upstream https://github.com/christosporios/tarifas.git
 git fetch upstream --prune
 
@@ -60,7 +62,7 @@ npm run build            # production build (db + pieces; unchanged pieces come 
 
 Production is Vercel project `tarifas-heraklion` (team DCLN; see [AGENTS.md](../AGENTS.md) for its IDs) connected to `main` of `RealDCLN/tarifas-heraklion`. Normal deployment is just a push to `main` — no local Vercel login or deploy command is needed, and no Vercel/API credentials belong in this repo. The project's environment is already configured with the public solo variables `NEXT_PUBLIC_SOLO=1` and `SITE_URL=https://tarifas-heraklion.vercel.app`; the public site has no database, keys, admin password, payments or analytics.
 
-A new machine only needs Git authenticated with a GitHub account that has write access to the repository (SSH or `gh auth login` / a credential manager); never save tokens in the repo or docs. The GitHub workflows use GitHub's built-in token, so there are no repository secrets to recreate for CI or upstream sync. Viewing Vercel dashboard/logs needs access to that Vercel team, but normal deployments do not need Vercel CLI credentials on the machine.
+A new machine only needs Git authenticated with a GitHub account that has write access to the repository (SSH or `gh auth login` / a credential manager); never save tokens in the repo or docs. The GitHub workflows use GitHub's built-in token, so there are no repository secrets to recreate for CI (or a manual upstream sync). Viewing Vercel dashboard/logs needs access to that Vercel team, but normal deployments do not need Vercel CLI credentials on the machine.
 
 - `main` is the only branch; finish verified batches with a normal commit and push, never force-push or rebase.
 - `tools/ignore-build.mjs` cancels preview builds and production builds whose commit touches only `docs/`, any `.md`, `.github/`, `LICENSE`, `tools/ignore-build.mjs`, fork tooling (`tools/fork/`, `tools/test.mjs`, `tools/check-public.mjs`) or test files (`*.test.js`, `*.test.ts`). A documentation- or test-only commit therefore produces no new production deployment by design; check the last runtime commit if verifying the live site.
@@ -69,19 +71,19 @@ A new machine only needs Git authenticated with a GitHub account that has write 
 
 ## Upstream sync
 
-The fork is an independent Heraklion edition; draft upstream PR #417 was closed unmerged. Do not reopen upstream PRs or chase maintainers.
+The fork is an independent Heraklion edition; draft upstream PR #417 was closed unmerged. Do not reopen upstream PRs or chase maintainers. Upstream (`christosporios/tarifas`) became non-public on 2027-01-02, and this fork no longer syncs with or chases upstream.
 
-`.github/workflows/sync-upstream.yml` runs every two hours and on manual dispatch. It fetches `christosporios/tarifas` `main`, builds the next tree with `git merge-tree` via `tools/fork/sync.mjs`, applies `tools/fork/overlay.json` (`takeMain`, `keepDeleted`, and resolvers in `tools/fork/resolve/*.mjs`), and pushes one two-parent merge commit to `main` only if hygiene, full tests and production build pass. Otherwise it pushes nothing and creates/updates the open issue labelled `upstream-sync` with the unresolved files and run link. Branches are never rebased, force-pushed or mirrored.
+**Dormant since 2027-01-02.** Upstream went non-public (404 on the web and API) on 2027-01-02, between about 15:32 UTC and 20:00 UTC, after its last public commit `f8efe14` (PR #1392) at 15:32:23 UTC; whether it was made private or deleted is not publicly known. The last upstream state merged into this fork is `be8596c` (2026-12-28, fork merge `f8a041a`); later upstream commits were never merged and must not be pulled into this public repo. `.github/workflows/sync-upstream.yml` is being switched to manual dispatch only and is disabled in practice. When it ran (previously every two hours and on manual dispatch), it fetched `christosporios/tarifas` `main`, built the next tree with `git merge-tree` via `tools/fork/sync.mjs`, applied `tools/fork/overlay.json` (`takeMain`, `keepDeleted`, and resolvers in `tools/fork/resolve/*.mjs`), and pushed one two-parent merge commit to `main` only if hygiene, full tests and production build pass. Otherwise it pushed nothing and created/updated the open issue labelled `upstream-sync` with the unresolved files and run link. Branches are never rebased, force-pushed or mirrored.
 
-Locally:
+Locally, `git fetch upstream --prune` fails against GitHub since 2027-01-02. A dry run only works if `upstream` points at an archive or mirror of the upstream repository containing `be8596c` (2026-12-28) or older:
 
 ```bash
-git fetch upstream --prune
+git fetch upstream --prune          # needs upstream = local archive/mirror at be8596c or older
 node tools/fork/sync.mjs            # dry run; changes nothing
 node tools/fork/sync.mjs --apply    # create the merge commit for inspection, then run checks/tests/build before pushing
 ```
 
-A new remote only has `origin`; add `upstream` as in [First run](#first-run) before local sync work. When upstream changes a shared file, prefer an additive fork change; if both sides must edit it, add or update a small resolver in `tools/fork/resolve/` and list it in `tools/fork/overlay.json`. Resolvers start from upstream's file and reapply only the fork's rules; if upstream changed the surrounding shape, they return `null` and the sync reports a visible unresolved conflict instead of silently dropping upstream work. Fork-owned `src/ui/keybinds*.js` are in `takeMain`; the shared keybind hook files have resolvers listed in `overlay.json`. Full rules: [docs/upstream-sync.md](upstream-sync.md).
+A new remote only has `origin`; `upstream` is unreachable at GitHub, so add it (as in [First run](#first-run)) only against an archive/mirror. When upstream changes a shared file, prefer an additive fork change; if both sides must edit it, add or update a small resolver in `tools/fork/resolve/` and list it in `tools/fork/overlay.json`. Resolvers start from upstream's file and reapply only the fork's rules; if upstream changed the surrounding shape, they return `null` and the sync reports a visible unresolved conflict instead of silently dropping upstream work. Fork-owned `src/ui/keybinds*.js` are in `takeMain`; the shared keybind hook files have resolvers listed in `overlay.json`. Full rules: [docs/upstream-sync.md](upstream-sync.md).
 
 ## Project decisions and closed threads
 

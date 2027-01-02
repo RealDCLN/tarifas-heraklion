@@ -20,6 +20,11 @@ It does NOT apply to, and does not grant any rights in:
     Copernicus DEM terms, ESA WorldCover CC BY 4.0, and the free TTS voice
     licences).
 
+Note on upstream: christosporios/tarifas has had no licence file, and it has
+been non-public since 2027-01-02. The last upstream commit merged into this
+fork was be8596c (2026-12-28). This fork keeps that attribution and provenance
+on record; nothing here grants any rights in the upstream project.
+
 Where a Fork Contribution is a derivative of upstream or third-party work,
 this licence covers only DCLN's original contribution and does not grant
 rights to the underlying work. See CREDITS.md for attribution and provenance.

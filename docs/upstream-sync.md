@@ -2,9 +2,19 @@
 
 This fork (`RealDCLN/tarifas-heraklion`, live at <https://tarifas-heraklion.vercel.app>) is its own **Heraklion edition** of `christosporios/tarifas`. It is not a pending contribution to the upstream project and does not chase upstream pull requests.
 
+## Status (2027-01-02): dormant — upstream non-public
+
+On 2027-01-02, between about 15:32 UTC and 20:00 UTC, the upstream repository `christosporios/tarifas` went non-public: its web, API and git endpoints return 404. It was still active until its last public commit `f8efe14` (PR #1392) at 2027-01-02 15:32:23 UTC. Whether it is now private or deleted is not publicly known. Upstream never had a licence file.
+
+- **Last upstream state merged into this fork:** `be8596cd667a123c9de39bfd931d7bdd98535b41` (2026-12-28, merge commit `f8a041a`). Everything in this fork at or before that point is the last sync that landed.
+- **The 2027-01-02 15:31 UTC run did not merge anything:** it fetched `f8efe14` (2,190 commits since `be8596c`) and hit unresolved conflicts, so nothing was merged; issue #3 recorded that run. Those post-2026-12-28 commits were public only briefly and come from a now-non-public, unlicensed project, so they are **not** planned for merge into this public repo.
+- **The sync is dormant.** `.github/workflows/sync-upstream.yml` is manual (`workflow_dispatch`) only, with no schedule. The sync engine (`tools/fork/sync.mjs`), overlay manifest and resolvers are kept in place but frozen until upstream is reachable again or a deliberate decision is made. Resuming sync is an explicit future decision that needs fresh consideration and permission — do not fetch or merge from the now-dead upstream URL in routine work, and do not modify the sync machinery while it is dormant.
+- **`tools/fork/sync.mjs` and the overlay/resolver rules remain valid** if an upstream mirror or archive is available locally (see [Local use](#local-use) below). The rest of this document describes the engine as it stands for that case.
+- **Fork network note:** GitHub's "forked from" now points at `Jimimimi/tarifas` because GitHub re-roots the oldest fork when the root repository disappears. That is not the real origin: this fork was created from `christosporios/tarifas`. The repository is being made standalone and is leaving the fork network.
+
 ## Status of the old upstream PR
 
-An early draft offered Heraklion upstream as a third city ([PR #417](https://github.com/christosporios/tarifas/pull/417)). It was closed without being merged and without a maintainer comment. The fork continues independently: Heraklion is first here, Athens and Thessaloniki come along from upstream, and upstream's work keeps arriving through the automatic sync described below. Upstream changes are welcome whenever they can be auto-merged; Heraklion and fork specifics stay additive or live in small overlay hooks.
+An early draft offered Heraklion upstream as a third city ([PR #417](https://github.com/christosporios/tarifas/pull/417)). It was closed without being merged and without a maintainer comment. The fork continues independently: Heraklion is first here, and Athens and Thessaloniki came along from upstream (last merged state: `be8596c`, 2026-12-28). Upstream changes were welcome whenever they could be auto-merged; Heraklion and fork specifics stay additive or live in small overlay hooks. Since upstream went non-public on 2027-01-02 the overlay sync is dormant, as described above.
 
 Attribution is unchanged and stays in [CREDITS.md](../CREDITS.md): upstream has no licence file, this is a fork, and the original work remains its author's.
 
@@ -12,18 +22,20 @@ Attribution is unchanged and stays in [CREDITS.md](../CREDITS.md): upstream has 
 
 The sync lives in three places:
 
-- `.github/workflows/sync-upstream.yml` — scheduled every two hours (`23 */2 * * *`) and runnable by hand (`workflow_dispatch`).
+- `.github/workflows/sync-upstream.yml` — manual dispatch only (`workflow_dispatch`); no schedule while upstream is non-public (the old schedule was `23 */2 * * *`). Kept, frozen, until a decision to resume.
 - `tools/fork/sync.mjs` — the engine; the same command works locally.
 - `tools/fork/overlay.json` + `tools/fork/resolve/*.mjs` — the fork's rules (manifest) and small resolvers for shared files.
 
-On each run the workflow checks out `main`, fetches the latest `upstream/main` from `christosporios/tarifas`, and runs the engine. The engine finds the merge base of `main` and `upstream/main`, builds the next tree from the latest `upstream/main` with `git merge-tree`, and then applies the fork overlay. If the result is clean and every conflict is covered by the manifest or a resolver, the workflow runs the checks, tests and production build; only when all of them pass does it push one merge commit to `main` (Vercel then deploys it). If anything is unresolved, fails a check or fails to build, **nothing is pushed** and the open `upstream-sync` issue is updated in place with the exact files and run link.
+When enabled, a run checks out `main`, fetches the latest `upstream/main` from `christosporios/tarifas` (or a local mirror configured in its place), and runs the engine. The engine finds the merge base of `main` and `upstream/main`, builds the next tree from the latest `upstream/main` with `git merge-tree`, and then applies the fork overlay. If the result is clean and every conflict is covered by the manifest or a resolver, the workflow runs the checks, tests and production build; only when all of them pass does it push one merge commit to `main` (Vercel then deploys it). If anything is unresolved, fails a check or fails to build, **nothing is pushed** and the open `upstream-sync` issue is updated in place with the exact files and run link.
 
 ### Local use
 
-A fresh clone has only `origin`; add the upstream remote once before running dry-runs locally:
+The sync is dormant while upstream is non-public: `git remote add upstream https://github.com/christosporios/tarifas.git` and `git fetch upstream` will fail now (the URL is not publicly reachable). Run the engine locally **only against a local mirror or archive of upstream**, not the dead public URL.
+
+A fresh clone has only `origin`. If you have a local mirror or archive at some path, point an `upstream` remote (or local ref) at it instead:
 
 ```bash
-git remote add upstream https://github.com/christosporios/tarifas.git
+git remote add upstream <path-to-local-upstream-mirror>
 git fetch upstream --prune
 ```
 
@@ -35,6 +47,8 @@ node tools/fork/sync.mjs --apply    # build the merged tree locally for inspecti
 ```
 
 A local apply produces the same tree the workflow would push, so run the usual checks (`npm run hygiene`, `npm test`, `npm run build`) on it and commit/push `main` normally if it is good. Do not push an unverified or unresolved tree. Fresh-clone setup and Windows/build notes are in [fresh-clone.md](fresh-clone.md).
+
+Resuming any sync (scheduled, manual or local-apply results being merged) is an explicit future decision that needs fresh consideration and permission. Do not plan to merge the post-2026-12-28 upstream commits into this public repo.
 
 ## Manifest rules (`tools/fork/overlay.json`)
 
@@ -59,7 +73,7 @@ Each such file has a small resolver module in `tools/fork/resolve/`. A resolver:
 
 ## What the sync preserves
 
-Every automatic sync must keep:
+Every sync (when enabled again, or when the engine is run against a local mirror) must keep:
 
 - **Heraklion first** — `FIRST = 'heraklion'`, Heraklion at `/`, Athens at `/athens`, Thessaloniki at `/thessaloniki`, the `/heraklion` redirect.
 - **Solo edition** — `NEXT_PUBLIC_SOLO=1` / `SITE_URL` public site: no database, keys, admin or payments; solo pages and static news stay working.
@@ -75,13 +89,13 @@ When the merge-tree result cannot be fully resolved by the manifest and resolver
 - the unresolved file paths, and
 - a link to the failed run and the upstream commit being synced.
 
-The same issue is updated when the merge resolves cleanly but hygiene, `npm test` or `npm run build` fails. In both cases `main` is left exactly as it was and nothing is deployed. Fix the resolver/manifest or the code on `main`; the next run retries from the latest `upstream/main`.
+The same issue is updated when the merge resolves cleanly but hygiene, `npm test` or `npm run build` fails. In both cases `main` is left exactly as it was and nothing is deployed. The 2027-01-02 15:31 UTC run failed with unresolved conflicts against `f8efe14` and is recorded in issue #3; nothing was merged. Fix the resolver/manifest or the code on `main`; when sync is resumed, the next run retries from the latest reachable upstream state.
 
 ## Branch policy
 
 - `main` is the only branch: locally, on `origin` (`RealDCLN/tarifas-heraklion`) and for this sync. There is no PR branch, no mirror branch and no long-lived sync branch.
 - The sync pushes a **merge commit** whose parents are the previous `main` and `upstream/main` — a normal fast-forward push to `main`. It never force-pushes and never rewrites history.
-- `upstream` is `christosporios/tarifas`; for local checks `git fetch upstream main` is enough.
+- `upstream` was `christosporios/tarifas`; it is non-public since 2027-01-02, so the public URL no longer works. For local checks only, `upstream` may point at a local mirror/archive and `git fetch upstream main` is enough. The last merged upstream commit is `be8596c` (2026-12-28); the sync is dormant.
 
 ## Why no rebase
 

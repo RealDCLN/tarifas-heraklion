@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ABOUT, LATIN, NAME, REPO_URL, SITE, SOLO, UPSTREAM_URL, shared } from '@/lib/site';
+import { ABOUT, LATIN, NAME, REPO_URL, SITE, SOLO, shared } from '@/lib/site';
 import { Game } from './game';
 import tall from './heraklion-tall.avif';
 import wide from './heraklion-wide.avif';
@@ -16,7 +16,7 @@ const CARD = {
   '@graph': [
     { '@type': 'WebSite', name: NAME, alternateName: [LATIN, 'Tarifas'], url: `${SITE}/`, inLanguage: 'el' }, // the name that Google writes over a result
     {
-      '@type': ['VideoGame', 'WebApplication'], name: NAME, alternateName: LATIN, description: `Παιχνίδι οδήγησης στον browser. ${ABOUT}`, url: `${SITE}/`, image: `${SITE}/icons/share.jpg`, inLanguage: 'el', sameAs: [REPO_URL, UPSTREAM_URL],
+      '@type': ['VideoGame', 'WebApplication'], name: NAME, alternateName: LATIN, description: `Παιχνίδι οδήγησης στον browser. ${ABOUT}`, url: `${SITE}/`, image: `${SITE}/icons/share.jpg`, inLanguage: 'el', sameAs: [REPO_URL],
       genre: 'Προσομοίωση οδήγησης', gamePlatform: 'Web browser', applicationCategory: 'GameApplication', operatingSystem: 'Any', playMode: SOLO ? 'SinglePlayer' : 'MultiPlayer',
       offers: { '@type': 'Offer', price: 0, priceCurrency: 'EUR' },
     },

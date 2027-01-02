@@ -1,11 +1,13 @@
 // What the game is called, whose game it is a fork of, and where its own source lives. Shared by pages, the menu and the server.
-/** The name of the game in Greek as on the poster and in titles. The fork is a Heraklion edition of christosporios/tarifas. */
+/** The name of the game in Greek as on the poster and in titles. The fork is an independent Heraklion edition of christosporios/tarifas. */
 export const NAME = 'Ταρίφας Ηράκλειο';
 /** The same name in Latin letters, for search engines and English. */
 export const LATIN = 'Tarifas Heraklion';
 /** The city this fork is about. */
 export const EDITION = 'Ηράκλειο';
-/** The repository this game was forked from, and its address. */
+/** The original repository this game was forked from, and its address, kept for attribution and reference.
+ *  Upstream (christosporios/tarifas) has been non-public since 2027-01-02 and this fork is now standalone;
+ *  the address therefore no longer resolves and is not a live project link. */
 export const UPSTREAM = 'christosporios/tarifas';
 export const UPSTREAM_URL = `https://github.com/${UPSTREAM}`;
 /** This fork's repository: set NEXT_PUBLIC_REPO_URL when it lives under another account or name. */

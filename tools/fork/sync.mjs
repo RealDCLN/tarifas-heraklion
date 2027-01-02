@@ -534,7 +534,10 @@ async function sync(options, writeReport) {
   const upstreamRef = options.upstream;
   const upRes = git(['rev-parse', '--verify', '--quiet', `${upstreamRef}^{commit}`], { encoding: 'utf8' });
   if (upRes.status !== 0 || !upRes.stdout.trim()) {
-    throw new SyncError(`Upstream ref not found: ${upstreamRef}. Fetch it first, for example: git fetch upstream main`);
+    throw new SyncError(
+      `Upstream ref not found: ${upstreamRef}. Fetch it first, for example: git fetch upstream main ` +
+        '(upstream christosporios/tarifas has been non-public since 2027-01-02, so only fetch from a local mirror/archive if you have one, or pass a locally available commit with --upstream <ref>; see tools/fork/README.md)',
+    );
   }
   const upstreamOid = upRes.stdout.trim();
 

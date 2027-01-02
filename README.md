@@ -8,11 +8,13 @@ Heraklion is at `/` · Athens is at [/athens](https://tarifas-heraklion.vercel.a
 
 ![Το Ταρίφας Ηράκλειο](docs/heraklion.jpg)
 
-> **A fork of [christosporios/tarifas](https://github.com/christosporios/tarifas).** The original **Ταρίφας** is a taxi game set in Athens by Christos Porios; the engine, writing, voices and tools are upstream's work. This fork adds Heraklion and makes it the front page. It is not affiliated with or endorsed by the original author.
+> **A fork of `christosporios/tarifas`.** The original **Ταρίφας** is a taxi game set in Athens by Christos Porios; the engine, writing, voices and tools are upstream's work. This fork adds Heraklion and makes it the front page. It is not affiliated with or endorsed by the original author.
 >
-> **Want the whole picture?** For the full game and everything else, see the upstream repo **[christosporios/tarifas](https://github.com/christosporios/tarifas)**. This README only covers what this fork adds or changes; Athens and Thessaloniki are playable here because they come from upstream.
+> **Upstream status (2027-01-02):** the upstream repository, `https://github.com/christosporios/tarifas`, went non-public on 2027-01-02 (404 on the web and API), between about 15:32 UTC and 20:00 UTC, after its last public commit `f8efe14` (PR #1392) at 15:32:23 UTC. Whether it was made private or deleted is not publicly known. The original **Ταρίφας** game is still online and actively developed; since 2027-01-01 a US company, Tarifas Entertainment, Inc., runs it. This fork is frozen against upstream: the last upstream state merged here is commit `be8596c` (2026-12-28), later upstream commits were never merged, and this fork no longer syncs upstream automatically. This README only covers what this fork adds or changes; Athens and Thessaloniki are playable here because they come from upstream.
 >
-> **Licence:** DCLN's original fork contributions are under the MIT Licence in [LICENSE](LICENSE). Upstream has no licence file, so its original work remains © its author, all rights reserved, and this fork grants no licence to it; third-party data and assets keep their own terms. Read [LICENSE](LICENSE) and [CREDITS.md](CREDITS.md) before reusing or publishing anything.
+> **Not `Jimimimi/tarifas`:** GitHub's "forked from Jimimimi/tarifas" label is an artefact of GitHub re-rooting the fork network when the original repository disappeared. It is not the real origin: this fork was created from `christosporios/tarifas`, it has no connection to `Jimimimi/tarifas`, and leaving the fork network to stand alone is being handled.
+>
+> **Licence:** DCLN's original fork contributions are under the MIT Licence in [LICENSE](LICENSE). Upstream never had a licence file, so its original work remains © its author, all rights reserved, and this fork grants no licence to it; third-party data and assets keep their own terms. Read [LICENSE](LICENSE) and [CREDITS.md](CREDITS.md) before reusing or publishing anything.
 
 ## Heraklion city and map
 
@@ -64,18 +66,18 @@ Heraklion is at `/` · Athens is at [/athens](https://tarifas-heraklion.vercel.a
 - **Performance, SEO and PWA**:
   - Cache headers, Greek 404, 308 redirects, metadata and JSON-LD, manifest and static `/aporrito`.
   - Solo talking UI fixes, and a redesigned static `/nea` changelog with 26 items.
-- **Checks and sync**: `npm run hygiene` guards public-repo hygiene and CI runs tests and build. A workflow runs every two hours (`sync-upstream.yml`): `tools/fork/sync.mjs` builds the next tree from the latest `upstream/main` with `git merge-tree` and applies the fork overlay (`tools/fork/overlay.json`, `tools/fork/resolve/*.mjs`); only a clean, resolved result that passes hygiene, tests and build is pushed as one merge commit to `main`. Conflicts or failures push nothing and update the open `upstream-sync` issue in place. This fork is an independent Heraklion edition — its draft upstream PR #417 was closed unmerged — see [docs/upstream-sync.md](docs/upstream-sync.md).
-- **From upstream, untouched by this fork**: Thessaloniki, real cars, passes, multi-city admin and spoken turns all come from upstream merges — see [the upstream repo](https://github.com/christosporios/tarifas).
+- **Checks and sync**: `npm run hygiene` guards public-repo hygiene and CI runs tests and build. The upstream sync workflow (`sync-upstream.yml`) is dormant and is being switched to manual dispatch only: upstream became non-public on 2027-01-02, so there is nothing to fetch and this fork no longer syncs automatically. When it ran, `tools/fork/sync.mjs` built the next tree from the latest `upstream/main` with `git merge-tree` and applied the fork overlay (`tools/fork/overlay.json`, `tools/fork/resolve/*.mjs`); only a clean, resolved result that passes hygiene, tests and build is pushed as one merge commit to `main`. Conflicts or failures push nothing and update the open `upstream-sync` issue in place. This fork is an independent Heraklion edition — its draft upstream PR #417 was closed unmerged — see [docs/upstream-sync.md](docs/upstream-sync.md).
+- **From upstream, untouched by this fork**: Thessaloniki, real cars, passes, multi-city admin and spoken turns all come from upstream merges up to commit `be8596c` (2026-12-28). The upstream repository, `https://github.com/christosporios/tarifas`, is no longer public (404 since 2027-01-02); the fork continues on its own with no upstream syncing until further notice.
 
 ## Docs and development
 
 - [docs/heraklion.md](docs/heraklion.md) — full map rebuild, coordinates, details and honest limits.
-- [docs/fresh-clone.md](docs/fresh-clone.md) — what to know on a new machine or clean clone: setup, ignored files, Windows/WSL notes, checks, deployment, upstream sync and closed decisions.
-- [docs/upstream-sync.md](docs/upstream-sync.md) — how the fork keeps up with upstream through the overlay sync (manifest, resolvers, workflow; the draft upstream PR #417 was closed unmerged).
+- [docs/fresh-clone.md](docs/fresh-clone.md) — what to know on a new machine or clean clone: setup, ignored files, Windows/WSL notes, checks, deployment, upstream sync (dormant since upstream went non-public on 2027-01-02) and closed decisions.
+- [docs/upstream-sync.md](docs/upstream-sync.md) — how the fork kept up with upstream through the overlay sync (manifest, resolvers, workflow; now dormant after upstream went non-public on 2027-01-02; the draft upstream PR #417 was closed unmerged).
 - [docs/free-multiplayer.md](docs/free-multiplayer.md) — play with friends from your PC for free: `npm run friends` prints one temporary link they open in a browser (no account or install for them), with an automatic free localhost.run fallback when Cloudflare's Quick Tunnel is slow or unavailable.
 - [CREDITS.md](CREDITS.md) — attribution, licences and data credits.
 - [AGENTS.md](AGENTS.md) — working rules, public-repo safety and checks.
-- [docs/upstream/README.md](docs/upstream/README.md) — the upstream README, kept verbatim.
+- [docs/upstream/README.md](docs/upstream/README.md) — the upstream README, kept verbatim (last refreshed 26 Dec 2026; upstream is no longer public).
 
 Requirements: Git and Node 24. A fresh clone needs no env file. To run locally:
 
@@ -86,7 +88,7 @@ npm ci
 npm run dev
 ```
 
-Open <http://localhost:5180>. Add `?alone` for single player without a city server, or set `NEXT_PUBLIC_SOLO=1` and `SITE_URL` for a Vercel solo site. Add the upstream remote once (`git remote add upstream https://github.com/christosporios/tarifas.git && git fetch upstream --prune`) if you want to run the overlay sync locally.
+Open <http://localhost:5180>. Add `?alone` for single player without a city server, or set `NEXT_PUBLIC_SOLO=1` and `SITE_URL` for a Vercel solo site. Upstream (`https://github.com/christosporios/tarifas`) went non-public on 2027-01-02, so adding the upstream remote and fetching from it will fail; local overlay-sync dry-runs only work against an archive or mirror of the upstream repo at commit `be8596c` (2026-12-28) or older (see [docs/fresh-clone.md](docs/fresh-clone.md)).
 
 The generated map, voice clips and overlays are tracked in git, so a fresh clone can play without rebuilding; `.data/`, `data/raw/` and `public/*/pieces/` are ignored and generated on demand. See [docs/fresh-clone.md](docs/fresh-clone.md) for setup details, Windows build/server notes and verification steps.
 

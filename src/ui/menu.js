@@ -1,7 +1,7 @@
 // The first page: a poster over the street outside. What stands on it depends on who comes: for the first time, with a shift to go on with, or with a pass.
 import { CITY } from '#here';
 import { FIRST, SIGNS, cameFrom, onwards, passed, way } from '../cities/signs.js';
-import { AUTHOR, AUTHOR_URL, REPO_URL, UPSTREAM, UPSTREAM_URL } from '../links.js';
+import { AUTHOR, AUTHOR_URL, REPO_URL, UPSTREAM } from '../links.js';
 import { lasts } from '../game/lasts.js';
 import { fell, restarted } from '../level.js';
 import { anew } from './anew.js';
@@ -85,7 +85,7 @@ export class Menu {
         <p class="nokeys">Η κουβέντα είναι κλειστή προς το παρόν. Μπορείτε όμως να οδηγήσετε.</p>
         <section class="offer"><div class="tickets two">${BLANK}${BLANK}</div></section>
         <nav class="more"><a href="/odigos" data-page="how">Πώς παίζεται</a>${last ? '<a href="/nea" data-page="news">Τα νέα</a>' : ''}<button data-page="code"${SOLO ? ' hidden' : ''}>Έχω κωδικό</button><button data-page="options">Ρυθμίσεις</button></nav>
-        <p class="foot"><a class="friends" href="/filoi" target="_blank" hidden>Φέρτε φίλους</a> <a href="${UPSTREAM_URL}" target="_blank" rel="noopener">Fork του ${UPSTREAM}</a> <a href="${REPO_URL}" target="_blank" rel="noopener">Πηγαίος κώδικας</a> <a href="/aporrito" target="_blank">Τι κρατάμε</a> <span class="by" style="white-space:nowrap">Φτιαγμένο από τον <a href="${AUTHOR_URL}" target="_blank" rel="noopener">${AUTHOR}</a></span></p></div>
+        <p class="foot"><a class="friends" href="/filoi" target="_blank" hidden>Φέρτε φίλους</a> <span style="white-space:nowrap">Fork του ${UPSTREAM}</span> <a href="${REPO_URL}" target="_blank" rel="noopener">Πηγαίος κώδικας</a> <a href="/aporrito" target="_blank">Τι κρατάμε</a> <span class="by" style="white-space:nowrap">Φτιαγμένο από τον <a href="${AUTHOR_URL}" target="_blank" rel="noopener">${AUTHOR}</a></span></p></div>
       </div>
       <div class="city"><figure class="others" hidden><figcaption></figcaption><div class="athens"></div></figure></div>`));
     if (CITY.poster) m.classList.add('painted'), m.setAttribute('style', Object.entries(CITY.poster).map(([k, v]) => `--${k}: ${v}`).join('; '));

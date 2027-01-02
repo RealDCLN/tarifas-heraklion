@@ -71,7 +71,7 @@ export default function resolve({ path, base, ours, theirs } = {}) {
       const re = importLine('../cities/signs.js');
       const m = out.match(re);
       if (!m) throw new Error('missing signs import for links insertion');
-      out = out.replace(re, () => `${m[0]}\nimport { AUTHOR, AUTHOR_URL, REPO_URL, UPSTREAM, UPSTREAM_URL } from '../links.js';`);
+      out = out.replace(re, () => `${m[0]}\nimport { AUTHOR, AUTHOR_URL, REPO_URL, UPSTREAM } from '../links.js';`);
     }
     // Fork keybinds: how-to key hints follow the player's bindings.
     {
@@ -152,7 +152,7 @@ export default function resolve({ path, base, ours, theirs } = {}) {
       /^[ \t]*<p class="foot">[^\n]*$/m,
       (line) => {
         const indent = line.match(/^[ \t]*/)[0];
-        return `${indent}<p class="foot"><a class="friends" href="/filoi" target="_blank" hidden>Φέρτε φίλους</a> <a href="\${UPSTREAM_URL}" target="_blank" rel="noopener">Fork του \${UPSTREAM}</a> <a href="\${REPO_URL}" target="_blank" rel="noopener">Πηγαίος κώδικας</a> <a href="/aporrito" target="_blank">Τι κρατάμε</a> <span class="by" style="white-space:nowrap">Φτιαγμένο από τον <a href="\${AUTHOR_URL}" target="_blank" rel="noopener">\${AUTHOR}</a></span></p></div>`;
+        return `${indent}<p class="foot"><a class="friends" href="/filoi" target="_blank" hidden>Φέρτε φίλους</a> <span style="white-space:nowrap">Fork του \${UPSTREAM}</span> <a href="\${REPO_URL}" target="_blank" rel="noopener">Πηγαίος κώδικας</a> <a href="/aporrito" target="_blank">Τι κρατάμε</a> <span class="by" style="white-space:nowrap">Φτιαγμένο από τον <a href="\${AUTHOR_URL}" target="_blank" rel="noopener">\${AUTHOR}</a></span></p></div>`;
       },
       'fork footer'
     );

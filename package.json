@@ -81,7 +81,7 @@
     "typescript": "^5",
     "typescript-native": "npm:typescript@^7.1.2"
   },
-  "description": "Tarifas Heraklion — a browser taxi game on the real map of Heraklion, Crete; a fork of christosporios/tarifas.",
+  "description": "Tarifas Heraklion — a browser taxi game on the real map of Heraklion, Crete; an independent fork of the original christosporios/tarifas (upstream non-public since 2027-01-02).",
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",

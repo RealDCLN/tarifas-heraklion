@@ -1,6 +1,6 @@
 # Heraklion
 
-Heraklion is the first city of this fork of [christosporios/tarifas](https://github.com/christosporios/tarifas), made from OpenStreetMap and free satellite data without modelling a building by hand.
+Heraklion is the first city of this fork of `christosporios/tarifas` (the upstream repository at `https://github.com/christosporios/tarifas` went non-public on 2027-01-02; the fork was made from it while it was public), made from OpenStreetMap and free satellite data without modelling a building by hand.
 This note says how the game is made, what was done for Heraklion, and how to run or rebuild it. For credits and licences see [../CREDITS.md](../CREDITS.md).
 
 ## How the game is put together
